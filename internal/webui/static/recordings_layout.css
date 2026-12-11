@@ -333,3 +333,37 @@
 .record-folder-content .dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:0;margin:0}
 .record-folder-content .dialog-actions .button{white-space:normal;text-align:center}
 @media(max-width:520px){.record-folder-content{padding:16px}.record-folder-location{grid-template-columns:minmax(0,1fr)}.record-folder-content .dialog-actions{justify-content:stretch}.record-folder-content .dialog-actions .button{flex:1 1 100%}}
+
+/* Recording information shares one surface. Keep long paths out of the header. */
+#recordDetailDialog .record-detail-head > div:first-child { min-width: 0; }
+#recordDetailDialog .record-detail-head h2 { margin: 0 0 6px; overflow-wrap: anywhere; font-size: 21px; }
+#recordDetailDialog .record-detail-head .field-note { margin: 0; }
+#recordDetailDialog .record-detail-main { padding: 0; background: none; border: 0; border-radius: 0; }
+#recordDetailDialog .record-detail-main:has(img[hidden]) { grid-template-columns: minmax(0,1fr); }
+#recordDetailDialog .record-detail-stats { gap: 14px 20px; }
+#recordDetailDialog .record-detail-stats > div { padding: 0; border: 0; }
+#recordDetailDialog .record-detail-stats dt { margin-bottom: 3px; color: var(--dim); }
+#recordDetailDialog .record-detail-stats dd { font-weight: 500; }
+#recordDetailDialog .record-detail-actions { border-bottom: 0; margin-top: 6px; }
+@media (min-width: 641px) {
+  #recordDetailDialog .record-detail-actions #recordDetailMore { margin-left: 0; }
+  #recordDetailMore .jv-record-action-menu-items { right: auto; left: 0; }
+}
+#recordDetailDialog .record-detail-sections .record-fold.sw24-active { border: none; background: transparent; }
+#recordDetailDialog .record-detail-sections .record-fold-body { padding: 0; }
+#recordDetailDialog .record-detail-files {
+  background: none; border: 0; padding: 0; font-size: 13px; line-height: 1.6; font-family: inherit;
+}
+#recordDetailDialog .record-detail-files > div { padding: 8px 0; }
+#recordDetailDialog .record-detail-files strong { display: block; margin-bottom: 2px; }
+@media(max-width:640px) {
+  #recordDetailDialog .record-detail-head h2 { font-size: 17px; }
+  #recordDetailDialog .record-detail-stats { gap: 10px; }
+}
+
+#recordChat button.jv-record-chat-user { display: inline; border: 0; background: none; font: inherit; font-weight: 700; color: var(--text); padding: 0; }
+#recordChat button.jv-record-chat-user:hover { text-decoration: underline; }
+#recordChatAuthor { max-width: 100%; overflow-wrap: anywhere; }
+
+#recordDetailDialog .record-detail-sections .record-fold-actions { justify-content: flex-start; margin-bottom: 4px; }
+#recordDetailDialog .record-chat-toolbar input { min-width: min(170px,100%); }

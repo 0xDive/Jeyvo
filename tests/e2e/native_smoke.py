@@ -42,6 +42,62 @@ def await_health(process, address):
     raise TimeoutError("Jeyvo did not start within 40 seconds")
 
 
+def check_player_tools(page):
+    # Exercise the real video element, but never enqueue a job on the server.
+    clips = []
+
+    def clip_api(route):
+        if route.request.method == "POST":
+            clips.append(route.request.post_data_json)
+            return route.fulfill(status=202, json={"id": "test", "state": "pending"})
+        route.fulfill(json={"clips": []})
+
+    page.route("**/api/clips/sample", clip_api)
+    if not page.locator("#playerChatPanel").is_visible():
+        page.locator("#playerChatToggle").click()
+    for width, height in [(1366, 850), (390, 844)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(200)
+        layout = page.evaluate("""() => {
+            const main = document.querySelector('.jv-player-main');
+            const bounds = () => ['.jv-player-header','#playerChatPanel'].map(selector => {
+                const r = document.querySelector(selector).getBoundingClientRect();
+                return [r.top,r.bottom];
+            });
+            const before = bounds();
+            main.scrollTop = main.scrollHeight;
+            const after = bounds(), offset = main.scrollTop;
+            main.scrollTop = 0;
+            return {before,after,offset};
+        }""")
+        assert layout["before"] == layout["after"] and layout["offset"] > 0, layout
+        assert layout["after"][1][1] <= height
+        page.locator("#playerClip").click()
+        page.locator("#clipSave:enabled").wait_for(timeout=6000)
+        assert page.locator("#clipEditor").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        page.locator("#clipLeft").press("ArrowRight")
+        assert page.locator("#clipStart").input_value() == "00:00:00.1"
+        page.locator("#clipStart").fill("0.3")
+        page.locator("#clipEnd").fill("0.4")
+        page.locator("#clipSave").click()
+        assert page.locator("#clipError").is_visible() and not clips
+        page.locator("#clipEnd").fill("1.5")
+        page.locator("#clipPlay").click()
+        page.wait_for_timeout(250)
+        assert page.locator("#clipPreview").evaluate("v => !v.paused")
+        assert page.locator("#videoPlayer").evaluate("v => v.paused")
+        if width == 1366:
+            page.locator("#clipCancel").click()
+            assert not clips
+        else:
+            page.locator("#clipSave").click()
+            page.locator("#clipEditor").wait_for(state="hidden")
+            assert len(clips) == 1 and clips[0]["exact"]
+            assert abs(clips[0]["at_seconds"] - 0.9) < 0.001
+            assert clips[0]["before_seconds"] == clips[0]["after_seconds"] == 0.6
+    page.set_viewport_size({"width":1366,"height":850})
+
+
 def check_archive(page):
     """Use deterministic recordings without reading or writing a user's archive."""
     page.locator("#archiveEmpty").wait_for()
@@ -85,12 +141,12 @@ def check_archive(page):
     page.locator(".library-card-poster.is-missing").first.wait_for()
     cards = page.locator(".library-card")
     assert cards.count() == 3
-    assert page.locator("#resumeTitle").inner_text() == recording["title"]
-    assert page.locator("#resumeTime").inner_text() == "00:00:42"
     assert cards.nth(1).locator("img").get_attribute("src").endswith("/poster?size=cover")
-    page.locator("#archiveResume").click()
+    assert page.locator("#archiveResume").count() == 0
+    cards.nth(1).locator(".archive-play").click()
     page.locator("#view-watch").wait_for()
     assert page.url.endswith("#watch/sample?t=42")
+    check_player_tools(page)
     page.locator("#appSidebar .brand-symbol").click()
     page.locator("#view-library").wait_for()
     assert page.url.endswith("#library")
@@ -116,7 +172,6 @@ def check_archive(page):
     with page.expect_response(lambda r: "q=%" in r.url and "/api/recordings?" in r.url):
         page.locator("#recordingSearch").fill("эфир")
     cards.last.locator(".library-card-state").wait_for(state="hidden")
-    assert page.locator("#archiveResume").is_hidden()
     page.locator('.archive-play[data-action="preview"]').click()
     page.locator("#view-watch").wait_for()
     assert page.url.endswith("#watch/sample?t=42")
@@ -125,7 +180,6 @@ def check_archive(page):
     page.locator("#view-library").wait_for()
     assert page.locator("#recordingSearch").input_value() == "эфир"
     page.locator("#libraryViewToggle").click()
-    assert page.locator("#archiveResume").is_hidden()
     page.set_viewport_size({"width": 375, "height": 812})
     page.locator("#historyRows .jv-record-primary").wait_for()
     assert page.locator("#libraryList .table-scroll").evaluate("el => el.scrollWidth <= el.clientWidth")

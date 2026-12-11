@@ -4,7 +4,6 @@ const $ = (id) => document.getElementById(id);
 let appState = null;
 let archivePage = null;
 let archiveOffset = 0;
-let resumeRecord = null;
 let archiveScroll = 0;
 let lastArchiveCount;
 let archiveSearchTimer;
@@ -369,20 +368,6 @@ function watchProgress(record, position) {
   return position ? `<progress value="${position}" max="${Number(record.duration_seconds)}" aria-label="Просмотрено"></progress>` : '';
 }
 
-function updateResumeShortcut(records) {
-  const button = $('archiveResume');
-  button.hidden = true;
-  resumeRecord = null;
-  if (libraryView !== 'grid' || archiveOffset || archiveHasFilters()) return;
-  const playable = records.map(({r}) => r).filter(r => recordMainAction(r).action === 'preview');
-  const recent = globalThis.JeyvoPlayerUI?.lastWatchedIndex(playable) ?? -1;
-  if (recent < 0) return;
-  resumeRecord = playable[recent];
-  $('resumeTitle').textContent = resumeRecord.title || resumeRecord.name || 'Без названия';
-  $('resumeTime').textContent = duration(globalThis.JeyvoPlayerUI.resumePosition(resumeRecord));
-  button.hidden = false;
-}
-
 function archiveCard(r, index) {
   const main = recordMainAction(r);
   const title = r.title || r.name || 'Без названия';
@@ -392,7 +377,7 @@ function archiveCard(r, index) {
   const channel = r.name || 'Запись';
   const [day, time] = dateTime(r.started_at);
   const resume = main.action === 'preview' ? globalThis.JeyvoPlayerUI?.resumePosition(r) : 0;
-  const label = resume ? 'Продолжить с ' + duration(resume) : main.label;
+  const label = main.label;
   const tone = recordNeedsAction(r) ? 'attention' : r.status === 'recording' ? 'live' : 'normal';
   const state = r.status === 'incomplete' ? 'Неполная' : tone === 'attention' && r.status === 'done'
     ? 'Нужна проверка' : recordStates[r.status] || r.status;
@@ -434,7 +419,6 @@ function showArchiveMessage(mode) {
     filtered: ['Ничего не найдено', 'Измените запрос или сбросьте фильтры.', 'Сбросить поиск и фильтры'],
     empty: ['Здесь будут ваши записи', 'Добавьте канал для записи эфиров или скачайте готовое видео.', 'Добавить канал']
   }[mode];
-  $('archiveResume').hidden = true;
   $('archiveEmptyTitle').textContent = title;
   $('archiveEmptyHint').textContent = hint;
   $('archiveEmptyAction').textContent = action;
@@ -470,7 +454,6 @@ function renderHistory() {
   $('libraryGridView').setAttribute?.('aria-pressed', String(libraryView === 'grid'));
   $('libraryViewToggle').setAttribute?.('aria-pressed', String(libraryView === 'table'));
   $('archiveEmpty').hidden = true;
-  updateResumeShortcut(records);
   $('archivePager').hidden = !fromArchive || total <= archivePageSize;
   $('libraryGrid').innerHTML = libraryView === 'grid' ? records.map(({r,index}) => archiveCard(r,index)).join('') : '';
   if (!records.length) {
@@ -493,11 +476,10 @@ function renderHistory() {
     const main=recordMainAction(r),id=escapeHtml(r.id);
     const resume = main.action === 'preview' ? globalThis.JeyvoPlayerUI?.resumePosition(r) : 0;
     const condition=recordNeedsAction(r) ? 'jv-record-row-attention' : '';
-    const actionLabel = resume ? 'Продолжить' : main.label;
     const icon = main.action === 'preview' ? '<path fill="currentColor" stroke="none" d="M6 3v18l15-9z"/>'
       : '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/>';
     const detail=[statusText,count>1?countLabel(count, 'часть', 'части', 'частей'):'',lost?`Потеряно сегментов: ${lost}`:'',problems?'Ошибка обработки':''].filter(Boolean).join(' · ');
-    return `<tr class="sw22-clickable-record ${condition}" tabindex="0" data-record-open="${id}" aria-label="${escapeHtml(actionLabel + ' — ' + title)}"><td><div class="record-title-with-thumb"><span class="library-card-poster record-thumb">
+    return `<tr class="sw22-clickable-record ${condition}" tabindex="0" data-record-open="${id}" aria-label="${escapeHtml(main.label + ' — ' + title)}"><td><div class="record-title-with-thumb"><span class="library-card-poster record-thumb">
         <img loading="lazy" src="/api/recordings/${encodeURIComponent(r.id)}/poster" alt="">
         <span class="library-card-poster-fallback" aria-hidden="true"><svg class="chrome-icon" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></span>
         ${watchProgress(r, resume)}
@@ -510,8 +492,8 @@ function renderHistory() {
       <td><div class="date-primary">${escapeHtml(d)}</div><div class="date-sub">${escapeHtml(t)}</div></td>
       <td class="date-primary">${r.status==='recording'?age(r.started_at):duration(r.duration_seconds)}</td>
       <td class="date-primary">${bytes(r.bytes)}</td>
-      <td class="right"><div class="record-actions"><button type="button" class="path-button jv-record-primary" data-action="${main.action}" data-id="${id}" title="${actionLabel}" aria-label="${actionLabel}">
-        <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${actionLabel}</span>
+      <td class="right"><div class="record-actions"><button type="button" class="path-button jv-record-primary" data-action="${main.action}" data-id="${id}" title="${main.label}" aria-label="${main.label}">
+        <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${main.label}</span>
       </button>${recordMoreMenu(r,index)}</div></td></tr>`;
   }).join('');
 }
@@ -1045,9 +1027,6 @@ $('historyRows').addEventListener('click', async event => {
 
 // Library views and filters. Every filter is applied server-side to the full
 // history; pagination never filters only the currently loaded 50 entries.
-$('archiveResume').addEventListener('click', () => {
-  if (resumeRecord) openRecordingVideo(0, resumeRecord);
-});
 $('libraryShowRecords').addEventListener('click',()=>setLibraryTab('records'));
 $('libraryShowTrash').addEventListener('click',()=>setLibraryTab('trash'));
 $('libraryShowHistory').addEventListener('click',()=>setLibraryTab('streamers'));
@@ -1142,6 +1121,7 @@ document.addEventListener('keydown',event=>{
 });
 const {parseTimecode, formatTimecode} = window.JeyvoTimecodes;
 let recordChatOffset = 0;
+let recordChatAuthor = '';
 let recordChatSerial = 0;
 let recordChatSearchTimer;
 let loadedChatMessages = [];
@@ -1219,7 +1199,7 @@ function renderRecordChatHistory(){
       ? `<div class="jv-record-chat-reply">↳ ${escapeHtml(m.reply_to_user)}${m.reply_to_text ? ' · '+escapeHtml(String(m.reply_to_text).slice(0,100)) : ''}</div>`:'';
     return `<div class="record-annotation-item jv-record-chat-row">`+
      `<button type="button" class="annotation-time" data-seek="${at}" title="Перейти к моменту" ${canSeek ? '' : 'disabled'}>${formatTimecode(at)}</button>`+
-     `<span class="jv-record-chat-message">${reply}${recordChatBadgeHTML(m)}<strong class="jv-record-chat-user"${color}>${escapeHtml(m.user || 'Viewer')}:</strong> ${recordChatEmoteHTML(m)}</span>`+
+     `<span class="jv-record-chat-message">${reply}${recordChatBadgeHTML(m)}<button type="button" class="jv-record-chat-user" data-chat-author="${index}" title="Все сообщения автора"${color}>${escapeHtml(m.user || 'Viewer')}:</button> ${recordChatEmoteHTML(m)}</span>`+
      `<div class="annotation-actions"><button class="icon-button" type="button" data-chat-marker="${index}" title="Сохранить момент из чата">+ Маркер</button></div></div>`;
   });
   $('recordChat').innerHTML=rows.join('') || '<p class="record-annotation-empty">Сообщений не найдено</p>';
@@ -1276,7 +1256,7 @@ async function loadRecordingChat(id, reset = false) {
   $('recordChatMore').disabled = true;
   try {
     const url = '/api/recordings/' + encodeURIComponent(id) + '/chat?offset=' + offset + '&limit=100&q=' + encodeURIComponent(query);
-    const payload = await api(url);
+    const payload = await api(url + (recordChatAuthor ? '&author=' + encodeURIComponent(recordChatAuthor) : ''));
     if (focusedRecordId !== id || serial !== recordChatSerial) return;
     const messages = payload.messages || [];
     loadedChatMessages.push(...messages);
@@ -1295,6 +1275,17 @@ async function loadRecordingChat(id, reset = false) {
     if (serial === recordChatSerial) $('recordChatMore').disabled = false;
   }
 }
+function filterRecordChatByAuthor(name) {
+  if (!focusedRecordId) return;
+  clearTimeout(recordChatSearchTimer);
+  recordChatAuthor = name;
+  $('recordChatAuthor').hidden = !name;
+  $('recordChatAuthor').textContent = name + ' ×';
+  $('recordChatSearch').value = '';
+  $('recordChatSearch').placeholder = name ? 'Поиск в сообщениях автора' : 'Поиск по всему архиву чата';
+  void loadRecordingChat(focusedRecordId, true);
+}
+$('recordChatAuthor').addEventListener('click', () => filterRecordChatByAuthor(''));
 $('recordChatSearch').addEventListener('input', () => {
   clearTimeout(recordChatSearchTimer);
   recordChatSerial += 1; // invalidate the previous query immediately
@@ -1331,6 +1322,8 @@ $('recordMarkers').addEventListener('click', async event => {
   } catch(e) { toast(e.message, true); } finally { remove.disabled = false; }
 });
 $('recordChat').addEventListener('click', event => {
+  const author = event.target.closest('button[data-chat-author]');
+  if (author) return filterRecordChatByAuthor(loadedChatMessages[author.dataset.chatAuthor]?.user || '');
   const seek = event.target.closest('button[data-seek]');
   if (seek) { openRecordingVideo(Number(seek.dataset.seek)); return; }
   const add = event.target.closest('button[data-chat-marker]');
@@ -1397,17 +1390,17 @@ async function openRecordDetail(id){
  try{
   const payload=await api('/api/recordings/'+encodeURIComponent(id));
   const r=payload.record;focusedRecord=r;focusedRecordId=r.id;
-  $('recordDetailTitle').textContent=r.name||'Запись';
+  $('recordDetailTitle').textContent=r.title||r.name||'Запись';
   $('recordDiagnosticExport').href='/api/monitor/record-report?record_id='+encodeURIComponent(r.id);
   const recordState = recordRecoveryState(r);
   const restorationLabel = recordState === 'recovered' ? ' · Восстановлено и проверено' : recordState === 'partial' ? ' · Восстановлено частично' : '';
-  $('recordDetailSubtitle').textContent=(r.title||'')+' · '+dateTime(r.started_at).join(' ') + restorationLabel;
+  $('recordDetailSubtitle').textContent=[r.title && r.name, dateTime(r.started_at).join(' ')].filter(Boolean).join(' · ') + restorationLabel;
   const poster=$('recordDetailPoster');
   poster.hidden=false;
   poster.closest('.record-detail-main')?.classList.remove('sw22-no-poster');
   poster.onerror=()=>{if(focusedRecordId===r.id){poster.hidden=true;poster.closest('.record-detail-main')?.classList.add('sw22-no-poster');}};
   poster.onload=()=>{if(focusedRecordId===r.id){poster.hidden=false;poster.closest('.record-detail-main')?.classList.remove('sw22-no-poster');}};
-  poster.src='/api/recordings/'+encodeURIComponent(r.id)+'/poster';
+  poster.src='/api/recordings/'+encodeURIComponent(r.id)+'/poster?size=cover';
   const mediaLength=Number(r.verification?.duration_seconds)||0;
   const captureLength=Number(r.duration_seconds)||0;
   const timelineWrong=mediaLength>0 && captureLength>0 &&
@@ -1421,7 +1414,7 @@ async function openRecordDetail(id){
   const hlsBoundaryLabels={filtered_ad_gap:'Разрыв после рекламной паузы',hls_discontinuity:'HLS DISCONTINUITY',container_changed:'Изменился формат исходных сегментов',fmp4_init_changed:'Изменились данные fMP4 init',missing_hls_segment:'Не удалось восстановить HLS-сегмент'};
   const hlsBoundary=(f)=>f.boundary_reason?` <span class="field-note">· ${escapeHtml(hlsBoundaryLabels[f.boundary_reason]||f.boundary_reason)}</span>`:'';
   const mainFiles=(r.files||[]).map(f=>`<div><strong>${r.files?.length===1&&r.status==='done'?'Видео':'Сохранённая часть'}:</strong> ${escapeHtml(f.path)} <span class="field-note">${bytes(f.bytes)}</span>${hlsBoundary(f)}</div>`);
-  const sources=(r.source_files||[]).map(f=>`<div><strong>Оригинальная часть:</strong> ${escapeHtml(f.path)} <span class="field-note">${bytes(f.bytes)}</span>${hlsBoundary(f)}</div>`);
+  const sources=(r.source_files||[]).map((f,i)=>`<div data-original="${i}"><strong>Оригинальная часть:</strong> ${escapeHtml(f.path)} <span class="field-note">${bytes(f.bytes)}</span>${hlsBoundary(f)}</div>`);
   $('recordDetailFiles').innerHTML=[...mainFiles,...sources].join('')||'Файлы не найдены';
   $('recordRawSources').textContent='Проверка исходных TS…';
   const issues=[['Потеряно HLS-сегментов',r.missing_segments||0],['Переподключений',r.reconnects||0],['Повторных запросов сегментов',r.segment_retries||0],['Спасено сегментов',r.recovered_segments||0],['Пропущено рекламы',duration(r.ads_filtered_seconds)],['Причина',r.reason||'—'],['Проверка',r.verification?.warning||'—'],['Ошибки обработки',(r.remux_errors||[]).join('; ')||'—'],['Длительность',r.recovery_partial?`Частично спасено ${duration(mediaLength)} из ${duration(captureLength)}; оригинал сохранён`:timelineWrong?`В MP4 ${duration(mediaLength)}, время захвата ${duration(captureLength)}. Это не доказывает повреждение: возможны пропуски, реклама или неполный эфир`:'Совпадает с захваченной']];
@@ -1485,6 +1478,9 @@ async function openRecordDetail(id){
   $('recordEncodingFold').hidden = $('recordEncodingPanel').hidden;
   if (window.JeyvoRecordingPages) window.JeyvoRecordingPages.updateRecord(r,{timelineWrong,mediaLength,captureLength,recoverable,requiresRepair,repairedHealthy,repairedPartial});
   if (!$('recordEncodingPanel').hidden) void loadRecordVariants(r.id);
+  recordChatAuthor = '';
+  $('recordChatAuthor').hidden = true;
+  $('recordChatSearch').placeholder = 'Поиск по всему архиву чата';
   $('recordChatSearch').value = '';
   $('recordChatStatus').textContent = '';
   $('recordMarkersExport').href = '/api/recordings/' + encodeURIComponent(r.id) + '/markers/export';
@@ -1494,6 +1490,7 @@ async function openRecordDetail(id){
   $('recordDetailMore').open = false;
   $('recordDetailDialog').dataset.recordId=r.id;
   $('recordDetailDialog').showModal();
+  $('recordDetailDialog').scrollTop = 0;
   void updateRecordRawSources(r.id);
   if(recoverable && singleMP4 && !repairedAny)void refreshRecoveryGPU(r.id,singleMP4);
   void loadRecordingAnnotations(r.id, true);
@@ -1512,11 +1509,16 @@ async function updateRecordRawSources(id) {
     if (!dialog.open || dialog.dataset.recordId !== id) return;
     const sources = Array.isArray(payload.sources) ? payload.sources : [];
     const section = $('recordRawSources');
+    const listed = new Set(sources.map(source => source.path).filter(Boolean));
+    for (const row of $('recordDetailFiles').querySelectorAll('[data-original]')) {
+      const part = focusedRecord?.source_files?.[Number(row.dataset.original)];
+      row.hidden = !!part && !part.boundary_reason && listed.has(part.path);
+    }
     section.innerHTML = sources.length ? sources.map(source => {
       const confirmed = Number(source.committed_bytes || 0);
       const disk = Number(source.file_bytes || 0);
       const ready = Boolean(source.available && confirmed > 0);
-      const state = source.growing ? 'Записывается' : 'Сохранён';
+      const state = source.growing ? 'Записывается' : ready ? 'Сохранён' : 'Исходник недоступен';
       const format = /\.aac(?:\.part)?$/i.test(String(source.filename||'')) ? 'AAC' : /\.mp4(?:\.part)?$/i.test(String(source.filename || '')) ? 'fMP4' : 'TS';
       const track = source.track === 'audio' ? 'Аудиодорожка' : 'Видеодорожка';
       const part = `${track} · ${format} ${Number(source.index)}`;
@@ -1524,10 +1526,10 @@ async function updateRecordRawSources(id) {
         ` · последний сегмент #${String(source.last_sequence)} (${new Date(source.last_committed_at).toLocaleTimeString('ru-RU')})` : '';
       const queued = disk > confirmed ? ` · получено на диск ${bytes(disk)}, подтверждено ${bytes(confirmed)}` : '';
       return `<div class="jv-source-row"><div class="jv-source-detail"><strong>${escapeHtml(part)}</strong>` +
-        `<span>${escapeHtml(state)} · ${bytes(confirmed)}${escapeHtml(checkpoint)}${escapeHtml(queued)}</span>` +
+        `<span>${escapeHtml(state)}${confirmed ? ' · ' + bytes(confirmed) : ''}${escapeHtml(checkpoint)}${escapeHtml(queued)}</span>` +
         `<small title="${escapeHtml(source.path||'')}">${escapeHtml(source.path||'')}</small>` +
         (source.error ? `<small class="problem">${escapeHtml(source.error)}</small>` : '') +
-        `</div>${ready ? `<a class="button secondary" href="/api/recordings/${encodeURIComponent(id)}/sources/${Number(source.index)}" download="${escapeHtml(source.filename||('source.'+(format === 'fMP4' ? 'mp4' : 'ts')))}">Скачать ${format}</a>` : `<span class="field-note">Недоступен</span>`}</div>`;
+        `</div>${ready ? `<a class="button secondary" href="/api/recordings/${encodeURIComponent(id)}/sources/${Number(source.index)}" download="${escapeHtml(source.filename||('source.'+(format === 'fMP4' ? 'mp4' : 'ts')))}">Скачать ${format}</a>` : ''}</div>`;
     }).join('') : '<span class="field-note">Для этой записи пока нет доступных исходных TS/fMP4 файлов.</span>';
     // Poll the actual journal, not an estimated bitrate or a fabricated progress bar.
     clearTimeout(rawSourceRefreshTimer);

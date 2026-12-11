@@ -43,6 +43,12 @@ def run():
                       if(url.endsWith('/chat/summary'))return {available:true,total_messages:messages.length,first_message_seconds:0,last_message_seconds:9,duration_seconds:12,activity:[{at_seconds:0,messages:10}],bucket_seconds:60};
                       if(url.includes('/chat/window'))return {messages,at_seconds:8};
                       if(url.endsWith('/chat/sync'))return {offset_seconds:0};
+                      if(url.includes('/chat?author=')){
+                        const args=new URL(url,'http://localhost').searchParams;
+                        const user=args.get('author');
+                        const first=args.get('offset')==='0';
+                        return {messages:[{user,at_seconds:first?2:6,text:first?'Первое':'Второе'}],next_offset:521,has_more:first};
+                      }
                       if(url.includes('/chat?'))return {messages,next_offset:10,has_more:false};
                       if(url.endsWith('/markers'))return {markers:[]};
                       if(url.endsWith('/emotes'))return {emotes:[{code:'PogChamp',provider:'bttv',id:'5e8a94948c0f2517d65f5049'}],channel_status:{'7tv':'loaded','bttv':'loaded','ffz':'loaded'},global_counts:{},channel_counts:{}};
@@ -84,6 +90,26 @@ def run():
                 badges=page.locator('.jv-player-chat-badge-image')
                 assert badges.count() >= 2, f'{width}: no Twitch badges: {badges.count()}'
                 assert page.locator('.jv-player-chat-user').first.evaluate('el => el.style.color') in ['rgb(255, 122, 122)','rgb(0, 204, 136)']
+                page.locator('#videoPlayer').evaluate('v=>v.pause()')
+                nick=page.locator('#playerChatMessages .jv-player-chat-user').last
+                author=nick.inner_text().rstrip(':')
+                nick.click()
+                assert page.locator('#chatAuthorName').inner_text()==author
+                assert page.locator('#chatAuthorRows .jv-player-chat-user').inner_text()==author+':'
+                assert 'Первое' in page.locator('#chatAuthorRows').inner_text()
+                page.locator('#chatAuthorNext').click()
+                assert 'Второе' in page.locator('#chatAuthorRows').inner_text()
+                assert page.locator('#chatAuthorNext').is_disabled()
+                page.locator('#chatAuthorPrev').click()
+                assert 'Первое' in page.locator('#chatAuthorRows').inner_text()
+                page.keyboard.press('Escape')
+                assert page.locator('#chatAuthor').is_hidden()
+                nick.click()
+                page.locator('#chatAuthorRows .jv-player-chat-timestamp').click()
+                assert page.locator('#chatAuthor').is_hidden()
+                assert abs(page.locator('#videoPlayer').evaluate('v=>v.currentTime')-2)<0.2
+                page.evaluate('window.JeyvoPlayerUI.seek(8)')
+                page.wait_for_function("document.querySelectorAll('#playerChatMessages .jv-player-chat-row').length >= 8")
                 old_height=page.locator('#playerChatMessages').bounding_box()['height']
                 page.locator('#playerChatSettingsToggle').click()
                 assert page.locator('#playerChatSettingsMenu').is_visible()

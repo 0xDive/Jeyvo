@@ -59,7 +59,7 @@
   :root[data-sidebar-collapsed="true"] .app-shell { display: block; }
   :root[data-sidebar-collapsed="true"] .content-shell { min-height: calc(100dvh - 68px); }
   :root[data-sidebar-collapsed="true"] #appSidebar {
-    position: relative; z-index: 20; height: 68px; width: 100%; overflow: visible;
+    position: sticky; top: 0; z-index: 20; height: 68px; width: 100%; overflow: visible;
     flex-direction: row; align-items: center; gap: 6px; border: none; border-bottom: 1px solid var(--line2);
     padding: 0 max(2.6vw, calc((100% - 1576px)/2));
     background: var(--bg);

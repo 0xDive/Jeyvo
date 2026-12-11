@@ -24,6 +24,7 @@ type clipRequest struct {
 	At     float64 `json:"at_seconds"`
 	Before float64 `json:"before_seconds"`
 	After  float64 `json:"after_seconds"`
+	Exact  bool    `json:"exact,omitempty"`
 }
 
 func validClip(request clipRequest, duration float64) bool {
@@ -31,6 +32,9 @@ func validClip(request clipRequest, duration float64) bool {
 		return false
 	}
 	if request.Before <= 0 || request.After <= 0 || request.Before > 300 || request.After > 300 {
+		return false
+	}
+	if request.Exact && (request.Before+request.After < 0.5 || request.At-request.Before < -0.001 || request.At+request.After > duration+0.001) {
 		return false
 	}
 	return !math.IsNaN(request.Before) && !math.IsNaN(request.After) && !math.IsInf(request.Before, 0) && !math.IsInf(request.After, 0)
@@ -102,7 +106,14 @@ func (m *Manager) runClip(ctx context.Context, j jobs.Job) error {
 	}
 	clipCtx, cancel := context.WithTimeout(ctx, 12*time.Minute)
 	defer cancel()
-	args := []string{"-hide_banner", "-nostdin", "-loglevel", "error", "-ss", strconv.FormatFloat(start, 'f', 3, 64), "-i", path, "-t", strconv.FormatFloat(length, 'f', 3, 64), "-map", "0:v:0", "-map", "0:a?", "-c", "copy", "-sn", "-dn", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", "-f", "mp4", "-y", tempPath}
+	args := []string{"-hide_banner", "-nostdin", "-loglevel", "error", "-ss", strconv.FormatFloat(start, 'f', 3, 64), "-i", path, "-t", strconv.FormatFloat(length, 'f', 3, 64), "-map", "0:v:0", "-map", "0:a?"}
+	if request.Exact {
+		// Stream copy would include frames from the preceding keyframe.
+		args = append(args, "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k")
+	} else {
+		args = append(args, "-c", "copy", "-avoid_negative_ts", "make_zero")
+	}
+	args = append(args, "-sn", "-dn", "-movflags", "+faststart", "-f", "mp4", "-y", tempPath)
 	out, err := backgroundCommandContext(clipCtx, ffmpeg, args...).CombinedOutput()
 	if err != nil {
 		message := strings.TrimSpace(string(out))
@@ -114,6 +125,9 @@ func (m *Manager) runClip(ctx context.Context, j jobs.Job) error {
 	verify, err := mediaverify.Verify(clipCtx, tempPath, 0)
 	if err != nil || verify.Status != "verified" || verify.DurationSeconds < 0.5 {
 		return errors.New("Клип не прошёл FFprobe; исходная запись сохранена")
+	}
+	if request.Exact && math.Abs(verify.DurationSeconds-length) > 0.25 {
+		return errors.New("Длительность клипа не соответствует выбранному интервалу")
 	}
 	if st, err := os.Lstat(path); err != nil || !os.SameFile(st, stat) {
 		return errors.New("Исходная запись изменилась")

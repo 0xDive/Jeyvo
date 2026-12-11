@@ -40,6 +40,7 @@
   <script defer src="/vod_import_ui.js"></script>
   <script defer src="/integrity_history_ui.js"></script>
   <script defer src="/capture_timeline_math.js"></script>
+  <script defer src="/clip_editor.js"></script>
   <script defer src="/player_ui.js"></script>
   <script defer src="/one_shot_ui.js"></script>
   <script defer src="/recovery_ui.js"></script>
@@ -216,12 +217,6 @@
               <button type="button" id="libraryResetFilters" class="button secondary">Сбросить фильтры</button>
             </div>
             <p id="libraryMetaStatus" class="jv-next-note library-meta-status" role="status" hidden></p>
-            <button type="button" id="archiveResume" class="archive-resume" hidden>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.7a1.5 1.5 0 0 1 2.3-1.3l12 7.3a1.5 1.5 0 0 1 0 2.6l-12 7.3A1.5 1.5 0 0 1 6 19.3Z"/></svg>
-              <span>Продолжить</span>
-              <strong id="resumeTitle" dir="auto"></strong>
-              <span id="resumeTime"></span>
-            </button>
             <div id="archiveEmpty" class="archive-empty" hidden>
               <svg viewBox="0 0 80 68" width="80" height="68" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M22 6h36M14 14h52"/><rect x="5" y="22" width="70" height="41" rx="8"/><path d="M34 34v17l15-8.5z" fill="currentColor"/>
@@ -865,8 +860,8 @@
             <button id="playerBookmark" class="button secondary" type="button" title="Добавить закладку на текущем времени">
               <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4zM9 10h6m-3-3v6"/></svg>Закладка
             </button>
-            <button id="playerClip" class="button secondary" type="button" title="Создать клип за 30 секунд до и после текущего времени">
-              <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l12 12M8 16 20 4"/></svg>Клип ±30 с
+            <button id="playerClip" class="button secondary" type="button" title="Выбрать фрагмент записи">
+              <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l12 12M8 16 20 4"/></svg>Создать клип
             </button>
           </div>
           <span id="playerResumeStatus" class="jv-next-note" role="status"></span>
@@ -955,6 +950,18 @@
         </div>
         <div id="playerChatSearchPanel" class="jv-player-chat-search" hidden><input id="playerChatSearch" type="search" placeholder="Поиск по чату…" maxlength="100" aria-label="Поиск сообщений по архиву"><button id="playerChatSearchClear" type="button" title="Очистить поиск" aria-label="Очистить поиск" hidden>×</button><button type="button" id="playerChatSearchMore" class="jv-player-chat-search-more" hidden>Ещё</button></div>
         <p id="playerChatCoverage" class="jv-player-chat-coverage" role="status" hidden></p>
+        <section id="chatAuthor" aria-labelledby="chatAuthorName" hidden>
+          <header class="chat-author-head">
+            <button type="button" id="chatAuthorBack" class="jv-player-chat-icon" aria-label="Вернуться в чат" title="Вернуться в чат"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+            <div><h2 id="chatAuthorName"></h2><span>Сообщения в этой записи</span></div>
+          </header>
+          <div id="chatAuthorRows" class="jv-player-chat-messages" tabindex="0" aria-label="Сообщения автора"></div>
+          <footer class="chat-author-pages">
+            <button type="button" id="chatAuthorPrev" class="button secondary">Назад</button>
+            <span id="chatAuthorStatus" role="status"></span>
+            <button type="button" id="chatAuthorNext" class="button secondary">Далее</button>
+          </footer>
+        </section>
         <div id="playerChatMessages" class="jv-player-chat-messages" role="log" aria-live="off" tabindex="0" aria-label="История сообщений"></div>
       </aside>
     </div>
@@ -963,6 +970,43 @@
       </main>
     </div>
   </div>
+  <dialog id="clipEditor" aria-labelledby="clipHeading">
+    <form id="clipForm">
+      <header class="clip-header">
+        <h2 id="clipHeading">Создать клип</h2>
+        <button type="button" class="icon-button" id="clipClose" aria-label="Закрыть">×</button>
+      </header>
+      <video id="clipPreview" playsinline preload="auto" aria-label="Предпросмотр клипа"></video>
+      <div class="clip-tools">
+        <button type="button" class="button secondary" id="clipPlay">Смотреть</button>
+        <output id="clipPosition"></output>
+        <div id="clipPresets" role="group" aria-label="Длительность">
+          <button type="button" data-seconds="15">15 с</button>
+          <button type="button" data-seconds="30">30 с</button>
+          <button type="button" data-seconds="60">1 мин</button>
+        </div>
+      </div>
+      <div id="clipTimeline">
+        <div id="clipFrames" aria-hidden="true"></div>
+        <div id="clipSelection">
+          <div id="clipLeft" role="slider" tabindex="0" aria-label="Начало клипа"></div>
+          <div id="clipRight" role="slider" tabindex="0" aria-label="Конец клипа"></div>
+        </div>
+        <div id="clipCursor" aria-hidden="true"></div>
+      </div>
+      <div class="clip-scale"><span id="clipMin"></span><span id="clipMax"></span></div>
+      <div class="clip-fields">
+        <label>Начало<input type="text" id="clipStart" required autocomplete="off" spellcheck="false"></label>
+        <label>Конец<input type="text" id="clipEnd" required autocomplete="off" spellcheck="false"></label>
+        <span>Длительность<output id="clipLength"></output></span>
+      </div>
+      <p role="alert" id="clipError" hidden></p>
+      <footer class="clip-actions">
+        <button type="button" class="button secondary" id="clipCancel">Отмена</button>
+        <button type="submit" class="button primary" id="clipSave">Создать клип</button>
+      </footer>
+    </form>
+  </dialog>
   <dialog id="channelGroupDialog" class="channel-dialog" aria-labelledby="channelGroupDialogTitle">
     <form id="channelGroupForm" class="dialog-body">
       <div class="dialog-heading"><h2 id="channelGroupDialogTitle">Новая папка</h2><button type="button" id="channelGroupClose" class="icon-button" aria-label="Закрыть">×</button></div>
@@ -1026,13 +1070,13 @@
     </form>
   </dialog>
   <dialog id="recordDetailDialog" class="record-detail-dialog" aria-labelledby="recordDetailTitle" aria-modal="true">
-    <div class="record-detail-head"><div><span class="detail-eyebrow">Медиатека / Информация о записи</span><h2 id="recordDetailTitle">Запись</h2><p id="recordDetailSubtitle" class="field-note"></p></div><div class="sw24-record-head-actions"><button type="button" class="button secondary" id="closeRecordDetail">← Назад</button></div></div>
+    <div class="record-detail-head"><div><h2 id="recordDetailTitle">Запись</h2><p id="recordDetailSubtitle" class="field-note"></p></div><div class="sw24-record-head-actions"><button type="button" class="button secondary" id="closeRecordDetail" aria-label="Закрыть сведения о записи">Закрыть</button></div></div>
     <div class="record-detail-content">
       <div class="record-detail-main"><img id="recordDetailPoster" hidden alt="Кадр из записи" loading="lazy"><dl class="record-detail-stats" id="recordDetailSummary"></dl></div>
       <div class="record-detail-actions">
         <button class="button primary" type="button" id="recordRepairPrimary" hidden>Пересобрать запись</button>
         <button class="button primary" type="button" id="recordDetailPreview">Смотреть</button>
-        <details class="jv-record-action-menu" id="recordDetailMore"><summary>Дополнительные действия</summary><div class="jv-record-action-menu-items">
+        <details class="jv-record-action-menu" id="recordDetailMore"><summary>Ещё</summary><div class="jv-record-action-menu-items">
           <button class="button secondary" type="button" id="recordVerifyFast">Быстрая проверка</button>
           <button class="button secondary" type="button" id="recordVerifyFull">Полная проверка</button>
           <button type="button" class="button secondary" id="sw24RecordLog">Журнал записи</button>
@@ -1075,7 +1119,7 @@
           </details>
           <details class="record-fold" id="recordChatFold"><summary>Чат Twitch <span class="record-fold-hint">Сообщения и поиск</span></summary>
             <div class="record-fold-body"><div class="record-fold-actions"><button type="button" class="quiet-link" id="recordChatOpenPlayer">Открыть чат в плеере ↗</button><a class="quiet-link" id="recordChatDownload" href="#" download="jeyvo-chat.jsonl">Экспорт JSONL</a></div>
-              <div class="record-chat-toolbar"><input class="search" type="search" id="recordChatSearch" maxlength="100" placeholder="Поиск по всему архиву чата" aria-label="Поиск сообщений чата"><span id="recordChatStatus" class="field-note" aria-live="polite"></span></div>
+              <div class="record-chat-toolbar"><button type="button" class="button secondary" id="recordChatAuthor" hidden></button><input class="search" type="search" id="recordChatSearch" maxlength="100" placeholder="Поиск по всему архиву чата" aria-label="Поиск сообщений чата"><span id="recordChatStatus" class="field-note" aria-live="polite"></span></div>
               <div id="recordChat" class="record-annotation-list jv-record-chat-history">Загрузка…</div>
               <button type="button" class="quiet-link" id="recordChatMore" hidden>Следующие сообщения</button>
             </div>

@@ -9,14 +9,14 @@ const css = readFileSync(new URL('player_ui.css', root), 'utf8');
 
 function makeNode(tag) {
   return {
-    tag, children: [], dataset: {}, style: {}, className:'', title:'', textContent:'',
+    tag, tagName:tag.toUpperCase(), children: [], dataset: {}, style: {}, className:'', title:'', textContent:'',
     classList:{add(){},toggle(){}}, addEventListener(){},setAttribute(k,v){this[k]=v;},
     append(...nodes){this.children.push(...nodes);}
   };
 }
 
 function renderChatMessage(m, badgeArtwork = new Map(), prefs = {}) {
-  const extract = js.match(/  function makeChatRow\(m, currentSecond\) \{[\s\S]*?\n  \}/)?.[0];
+  const extract = js.match(/  function makeChatRow\(m, currentSecond, inHistory = false\) \{[\s\S]*?\n  \}/)?.[0];
   assert.ok(extract, 'chat renderer missing');
   const context = {
     document:{createElement:makeNode}, n:Number,
@@ -39,6 +39,8 @@ test('Twitch badges and nickname color use safe node and CSS paths', () => {
   assert.equal(sender.children[0].textContent, 'Модератор. ');
   assert.equal(sender.children[1].textContent, 'VIP зритель. ');
   assert.equal(sender.children[2].textContent,'injected. ');
+  assert.equal(sender.children[3].tag, 'button');
+  assert.equal(sender.children[3]['aria-label'], 'Все сообщения Viewer');
   assert.equal(sender.children[3].style.color, '#ABC123');
   assert.match(css, /\.jv-player-chat-badge-image/);
   assert.equal(sender.children[0].className, 'sr-only', 'unavailable badge is accessible but not faked visually');

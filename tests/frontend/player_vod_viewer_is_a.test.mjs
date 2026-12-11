@@ -53,7 +53,7 @@ test('opening a record uses the app router and leaving the page releases the vid
   assert.match(player, /video\.pause\(\);\s*video\.removeAttribute\('src'\)/);
   assert.match(app, /window\.JeyvoPlayerUI\?\.back\(\)/);
   assert.match(player, /function back\(\) \{[\s\S]*?switchView\('library'\)/);
-  assert.match(player, /window\.JeyvoPlayerUI=\{open,openById,back,close,seek,setMarkers,drawActivity,resumePosition,lastWatchedIndex\}/);
+  assert.match(player, /window\.JeyvoPlayerUI=\{open,openById,back,close,seek,setMarkers,drawActivity,resumePosition\}/);
 });
 
 test('page viewport and chat adapt without hiding primary video controls', () => {

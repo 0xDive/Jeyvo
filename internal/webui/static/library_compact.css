@@ -2,7 +2,7 @@
 .content:has(#view-library.active) { padding-top: 22px; }
 .library-topline, .library-topline-actions, .library-filters, .library-tabs,
 .library-tab, .archive-tool, .archive-views, .archive-search, .library-favorite-toggle,
-.ux-library-extra summary, .archive-resume {
+.ux-library-extra summary {
   display: flex; align-items: center;
 }
 .library-topline { justify-content: space-between; gap: 24px; margin-bottom: 22px; }
@@ -54,15 +54,6 @@
 }
 .library-topline .archive-import:hover { background: var(--hover); }
 .archive-views { gap: 2px; padding-left: 10px; margin-left: 6px; border-left: 1px solid var(--line); }
-.archive-resume {
-  width: fit-content; max-width: 100%; gap: 10px; border: 0; padding: 0; background: transparent;
-  min-height: 32px; margin: -6px 0 16px; color: var(--muted); font-size: 14px; text-align: left;
-}
-.archive-resume svg { color: var(--accent); flex: none; }
-.archive-resume strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; color: var(--text); }
-.archive-resume:hover strong { text-decoration: underline; }
-#resumeTime { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 13px; }
-
 .library-filter-field, .library-filter-field :is(select,input) {
   min-width: 0; width: 100%; font-size: 13px;
 }
@@ -204,7 +195,6 @@
   .archive-search #recordingSearch { font-size: 16px; }
   .library-topline-actions, .library-filters { gap: 2px; }
   .archive-views { margin-left: 2px; padding-left: 4px; }
-  .archive-resume { gap: 6px; font-size: 13px; }
 }
 @container archive (max-width: 420px) {
   .library-tabs { gap: 14px; }

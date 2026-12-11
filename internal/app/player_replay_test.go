@@ -199,6 +199,10 @@ func TestPlayerChatReplayAPI(t *testing.T) {
 	if status != 200 || body["available"] != true || body["total_messages"] != float64(2) {
 		t.Fatalf("bad chat summary %d %+v", status, body)
 	}
+	status, body = get("/api/recordings/player-replay/chat?author=a")
+	if status != 200 || len(body["messages"].([]any)) != 1 || body["messages"].([]any)[0].(map[string]any)["user"] != "A" {
+		t.Fatalf("author filter included mentions: %d %+v", status, body)
+	}
 	status, body = get("/api/recordings/player-replay/chat/window?at=12")
 	if status != 200 || len(body["messages"].([]any)) != 2 {
 		t.Fatalf("bad window %d %+v", status, body)

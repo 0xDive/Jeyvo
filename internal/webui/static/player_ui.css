@@ -560,5 +560,145 @@ body:has(#view-watch.active.jv-player-theater) .jv-player-chat{height:calc(100dv
 }
 @media (min-width: 901px) {
   :root[data-sidebar-collapsed="true"] #view-watch:not(.jv-player-theater) { --watch-nav-height: 68px; }
-  :root[data-sidebar-collapsed="true"] #view-watch:not(.jv-player-theater) .jv-player-chat { height: calc(100dvh - 158px); }
+}
+
+/* One viewport for the player. Only the left column and message log scroll. */
+.content:has(#view-watch.active) { container: watch-page / inline-size; }
+@container watch-page (width > 880px) {
+  #view-watch #videoDialog {
+    height: calc(100dvh - var(--watch-nav-height, 0px) - 34px);
+    gap: 12px;
+  }
+  #view-watch .jv-player-layout { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); gap: 12px; }
+  #view-watch .jv-player-main {
+    min-height: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain;
+    padding: 0 8px 18px 0; scrollbar-width: thin; scrollbar-color: var(--input-border) transparent;
+  }
+  #view-watch .jv-player-main > * { flex: none; }
+  #view-watch #playerChatPanel { position: relative; top: auto; height: 100%; min-height: 0; border-radius: 8px; }
+  #view-watch .jv-player-header { flex: none; }
+}
+@media (min-width: 901px) {
+  body:has(#view-watch.active) .content-shell .content:has(#view-watch.active) { padding-block: 18px 16px; }
+}
+@container watch-page (width <= 880px) {
+  #view-watch .jv-player-header {
+    position: sticky; z-index: 12; top: var(--watch-nav-height, 0px); background: var(--shell);
+    padding-block: 8px; margin-block: -8px;
+  }
+}
+@media(max-width:900px) {
+  .content-shell > .workspace-topbar { position: sticky; top: 0; height: 54px; z-index: 15; }
+  #view-watch:not(.jv-player-theater) { --watch-nav-height: 54px; }
+}
+
+.jv-player-chat-row button.jv-player-chat-user {
+  display: inline; padding: 0; border: 0; background: none; font: inherit; font-weight: 700;
+  cursor: pointer; text-align: left; vertical-align: baseline; overflow-wrap: anywhere;
+}
+.jv-player-chat-row button.jv-player-chat-user:hover { text-decoration: underline; }
+#chatAuthor:not([hidden]) {
+  position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column;
+  background: var(--panel); min-height: 0;
+}
+.chat-author-head, .chat-author-pages { display: flex; align-items: center; padding: 10px 12px; gap: 10px; }
+.chat-author-head { border-bottom: 1px solid var(--line); }
+.chat-author-head div { min-width: 0; }
+#chatAuthorName { margin: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-author-head span, .chat-author-pages { color: var(--muted); font-size: 12px; }
+.chat-author-pages { border-top: 1px solid var(--line); justify-content: space-between; }
+.chat-author-pages .button { padding: 0 10px; min-height: 30px; font-size: 12px; }
+#chatAuthorRows .jv-player-chat-timestamp { color: var(--accent); }
+
+/* Clip editing and the list of detected chat peaks. */
+#clipEditor {
+  width: min(820px, calc(100vw - 24px)); max-width: none; max-height: 94dvh; padding: 0;
+  color: var(--text); background: var(--dialog-bg); border: 1px solid var(--line); border-radius: 10px;
+  overflow-y: auto; overscroll-behavior: contain; font-variant-numeric: tabular-nums;
+}
+#clipEditor::backdrop { background: #000b; }
+#clipForm { padding: 0 22px 18px; }
+.clip-header, .clip-tools, .clip-actions, .clip-scale, #clipPresets {
+  display: flex; align-items: center; gap: 10px;
+}
+.clip-header, .clip-scale { justify-content: space-between; }
+.clip-header { padding: 12px 0; }
+.clip-header h2 { font-size: 19px; font-weight: 600; margin: 0; }
+#clipClose { font-size: 22px; background: none; border: 0; }
+#clipPreview { display: block; width: 100%; aspect-ratio: 16/9; max-height: 45dvh; background: black; object-fit: contain; cursor: pointer; border-radius: 5px; }
+.clip-tools { padding-block: 14px; }
+#clipPlay { min-width: 90px; }
+#clipPresets { margin-left: auto; gap: 4px; }
+#clipPresets button { border: 0; border-radius: 5px; padding: 7px 10px; font-size: 13px; color: var(--muted); background: none; }
+#clipPresets button:is(:hover,[aria-pressed="true"]) { color: var(--text); background: var(--hover); }
+#clipTimeline {
+  position: relative; margin-inline: 16px; height: clamp(44px,7dvh,66px); touch-action: none;
+  user-select: none; background: var(--panel2); cursor: crosshair;
+}
+#clipFrames { position: absolute; inset: 0; display: flex; pointer-events: none; overflow: hidden; }
+#clipFrames canvas { min-width: 0; width: 12.5%; height: 100%; object-fit: cover; }
+#clipSelection {
+  position: absolute; inset-block: 0; border-block: 3px solid var(--accent); cursor: grab;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+#clipSelection:active { cursor: grabbing; }
+#clipFrames::after {
+  content: ""; position: absolute; inset: 0; background: #0009;
+  clip-path: polygon(0 0, var(--start) 0, var(--start) 100%, var(--end) 100%, var(--end) 0, 100% 0, 100% 100%, 0 100%);
+}
+#clipSelection [role="slider"] {
+  position: absolute; top: -3px; bottom: -3px; width: 16px; background: var(--accent);
+  border-radius: 4px; cursor: ew-resize; display: grid; place-items: center; z-index: 2;
+}
+#clipSelection [role="slider"]::before { content: ""; height: 18px; width: 2px; background: var(--primary-ink); }
+#clipLeft { right: 100%; }
+#clipRight { left: 100%; }
+#clipCursor { pointer-events: none; position: absolute; inset-block: 0; width: 2px; background: white; box-shadow: 0 0 2px black; }
+.clip-scale { margin: 7px 0 12px; font-size: 12px; color: var(--dim); }
+.clip-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.clip-fields > * { min-width: 0; font-size: 13px; color: var(--muted); }
+.clip-fields input, #clipLength { display: block; margin-top: 5px; width: 100%; min-width: 0; height: 36px; font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+#clipLength { line-height: 36px; font-weight: 600; }
+.clip-actions { justify-content: flex-end; padding-top: 18px; }
+#clipError { color: var(--danger); margin: 12px 0 0; }
+#playerMomentList { display: grid; gap: 0; margin-top: 8px; }
+#playerMomentList .jv-next-moment-row { display: flex; padding: 6px 0; border-top: 1px solid var(--line2); }
+#playerMomentList .button { border: 0; background: none; color: var(--muted); font-weight: 500; font-size: 13px; }
+#playerMomentList .button:first-child { padding-left: 0; margin-right: auto; color: var(--text); justify-content: start; text-align: left; }
+#playerMomentList .button:hover { color: var(--accent); }
+@container watch (max-width: 620px) {
+  #playerMomentList .button:first-child { width: 100%; }
+  #playerMomentList .button { padding-inline: 0; margin-right: 14px; }
+}
+@media (max-width: 530px) {
+  #clipForm { padding: 0 14px 14px; }
+  .clip-fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .clip-fields > span { grid-column: 1/-1; display: flex; align-items: baseline; gap: 10px; }
+  #clipLength { width: auto; height: auto; line-height: normal; margin: 0; }
+  .clip-tools { flex-wrap: wrap; gap: 6px; }
+  #clipPresets button { padding: 6px; }
+  #clipPlay { padding-inline: 8px; min-width: 72px; }
+  #clipPosition { font-size: 12px; }
+}
+
+#clipForm[aria-busy] :is(.clip-tools,#clipTimeline,.clip-fields,.clip-scale) { visibility: hidden; }
+@media (min-height: 600px) {
+  @container watch-page (width <= 880px) {
+    #view-watch #videoDialog { height: calc(100dvh - var(--watch-nav-height, 0px) - 34px); gap: 12px; }
+    #view-watch .jv-player-layout { flex: 1; min-height: 0; gap: 10px; }
+    #view-watch .jv-player-main {
+      display: flex; flex: 1 1 55%; min-height: 0; width: 100%; overflow-y: auto;
+      scrollbar-width: thin; overscroll-behavior: contain; padding-bottom: 12px;
+    }
+    #view-watch .jv-player-main > * { flex: none; }
+
+    #view-watch #playerChatPanel { flex: 1 1 45%; min-height: 0; height: auto; }
+    #view-watch .jv-player-header { flex: none; position: relative; top: 0; }
+  }
+  @container watch-page (555px < width <= 880px) {
+    #view-watch:not(.jv-player-chat-collapsed) .jv-player-stage:not(:fullscreen) { max-height: calc((100dvh - var(--watch-nav-height, 0px) - 100px) * .55); }
+  }
+  @media(max-width:900px) {
+    body:has(#view-watch.active) .content-shell .content:has(#view-watch.active) { padding-block: 12px 22px; }
+  }
 }

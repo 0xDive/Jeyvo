@@ -418,6 +418,7 @@
     el('playerVideoError').hidden = !text;
   }
   function resetChat() {
+    closeAuthor();
     chatOffset = 0;
     captureTimeline = null;
     autoSyncPreference = true;
@@ -533,17 +534,82 @@
     }
     return box;
   }
-  function makeChatRow(m, currentSecond) {
+  // Keep the replay (and any search results) intact behind the author panel.
+  let authorView = null;
+  function closeAuthor(restoreFocus = false) {
+    if (!authorView) return;
+    const source = authorView.source;
+    authorView = null;
+    el('chatAuthor').hidden = true;
+    el('chatAuthorRows').replaceChildren();
+    for (const node of el('playerChatPanel').children) node.inert = false;
+    if (restoreFocus) (source.isConnected ? source : el('playerChatMessages')).focus({preventScroll:true});
+  }
+  async function loadAuthor(view, pageIndex) {
+    const offset = view.offsets[pageIndex];
+    const list = el('chatAuthorRows');
+    const status = el('chatAuthorStatus');
+    const prev = el('chatAuthorPrev'), next = el('chatAuthorNext');
+    prev.disabled = next.disabled = true;
+    status.textContent = 'Загрузка…';
+    try {
+      const url = recordURL(view.id) + '/chat?author=' + encodeURIComponent(view.name) + '&offset=' + offset + '&limit=80';
+      const page = await api(url);
+      if (authorView !== view) return;
+      const messages = page.messages || [];
+      view.index = pageIndex;
+      view.offsets.length = pageIndex + 1;
+      if (page.has_more && Number.isSafeInteger(page.next_offset) && page.next_offset > offset)
+        view.offsets.push(page.next_offset);
+      list.replaceChildren(...messages.map(m => makeChatRow(m, null, true)));
+      list.scrollTop = 0;
+      prev.disabled = pageIndex === 0;
+      next.disabled = view.offsets.length === pageIndex + 1;
+      status.textContent = view.offsets.length === 1 ? 'Сообщений: ' + messages.length : 'Страница ' + (pageIndex + 1);
+      if (!messages.length) list.textContent = next.disabled ? 'Сообщений нет' : 'На этом участке сообщений нет. Перейдите дальше.';
+    } catch (err) {
+      if (authorView !== view) return;
+      status.textContent = 'Ошибка загрузки';
+      prev.disabled = view.index < 1;
+      next.disabled = view.index + 1 >= view.offsets.length;
+      if (view.index < 0) list.textContent = String(err.message || err);
+    }
+  }
+  function showAuthor(name, source) {
+    if (!currentRecord || !name) return;
+    authorView = {name, source, id:currentRecord.id, offsets:[0], index:-1};
+    const panel = el('chatAuthor');
+    el('chatAuthorName').textContent = name;
+    el('chatAuthorRows').style.setProperty('--jv-chat-font-size', chatPrefs.fontSize + 'px');
+    panel.hidden = false;
+    for (const node of el('playerChatPanel').children) node.inert = node !== panel;
+    el('chatAuthorBack').focus({preventScroll:true});
+    void loadAuthor(authorView, 0);
+  }
+  el('chatAuthorBack').addEventListener('click', () => closeAuthor(true));
+  el('chatAuthorPrev').addEventListener('click', () => loadAuthor(authorView, authorView.index - 1));
+  el('chatAuthorNext').addEventListener('click', () => loadAuthor(authorView, authorView.index + 1));
+
+  function makeChatRow(m, currentSecond, inHistory = false) {
     const row = document.createElement('div');
     row.className = 'jv-player-chat-row';
-    row.classList.toggle('no-timestamp', !chatPrefs.timestamps);
+    row.classList.toggle('no-timestamp', !inHistory && !chatPrefs.timestamps);
     if (currentSecond != null && n(m.at_seconds) >= currentSecond - 5) row.classList.add('is-current');
     const timestamp = document.createElement('button');
     timestamp.type = 'button';
     timestamp.className = 'jv-player-chat-timestamp';
     timestamp.textContent = chatDisplayTime(m);
     timestamp.title = 'Перейти к сообщению · оригинальный таймкод чата ' + clock(m.at_seconds);
-    timestamp.addEventListener('click', () => seekToChatMoment(m.at_seconds));
+    timestamp.addEventListener('click', () => {
+      if (inHistory) {
+        closeAuthor();
+        if (chatMomentPlayable(m.at_seconds)) {
+          setChatSearchOpen(false);
+          activateChatFollow(true);
+        }
+      }
+      seekToChatMoment(m.at_seconds);
+    });
     const body = document.createElement('span');
     body.className = 'jv-player-chat-body';
     // The reply preview belongs above the *whole* message header. Badges
@@ -598,8 +664,14 @@
       }, {once:true});
       messageLine.append(img);
     }
-    const user = document.createElement('strong');
+    const user = document.createElement(inHistory || !m.user ? 'strong' : 'button');
     user.className = 'jv-player-chat-user';
+    if (user.tagName === 'BUTTON') {
+      user.type = 'button';
+      user.title = 'Все сообщения ' + m.user;
+      user.setAttribute('aria-label', user.title);
+      user.addEventListener('click', () => showAuthor(m.user, user));
+    }
     user.textContent = String(m.user || 'Viewer') + ':';
     if (chatPrefs.colors && typeof m.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.color)) user.style.color = m.color;
     if (typeof m.reply_to_user === 'string' && m.reply_to_user.length <= 80 && m.reply_to_user) {
@@ -1204,37 +1276,53 @@
   function resumePosition(record) {
     return playbackProgress(record)?.at || 0;
   }
-  function lastWatchedIndex(records) {
-    let latest = 0, index = -1;
-    records.forEach((record, i) => {
-      const saved = playbackProgress(record)?.saved;
-      if (saved > latest) { latest = saved; index = i; }
-    });
-    return index;
-  }
-  async function loadClips(id,run){
-    const root=el('playerClipList');root.replaceChildren();
+  let clipRefreshTimer, clipRequestSerial = 0;
+  async function loadClips(id, run) {
+    clearTimeout(clipRefreshTimer);
+    const serial = ++clipRequestSerial;
+    const root = el('playerClipList');
+    const endpoint = '/api/clips/' + encodeURIComponent(id);
     try {
-      const response=await api('/api/clips/'+encodeURIComponent(id));
-      if(run!==session || currentRecord?.id!==id)return;
-      const clips=response.clips||[];
-      if(!clips.length)return;
-      root.append(Object.assign(document.createElement('span'),{className:'jv-next-note',textContent:'Клипы: '}));
-      for(const item of clips.slice(-12)){
-        if(item.state==='done' && String(item.video_url).startsWith('/api/clips/'+encodeURIComponent(id)+'/file/')){
-          const a=document.createElement('a');a.href=item.video_url;a.className='button secondary';a.target='_blank';a.rel='noopener noreferrer';a.textContent='Клип '+clock(n(item.at_seconds));root.append(a);
-        }else root.append(Object.assign(document.createElement('span'),{className:'jv-next-note',textContent:'Клип '+clock(n(item.at_seconds))+' · '+(item.state==='failed'?'ошибка: '+item.error:item.state==='running'?'создаётся':'в очереди')}));
+      const response = await api(endpoint);
+      if (run !== session || currentRecord?.id !== id || serial !== clipRequestSerial) return;
+      const clips = response.clips || [];
+      const fragment = document.createDocumentFragment();
+      for (const item of clips) {
+        const ready = item.state === 'done' && String(item.video_url).startsWith(endpoint + '/file/');
+        const node = document.createElement(ready ? 'a' : 'span');
+        const range = clock(item.at_seconds - item.before_seconds) + ' – ' + clock(item.at_seconds + item.after_seconds);
+        node.textContent = 'Клип ' + range;
+        if (ready) {
+          node.className = 'button secondary';
+          node.href = item.video_url;
+          node.target = '_blank';
+          node.rel = 'noopener noreferrer';
+        } else {
+          const state = {running:'создаётся', paused:'приостановлен', cancelling:'отменяется', failed:'ошибка: ' + item.error};
+          node.className = 'jv-next-note';
+          node.textContent += ' · ' + (state[item.state] || 'в очереди');
+        }
+        fragment.append(node);
       }
-    }catch(e){if(run===session)root.textContent='Список клипов недоступен: '+e.message;}
+      root.replaceChildren(fragment);
+      if (clips.some(c => ['pending','running','cancelling'].includes(c.state)))
+        clipRefreshTimer = setTimeout(() => loadClips(id, run), 3000);
+    } catch (e) {
+      if (run === session && serial === clipRequestSerial) root.textContent = 'Список клипов недоступен: ' + e.message;
+    }
   }
-  async function createClipAt(at){
-    if(!currentRecord || dvrMode)return;
-    const id=currentRecord.id,run=session;
-    try{
-      const response=await api('/api/clips/'+encodeURIComponent(id),'POST',{at_seconds:Math.max(0,at),before_seconds:30,after_seconds:30});
-      el('playerResumeStatus').textContent='Клип добавлен в очередь обработки: '+response.id;
-      void loadClips(id,run);
-    }catch(e){el('playerResumeStatus').textContent='Клип: '+e.message;}
+  function createClipAt(at) {
+    if (!currentRecord || dvrMode) return;
+    const id = currentRecord.id, run = session;
+    window.JeyvoClipEditor.open({
+      at, src:recordURL(id) + '/video',
+      async save(request) {
+        await api('/api/clips/' + encodeURIComponent(id), 'POST', request);
+        if (run !== session || currentRecord?.id !== id) return;
+        toast('Клип добавлен в очередь обработки');
+        void loadClips(id, run);
+      }
+    });
   }
   async function loadMoments(id,run){
     const root=el('playerMomentList');root.replaceChildren();
@@ -1259,7 +1347,7 @@
             el('playerResumeStatus').textContent='Момент сохранён в закладках.';void loadMarkers(id,run);
           }catch(e){el('playerResumeStatus').textContent=e.message;}
         });row.append(mark);
-        if(!dvrMode){const clip=document.createElement('button');clip.type='button';clip.className='button secondary jv-next-moment-clip';clip.textContent='Клип ±30 с';clip.addEventListener('click',()=>createClipAt(globalAt));row.append(clip);}
+        if(!el('playerClip').disabled){const clip=document.createElement('button');clip.type='button';clip.className='button secondary jv-next-moment-clip';clip.textContent='Создать клип';clip.addEventListener('click',()=>createClipAt(globalAt));row.append(clip);}
         root.append(row);
       }
     }catch(e){if(run===session)root.textContent='Не удалось рассчитать моменты: '+e.message;}
@@ -1270,6 +1358,9 @@
       if (seconds > 0) seek(seconds-dvrOffset);
       return;
     }
+    clearTimeout(clipRefreshTimer);
+    window.JeyvoClipEditor?.close();
+    page.querySelector('.jv-player-main').scrollTop = 0;
     const run = ++session;
     clearInterval(dvrPollTimer);dvrPollTimer=null;
     stopDVRStreaming();dvrStreamingUnavailable=false;dvrHLSLoad=null;dvrLiveWindowEnd=0;
@@ -1313,8 +1404,9 @@
     window.requestAnimationFrame?.(() => { if (run === session && currentRecord?.id === record.id) el('playerStage').focus({preventScroll:true}); });
     const id=record.id;
     el('playerDVRPanel').hidden=!dvrMode;
-    el('playerResumeStatus').textContent=persisted && !dvrMode?'Продолжено с '+clock(persisted):'';
-    el('playerClip').disabled=dvrMode;
+    el('playerResumeStatus').textContent='';
+    el('playerClip').disabled = dvrMode || record.status === 'finalizing' || record.files?.length !== 1;
+    el('playerClip').title = el('playerClip').disabled ? 'Нужна завершённая запись в одном файле' : 'Выбрать фрагмент записи';
     if(dvrMode){
       video.pause();video.removeAttribute('src');video.load();
       el('playerDVRState').textContent='Ожидаем первые HLS-сегменты активной записи…';
@@ -1332,7 +1424,8 @@
     void loadBadges(id,run);
     if(!dvrMode){void preloadThumbnailSheet(id,run);void loadVariants(id,run);}
     void loadMoments(id,run);
-    if(!dvrMode)void loadClips(id,run);else el('playerClipList').replaceChildren();
+    el('playerClipList').replaceChildren();
+    if (!dvrMode) void loadClips(id, run);
     // First chat window is loaded after the saved per-record offset arrives.
     // Charts depend on actual available page width, not a hidden modal.
     window.requestAnimationFrame?.(()=>{if(run===session)drawActivity();});
@@ -1360,6 +1453,9 @@
     }
   }
   function close() {
+    closeAuthor();
+    clearTimeout(clipRefreshTimer);
+    window.JeyvoClipEditor?.close();
     saveResume(true);
     clearInterval(dvrPollTimer);dvrPollTimer=null;stopDVRStreaming();dvrMode=false;dvrOffset=0;dvrRevision=0;
     el('playerDVRPanel').hidden=true;
@@ -1650,6 +1746,7 @@
     window.requestAnimationFrame?.(drawActivity);
   });
   function setChatVisible(visible) {
+    if (!visible) closeAuthor();
     el('view-watch').classList.toggle('jv-player-chat-collapsed', !visible);
     el('playerChatToggle').setAttribute('aria-pressed', String(visible));
     setViewAction('playerChatToggle', visible ? 'Скрыть чат' : 'Показать чат');
@@ -1753,13 +1850,17 @@
   document.addEventListener('keydown', e => {
     const watch = el('view-watch');
     if (!currentRecord || !watch || watch.hidden || !watch.classList.contains('active')) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape' && authorView) {
+      e.preventDefault(); closeAuthor(true); return;
+    }
     if (e.key === 'Escape' && !el('playerChatSettingsMenu').hidden) {
       e.preventDefault(); setChatSettingsOpen(false,true); return;
     }
     if (e.key === 'Escape' && !el('playerChatSearchPanel').hidden) {
       e.preventDefault(); setChatSearchOpen(false); el('playerChatSearchToggle').focus({preventScroll:true}); return;
     }
-    if (document.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const target = e.target;
     if (target?.closest?.('input,select,textarea,[contenteditable="true"],[contenteditable=""],[role="textbox"],[role="combobox"],.jv-player-chat-messages')) return;
     // Space / Enter on a focused button or link must retain native activation.
@@ -1797,6 +1898,11 @@
     if (handled) e.preventDefault();
   });
   window.addEventListener('resize',()=>{if(currentView === 'watch')drawActivity()});
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => {
+      if (currentRecord && followChat && !searchText) followLatest();
+    }).observe(chatScroll);
+  }
   el('playerCopyLink').addEventListener('click',async()=>{
     if(!currentRecord) return;
     const url=new URL(window.location.href);
@@ -1804,7 +1910,7 @@
     try {await navigator.clipboard.writeText(url.href);toast('Ссылка на запись скопирована');}
     catch (_) {window.prompt('Скопируйте ссылку на запись',url.href);}
   });
-  window.JeyvoPlayerUI={open,openById,back,close,seek,setMarkers,drawActivity,resumePosition,lastWatchedIndex};
+  window.JeyvoPlayerUI={open,openById,back,close,seek,setMarkers,drawActivity,resumePosition};
   // A refresh or pasted URL must load the recording without opening any dialog.
   const initial = typeof readWatchRoute === 'function' ? readWatchRoute() : null;
   if (initial) void openById(initial.id,initial.seconds);
