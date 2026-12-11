@@ -33,6 +33,7 @@
   let lastWindow = null;
   let followChat = true;
   let summary = null;
+  let chatVisibilityChosen = false;
   let activeURL = '';
   let pendingSeek = 0;
   let seekIntent = null;
@@ -461,7 +462,7 @@
     el('playerActivityTotal').textContent = '—';
     el('playerEmoteStatus').textContent = 'Загрузка…';
     el('playerActivityPeaks').replaceChildren();
-    el('playerActivityNote').textContent = 'Сообщения в минуту, не количество зрителей';
+    el('playerActivityNote').textContent = 'Сообщения в минуту';
     drawActivity();
   }
   function textPlaceholder(value) {
@@ -650,7 +651,9 @@
     const container = el('playerChatMessages');
     const previousScroll = container.scrollTop;
     if (!chat.length) {
-      textPlaceholder(summary?.available ? 'В этом фрагменте эфира сообщений нет.' : 'Архив чата отсутствует. Проверь подключение Twitch EventSub и включение сохранения чата.');
+      if (!summary && container.querySelector('.jv-player-chat-placeholder')) return;
+      textPlaceholder(!summary ? 'Загрузка чата…' : summary.available
+        ? 'В этом фрагменте эфира сообщений нет.' : 'Чат этой записи не сохранён.');
       return;
     }
     const currentSecond = chatAtVideoTime();
@@ -697,6 +700,7 @@
       const page = await api(recordURL(id) + '/chat/window?at=' + encodeURIComponent(at.toFixed(2)));
       if (run !== session || !currentRecord || currentRecord.id !== id || serial !== requestSerial) return;
       chat = Array.isArray(page.messages) ? page.messages : [];
+      if (chat.length && !chatVisibilityChosen) setChatVisible(true);
       lastWindow = at;
       if (!searchText) el('playerChatCount').textContent = summary?.total_messages != null ? summary.total_messages.toLocaleString('ru-RU') + ' сообщений в архиве' : '';
       renderChat();
@@ -713,13 +717,23 @@
       const total = Number(response.total_messages || 0);
       el('playerActivityChart').hidden = !total;
       el('playerActivityTotal').textContent = total ? total.toLocaleString('ru-RU') + ' сообщений' : 'Нет данных чата';
-      el('playerActivityNote').textContent = response.bucket_seconds > 60 ? 'Сообщения за ' + Math.round(response.bucket_seconds/60) + ' мин (не зрители)' : 'Сообщения в минуту (не зрители)';
+      el('playerActivityNote').textContent = response.bucket_seconds > 60 ? 'Сообщения за ' + Math.round(response.bucket_seconds/60) + ' мин' : 'Сообщения в минуту';
       drawActivity();
       renderPeaks();
       updateChatCoverage();
-      if (!total) textPlaceholder('Архив чата не сохранён. Без него нельзя построить активность сообщений.');
+      if (!total && !chat.length && !searchText) {
+        textPlaceholder('Чат этой записи не сохранён.');
+        if (response.available === false && !dvrMode && !chatVisibilityChosen &&
+            el('playerChatSettingsMenu').hidden && el('playerChatSearchPanel').hidden) {
+          setChatVisible(false);
+        }
+      }
     } catch (_) {
-      if (run === session) { el('playerActivityTotal').textContent = 'Нет данных'; drawActivity(); }
+      if (run === session) {
+        el('playerActivityTotal').textContent = 'Нет данных';
+        if (!chat.length && !searchText) textPlaceholder('Не удалось загрузить данные чата.');
+        drawActivity();
+      }
     }
   }
   async function loadPlaybackInfo(id, run) {
@@ -948,8 +962,8 @@
     select.hidden = !markers.length;
     select.replaceChildren(new Option('Перейти к маркеру…', ''));
     const root=el('playerMarkerList');root.replaceChildren();
-    el('playerMarkersStatus').textContent = markers.length ? markers.length + ' маркеров' : 'Не отмечены';
-    if (!markers.length) { const p=document.createElement('p');p.textContent='Для этой записи маркеров пока нет.';root.append(p);return; }
+    el('playerMarkersStatus').textContent = String(markers.length);
+    if (!markers.length) return;
     for (const marker of markers) {
       select.add(new Option(clock(marker.at_seconds) + ' · ' + String(marker.label||''), String(Number(marker.at_seconds))));
       const b=document.createElement('button'); b.type='button';b.textContent=clock(marker.at_seconds) + ' · ' + String(marker.label||'Момент');
@@ -976,7 +990,7 @@
     browserDurationBefore=0;
     continueAfterSwitch=Boolean(resume);
     showVideoError('');
-    el('playerStage').style.removeProperty('--jv-player-ratio');
+    el('videoDialog').style.removeProperty('--jv-player-ratio');
     video.src=url;
     video.load();
     updateControls();
@@ -1220,7 +1234,7 @@
       const response=await api('/api/moments/'+encodeURIComponent(id));
       if(run!==session || currentRecord?.id!==id)return;
       const items=response.moments||[];
-      if(!items.length){root.append(Object.assign(document.createElement('p'),{className:'jv-next-note',textContent:'Выраженных всплесков активности нет. График чата остаётся доступен.'}));return;}
+      if(!items.length)return;
       for(const item of items){
         const globalAt=n(item.at_seconds);
         const row=document.createElement('div');row.className='jv-next-moment-row';
@@ -1263,13 +1277,17 @@
     flushChatSyncSave();
     requestSerial++;
     resetChat();
+    chatVisibilityChosen = false;
+    setChatVisible(true);
     setMarkers([]);
     el('playerPageStatus').hidden=true;
     el('playerDiagnostics').open=false;
     el('playerDiagnostics').classList.remove('has-issue','has-error');
     el('playerChatCoverage').hidden=true;
     el('videoDialogTitle').textContent=record.title || record.name || 'Запись';
-    el('playerRecordMeta').textContent=[record.name,record.platform || 'Twitch',record.started_at ? new Date(record.started_at).toLocaleDateString('ru-RU') : ''].filter(Boolean).join(' · ');
+    const platform = {twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube'}[record.platform] || record.platform;
+    const date = record.started_at ? new Date(record.started_at).toLocaleDateString('ru-RU') : '';
+    el('playerRecordMeta').textContent = [record.title && record.name, platform, date].filter(Boolean).join(' · ');
     updateSyncUI();
     el('playerChatExport').disabled=!record.chat_file;
     selectedQuality = 'original';
@@ -1386,7 +1404,7 @@
     // from width, which previously left an unfilled black strip on the right.
     if (video.videoWidth > 0 && video.videoHeight > 0) {
       const ratio = video.videoWidth / video.videoHeight;
-      if (ratio >= 0.5 && ratio <= 3) el('playerStage').style.setProperty('--jv-player-ratio',video.videoWidth + ' / ' + video.videoHeight);
+      if (ratio >= 0.5 && ratio <= 3) el('videoDialog').style.setProperty('--jv-player-ratio',video.videoWidth + ' / ' + video.videoHeight);
     }
     if (pendingSeek > 0) {
       const requested = pendingSeek;
@@ -1612,16 +1630,25 @@
     const active = document.fullscreenElement === el('playerStage');
     el('playerFullscreen').setAttribute('aria-label',active?'Выйти из полного экрана':'Полный экран');
   });
+  function setViewAction(id, label) {
+    const button = el(id);
+    button.querySelector('span').textContent = label;
+    button.title = label;
+  }
   el('playerTheater').addEventListener('click',()=>{
     const enabled = el('view-watch').classList.toggle('jv-player-theater');
     el('playerTheater').setAttribute('aria-pressed',String(enabled));
-    el('playerTheater').textContent = enabled ? 'Обычный экран' : 'Широкий экран';
+    setViewAction('playerTheater', enabled ? 'Обычный экран' : 'Широкий экран');
     window.requestAnimationFrame?.(drawActivity);
   });
+  function setChatVisible(visible) {
+    el('view-watch').classList.toggle('jv-player-chat-collapsed', !visible);
+    el('playerChatToggle').setAttribute('aria-pressed', String(visible));
+    setViewAction('playerChatToggle', visible ? 'Скрыть чат' : 'Показать чат');
+  }
   el('playerChatToggle').addEventListener('click',()=>{
-    const hidden = el('view-watch').classList.toggle('jv-player-chat-collapsed');
-    el('playerChatToggle').setAttribute('aria-pressed',String(!hidden));
-    el('playerChatToggle').textContent = hidden ? 'Показать чат' : 'Скрыть чат';
+    chatVisibilityChosen = true;
+    setChatVisible(el('view-watch').classList.contains('jv-player-chat-collapsed'));
     window.requestAnimationFrame?.(drawActivity);
   });
   el('videoMarkers').addEventListener('change',e=>{if(e.target.value)seek(Number(e.target.value));e.target.value='';});

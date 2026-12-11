@@ -111,6 +111,17 @@ def check_archive(page):
     page.set_viewport_size({"width": 375, "height": 812})
     page.locator("#historyRows .jv-record-primary").wait_for()
     assert page.locator("#libraryList .table-scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
+    row = page.locator("#historyRows tr").first
+    assert row.locator(".cell-primary").inner_text() == recording["title"]
+    row.locator(".cell-primary").click()
+    page.locator("#view-watch").wait_for()
+    assert page.locator("#videoDialogTitle").inner_text() == recording["title"]
+    page.locator("#closeVideo").click()
+    row.focus()
+    page.keyboard.press("Enter")
+    page.locator("#view-watch").wait_for()
+    page.locator("#closeVideo").click()
+    assert page.locator("#recordingSearch").input_value() == "эфир"
     page.locator("#libraryAdvancedFilters summary").click()
     page.locator("#recordingStatusFilter").wait_for()
     page.locator("#libraryResetFilters").click()

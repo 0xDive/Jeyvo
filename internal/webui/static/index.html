@@ -801,7 +801,20 @@
           <div id="videoDialog" class="jv-player-screen">
     <header class="jv-player-header" aria-label="Навигация просмотра">
       <div class="jv-player-breadcrumb"><button id="closeVideo" type="button" class="quiet-link jv-player-back" aria-label="Вернуться к медиатеке"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Записи</button></div>
-      <div class="video-dialog-actions"><select id="videoMarkers" aria-label="Перейти к маркеру" hidden><option value="">Перейти к маркеру…</option></select><button type="button" id="playerTheater" class="button secondary" aria-pressed="false" title="Широкий режим просмотра">Широкий экран</button><button type="button" id="playerChatToggle" class="button secondary" aria-pressed="true" title="Показать или скрыть панель чата">Скрыть чат</button><button type="button" id="playerCopyLink" class="button secondary" title="Скопировать прямую ссылку на запись">Ссылка</button></div>
+      <div class="video-dialog-actions">
+        <button type="button" id="playerTheater" class="button secondary" aria-pressed="false" title="Широкий экран">
+          <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 12H5m2-2-2 2 2 2m9-2h3m-2-2 2 2-2 2"/></svg>
+          <span>Широкий экран</span>
+        </button>
+        <button type="button" id="playerChatToggle" class="button secondary" aria-pressed="true" aria-controls="playerChatPanel" title="Скрыть чат">
+          <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/><path d="M8 9h8m-8 4h5"/></svg>
+          <span>Скрыть чат</span>
+        </button>
+        <button type="button" id="playerCopyLink" class="button secondary" title="Скопировать ссылку с текущим временем" aria-label="Скопировать ссылку с текущим временем">
+          <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6m-2 8-2 2a4.25 4.25 0 0 1-6-6l2-2m4-4 2-2a4.25 4.25 0 0 1 6 6l-2 2"/></svg>
+          <span>Ссылка</span>
+        </button>
+      </div>
     </header>
     <p id="playerPageStatus" class="jv-player-page-status" role="status" hidden></p>
     <div id="playerDVRPanel" class="jv-next-dvr" hidden><span class="jv-next-live-dot" aria-hidden="true"></span><span id="playerDVRState" role="status">Подготовка DVR…</span><button class="button secondary" type="button" id="playerDVRRefresh">Обновить запись</button><button class="button primary" type="button" id="playerDVRLive">К последним кадрам</button></div>
@@ -833,8 +846,19 @@
           </div>
         </section>
         <section class="jv-player-stream-info" aria-label="Название и информация о стриме">
-          <h1 id="videoDialogTitle">Запись</h1>
-          <div id="playerRecordMeta" class="jv-player-subtitle"></div>
+          <div class="watch-title">
+            <h1 id="videoDialogTitle">Запись</h1>
+            <div id="playerRecordMeta" class="jv-player-subtitle"></div>
+          </div>
+          <div class="watch-actions">
+            <button id="playerBookmark" class="button secondary" type="button" title="Добавить закладку на текущем времени">
+              <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4zM9 10h6m-3-3v6"/></svg>Закладка
+            </button>
+            <button id="playerClip" class="button secondary" type="button" title="Создать клип за 30 секунд до и после текущего времени">
+              <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8 8l12 12M8 16 20 4"/></svg>Клип ±30 с
+            </button>
+          </div>
+          <span id="playerResumeStatus" class="jv-next-note" role="status"></span>
         </section>
         <details id="playerDiagnostics" class="jv-player-diagnostics" hidden>
           <summary><span id="playerDiagnosticSummary">Сведения о файле и захвате</span><span class="jv-player-diagnostics-hint">Техническая информация</span></summary>
@@ -846,24 +870,30 @@
             <div id="playerGapList" class="jv-player-gap-list" aria-label="Перейти к разрыву"></div>
           </section>
         </details>
+        <section class="jv-player-section jv-player-markers" aria-label="Маркеры и главы записи">
+          <div class="jv-player-section-heading">
+            <h2>Маркеры <span id="playerMarkersStatus" class="jv-player-secondary"></span></h2>
+            <select id="videoMarkers" aria-label="Перейти к маркеру" hidden><option value="">Перейти к маркеру…</option></select>
+          </div>
+          <div id="playerMarkerList" class="jv-player-marker-list"></div>
+        </section>
         <section class="jv-player-section jv-player-activity" aria-label="Активность чата">
-          <div class="jv-player-section-heading"><div><h2>Активность чата</h2><span id="playerActivityNote">Сообщения по времени, не количество зрителей</span></div><span id="playerActivityTotal" class="jv-player-secondary">—</span></div>
-          <div class="jv-player-activity-chart"><canvas id="playerActivityChart" role="img" aria-label="Сообщения чата по времени; нажмите на график для перемотки"></canvas></div>
+          <div class="jv-player-section-heading"><div><h2>Активность чата</h2><span id="playerActivityNote">Сообщения в минуту</span></div><span id="playerActivityTotal" class="jv-player-secondary">—</span></div>
+          <div class="jv-player-activity-chart"><canvas id="playerActivityChart" hidden role="img" aria-label="Сообщения чата по времени; нажмите на график для перемотки"></canvas></div>
           <div id="playerActivityPeaks" class="jv-player-peaks" aria-label="Пики сообщений"></div>
         </section>
         <section id="playerLibraryMeta" class="jv-player-section jv-next-player-meta" aria-label="Организация записи">
           <div class="jv-player-section-heading"><h2>Медиатека</h2><span id="playerMetaStatus" class="jv-next-note"></span></div>
           <div class="jv-next-toolbar jv-next-player-meta-controls">
             <label class="jv-next-consent"><input id="playerMetaFavorite" type="checkbox"> В избранном</label>
-            <label>Папка<input id="playerMetaFolder" type="text" maxlength="60" placeholder="Например: Турниры"></label>
+            <label>Папка<input id="playerMetaFolder" type="text" maxlength="60" placeholder="Название папки"></label>
             <label>Метки через запятую<input id="playerMetaTags" type="text" maxlength="300" placeholder="рейд, лучшие моменты"></label>
             <button id="playerMetaSave" type="button" class="button secondary">Сохранить</button>
           </div>
         </section>
-        <section class="jv-player-section jv-player-markers" aria-label="Маркеры и главы записи"><div class="jv-player-section-heading"><h2>Маркеры</h2><span id="playerMarkersStatus" class="jv-player-secondary"></span></div><div class="jv-next-toolbar"><button id="playerBookmark" class="button secondary" type="button">+ Закладка на текущем времени</button><button id="playerClip" class="button secondary" type="button">Создать клип ±30 сек</button><span id="playerResumeStatus" class="jv-next-note"></span></div><div id="playerMarkerList" class="jv-player-marker-list"></div></section>
-        <section class="jv-player-section jv-next-moments" aria-label="Автоматически найденные моменты"><div class="jv-player-section-heading"><h2>Интересные моменты</h2><span>По всплескам сообщений чата</span></div><div id="playerClipList" class="jv-next-moment-list" aria-label="Готовые клипы"></div><div id="playerMomentList" class="jv-next-moment-list"><p class="jv-next-note">Анализируем активность чата…</p></div></section>
+        <section class="jv-player-section jv-next-moments" aria-label="Автоматически найденные моменты"><div class="jv-player-section-heading"><h2>Клипы и моменты</h2></div><div id="playerClipList" class="jv-next-moment-list" aria-label="Готовые клипы"></div><div id="playerMomentList" class="jv-next-moment-list"><p class="jv-next-note">Анализируем активность чата…</p></div></section>
       </div>
-      <aside class="jv-player-chat" aria-label="Чат записи">
+      <aside id="playerChatPanel" class="jv-player-chat" aria-label="Чат записи">
         <div class="jv-player-chat-top">
           <h2>Чат записи</h2>
           <span id="playerChatMode" class="sr-only">Синхронизация с видео</span>

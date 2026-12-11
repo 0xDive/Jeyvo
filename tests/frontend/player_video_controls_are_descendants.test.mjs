@@ -13,7 +13,7 @@ test('4.35 video controls are descendants of fullscreen stage and can be collaps
     assert.ok(stage.includes(`id="${id}"`),`${id} must stay inside fullscreen element`);
   }
   assert.match(player, /el\('playerFullscreen'\)\.addEventListener\('click',toggleFullscreen\)/);
-  assert.match(player, /classList\.toggle\('jv-player-chat-collapsed'\)/);
+  assert.match(player, /classList\.toggle\('jv-player-chat-collapsed', !visible\)/);
   assert.match(player, /classList\.toggle\('jv-player-theater'\)/);
   assert.match(css,/\.jv-player-controls\{position:absolute;inset:auto 0 0/);
   assert.match(css,/@media \(min-width:781px\) and \(max-width:1180px\)/);

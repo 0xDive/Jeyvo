@@ -471,38 +471,47 @@ function renderHistory() {
   }
   $('historyRows').innerHTML = records.map(({r,index}) => {
     const [d,t]=dateTime(r.started_at);
-    const statusText=recordStates[r.status]||r.status;
+    const title = r.title || r.name || 'Без названия';
+    const statusText = r.status === 'done' ? '' : r.status === 'incomplete' ? 'Неполная' : recordStates[r.status] || r.status;
     const count=(r.files||[]).length;
     const problems=(r.remux_errors||[]).length;
     const lost=Number(r.missing_segments)||0;
     const main=recordMainAction(r),id=escapeHtml(r.id);
     const resume = main.action === 'preview' ? globalThis.JeyvoPlayerUI?.resumePosition(r) : 0;
     const condition=recordNeedsAction(r) ? 'jv-record-row-attention' : '';
-    const detail=[statusText,count>1?`${count} части`:'',lost?`Потеряно сегментов: ${lost}`:'',problems?'Ошибка обработки':''].filter(Boolean).join(' · ');
-    return `<tr class="sw22-clickable-record ${condition}" tabindex="0" data-record-open="${id}" aria-label="Открыть запись ${escapeHtml(r.name)}"><td><div class="record-title-with-thumb"><span class="library-card-poster record-thumb">
+    const actionLabel = resume ? 'Продолжить' : main.label;
+    const icon = main.action === 'preview' ? '<path fill="currentColor" stroke="none" d="M6 3v18l15-9z"/>'
+      : '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/>';
+    const detail=[statusText,count>1?countLabel(count, 'часть', 'части', 'частей'):'',lost?`Потеряно сегментов: ${lost}`:'',problems?'Ошибка обработки':''].filter(Boolean).join(' · ');
+    return `<tr class="sw22-clickable-record ${condition}" tabindex="0" data-record-open="${id}" aria-label="${escapeHtml(actionLabel + ' — ' + title)}"><td><div class="record-title-with-thumb"><span class="library-card-poster record-thumb">
         <img loading="lazy" src="/api/recordings/${encodeURIComponent(r.id)}/poster" alt="">
         <span class="library-card-poster-fallback" aria-hidden="true"><svg class="chrome-icon" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></span>
         ${watchProgress(r, resume)}
-      </span><div><div class="cell-primary" title="${escapeHtml(r.title)}">${escapeHtml(r.name)}</div>
-      <div class="cell-secondary" title="${escapeHtml(r.title)}">${escapeHtml(r.title)}</div>
-      <div class="row-state ${escapeHtml(r.status)}">${escapeHtml(detail)}</div></div></div></td>
+      </span><div class="record-caption">
+        <div class="cell-primary" dir="auto" title="${escapeHtml(title)}">${escapeHtml(title)}</div>
+        <div class="cell-secondary"><span dir="auto" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</span>
+          ${detail ? `<span class="row-state ${escapeHtml(r.status)}" title="${escapeHtml(detail)}">${escapeHtml(detail)}</span>` : ''}
+        </div>
+      </div></div></td>
       <td><div class="date-primary">${escapeHtml(d)}</div><div class="date-sub">${escapeHtml(t)}</div></td>
       <td class="date-primary">${r.status==='recording'?age(r.started_at):duration(r.duration_seconds)}</td>
       <td class="date-primary">${bytes(r.bytes)}</td>
-      <td class="right"><div class="record-actions"><button type="button" class="path-button jv-record-primary" data-action="${main.action}" data-id="${id}">${resume ? 'Продолжить' : main.label}</button>${recordMoreMenu(r,index)}</div></td></tr>`;
+      <td class="right"><div class="record-actions"><button type="button" class="path-button jv-record-primary" data-action="${main.action}" data-id="${id}" title="${actionLabel}" aria-label="${actionLabel}">
+        <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${actionLabel}</span>
+      </button>${recordMoreMenu(r,index)}</div></td></tr>`;
   }).join('');
 }
 function openRecordOnSurface(event) {
   if (event.target.closest('button,a,input,select,textarea,details,summary,[data-action]')) return;
   const target=event.target.closest('[data-record-open]');
-  if (target?.dataset.recordOpen) openRecordDetail(target.dataset.recordOpen);
+  if (target?.dataset.recordOpen) target.querySelector('.jv-record-primary')?.click();
 }
 for (const id of ['historyRows','libraryGrid']) {
   $(id).addEventListener('click',openRecordOnSurface);
   $(id).addEventListener('keydown',event=>{
     if (event.key==='Enter' || event.key===' ') {
       const target=event.target.closest('[data-record-open]');
-      if (target && !event.target.closest('button,a,input,select,details,summary')) {event.preventDefault();openRecordDetail(target.dataset.recordOpen);}
+      if (target === event.target) {event.preventDefault();openRecordOnSurface(event);}
     }
   });
 }
