@@ -31,22 +31,26 @@
   }
 
   if (advanced && counter) {
-    const keys = ['recordingChannelFilter','recordingVerifyFilter','libraryFolderFilter','libraryTagFilter'];
-    const all = [...keys, 'recordingStatusFilter', 'libraryOnlyFavorites'];
+    const keys = ['recordingStatusFilter','recordingChannelFilter','recordingVerifyFilter','libraryFolderFilter','libraryTagFilter'];
+    const all = [...keys, 'recordingSearch', 'libraryOnlyFavorites'];
     const controls = all.map(el).filter(Boolean);
     const hasValue = control => control.type === 'checkbox' ? control.checked : !!control.value.trim();
     const sync = () => {
       const count = keys.filter(key => {const field = el(key);return field && hasValue(field);}).length;
       counter.textContent = String(count);
       counter.hidden = !count;
-      if (count && !advanced.open) advanced.open = true;
     };
     for(const control of controls){control.addEventListener('input',sync);control.addEventListener('change',sync);}
     el('libraryResetFilters')?.addEventListener('click', () => {
       for (const control of controls) {
         if (control.type === 'checkbox') control.checked = false;
         else control.value = '';
-        control.dispatchEvent(new Event(control.tagName === 'SELECT' || control.type === 'checkbox' ? 'change' : 'input', {bubbles:true}));
+      }
+      sync();
+      // A single change reloads the full archive after all controls have been cleared.
+      const control = el('recordingStatusFilter');
+      if (control) {
+        control.dispatchEvent(new Event('change', {bubbles:true}));
       }
       advanced.open = false;
       el('recordingSearch')?.focus();

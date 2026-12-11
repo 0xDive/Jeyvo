@@ -13,7 +13,7 @@ test('4.36 layout: player first, title directly below and activity after, with i
  assert.match(html,/class="jv-player-stream-info"/);
  assert.match(css,/\.jv-player-stage\{display:block;position:relative;isolation:isolate;width:100%;height:auto;max-height:none/);
  assert.match(css,/aspect-ratio:var\(--jv-player-ratio,16 \/ 9\)/);
- assert.match(css,/\.jv-player-chat\{position:sticky;top:56px;height:calc\(100dvh - 126px\)/);
+ assert.match(css,/\.jv-player-chat\{position:sticky;top:16px;height:calc\(100dvh - 90px\)/);
  assert.match(css,/@media\(max-width:800px\)\{[\s\S]*?\.jv-player-main\{display:contents\}/);
  assert.match(js,/video\.videoWidth \/ video\.videoHeight/);
  assert.match(js,/setProperty\('--jv-player-ratio'/);

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0d1017">
+  <meta name="theme-color" content="#101114">
   <title>Jeyvo — запись трансляций</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/layout.js"></script>
@@ -52,19 +52,21 @@
     <button id="mobileNavBackdrop" class="mobile-nav-backdrop" type="button" aria-label="Закрыть меню" hidden></button>
     <aside id="appSidebar" class="sidebar" aria-label="Навигация">
       <div class="brand"><img class="brand-symbol" src="/favicon.svg" width="32" height="32" alt="" aria-hidden="true"><div class="brand-name">Jeyvo</div><button id="sidebarToggle" type="button" class="sidebar-toggle" aria-label="Свернуть боковое меню" title="Свернуть меню" aria-expanded="true">‹</button></div>
-      <div class="nav-group-label">Рабочее место</div>
+      <button type="button" class="workspace-search-trigger" id="workspaceSearch" aria-keyshortcuts="Control+K Meta+K" aria-label="Быстрый переход по разделам"><svg class="workspace-search-icon chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.5 4.5"/></svg> <span>Разделы</span><kbd>Ctrl K</kbd></button>
+      <div class="nav-group-label">Медиатека</div>
       <nav class="nav-list" aria-label="Основные разделы">
-        <button class="nav-link active" type="button" data-view="overview" data-keywords="главная статус сводка" title="Обзор" aria-label="Обзор" aria-current="page"><svg class="nav-glyph" data-icon="layout-dashboard" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Обзор</span></button>
+        <button class="nav-link active" aria-current="page" type="button" data-view="library" data-keywords="архив медиатека vod записи история" title="Записи" aria-label="Записи"><svg class="nav-glyph" data-icon="film" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg><span class="nav-label">Записи</span></button>
+        <button class="nav-link" type="button" data-view="search" data-keywords="чат сообщения поиск" title="Поиск по чатам" aria-label="Поиск по чатам"><svg class="nav-glyph" data-icon="message-square-search" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 20H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6"/><path d="M3 17v4l4-4"/><circle cx="16" cy="16" r="3"/><path d="m18.2 18.2 2.8 2.8"/></svg><span class="nav-label">Поиск по чатам</span></button>
+        <button class="nav-link" type="button" data-view="import" data-keywords="скачать импорт vod twitch youtube" title="Скачать VOD" aria-label="Скачать VOD"><svg class="nav-glyph" data-icon="download" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span class="nav-label">Скачать VOD</span></button>
+        <div class="nav-group-label">Запись эфиров</div>
         <button class="nav-link" type="button" data-view="channels" data-keywords="стримеры площадки эфиры" title="Каналы" aria-label="Каналы"><svg class="nav-glyph" data-icon="radio-tower" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4-8.4a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14m14-14a10 10 0 0 1 0 14"/></svg><span class="nav-label">Каналы</span><span id="navChannelCount" class="nav-count">0</span></button>
-        <button class="nav-link" type="button" data-view="library" data-keywords="архив медиатека vod записи история" title="Записи" aria-label="Записи"><svg class="nav-glyph" data-icon="film" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg><span class="nav-label">Записи</span></button>
+        <button class="nav-link" type="button" data-view="overview" data-keywords="главная статус сводка" title="Обзор" aria-label="Обзор"><svg class="nav-glyph" data-icon="layout-dashboard" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Обзор</span></button>
         <button class="nav-link" type="button" data-view="processing" data-keywords="задачи очередь перекодирование ffmpeg" title="Обработка" aria-label="Обработка"><svg class="nav-glyph" data-icon="workflow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/></svg><span class="nav-label">Обработка</span><span id="navFailedJobs" class="nav-count warn-count" hidden>0</span></button>
         <button class="nav-link" type="button" data-view="integrity" data-keywords="ремонт восстановление повреждения сегменты диагностика паспорт запись" title="Проверка и ремонт" aria-label="Проверка и ремонт"><svg class="nav-glyph" data-icon="shield-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span class="nav-label">Проверка и ремонт</span></button>
       </nav>
-      <details id="sidebarMore" class="sidebar-more" aria-label="Другие разделы">
-        <summary class="sidebar-more-trigger"><span>Другие разделы</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+      <details id="sidebarMore" class="sidebar-more" aria-label="Система">
+        <summary class="sidebar-more-trigger"><span>Система</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
         <nav class="nav-list nav-secondary" aria-label="Дополнительные разделы">
-        <button class="nav-link" type="button" data-view="search" data-keywords="чат сообщения поиск" title="Поиск по чатам" aria-label="Поиск по чатам"><svg class="nav-glyph" data-icon="message-square-search" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 20H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6"/><path d="M3 17v4l4-4"/><circle cx="16" cy="16" r="3"/><path d="m18.2 18.2 2.8 2.8"/></svg><span class="nav-label">Поиск по чатам</span></button>
-        <button class="nav-link" type="button" data-view="import" data-keywords="скачать импорт vod twitch youtube" title="Скачать VOD" aria-label="Скачать VOD"><svg class="nav-glyph" data-icon="download" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span class="nav-label">Скачать VOD</span></button>
         <button class="nav-link" type="button" data-view="monitor" data-keywords="состояние система сеть соединение" title="Мониторинг" aria-label="Мониторинг"><svg class="nav-glyph" data-icon="activity" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="nav-label">Мониторинг</span><span id="navMonitorIssues" class="nav-count warn-count" hidden>0</span></button>
         <button class="nav-link" type="button" data-view="activity" data-keywords="ошибки события логи журнал" title="Журнал" aria-label="Журнал"><svg class="nav-glyph" data-icon="scroll-text" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="nav-label">Журнал</span></button>
         <button class="nav-link" type="button" data-view="analytics" data-keywords="статистика отчёты" title="Аналитика" aria-label="Аналитика"><svg class="nav-glyph" data-icon="chart-column-increasing" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v18h18"/><rect x="7" y="13" width="3" height="5" rx=".5"/><rect x="12" y="9" width="3" height="9" rx=".5"/><rect x="17" y="5" width="3" height="13" rx=".5"/></svg><span class="nav-label">Аналитика</span></button>
@@ -75,6 +77,11 @@
         <button class="nav-link" type="button" data-view="settings" data-keywords="тема управление настройки" title="Настройки" aria-label="Настройки"><svg class="nav-glyph" data-icon="sliders-horizontal" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="nav-label">Настройки</span></button>
       </nav>
       <div id="sidebarResize" class="sidebar-resize" role="separator" tabindex="0" aria-label="Изменить ширину боковой панели" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="420" aria-valuenow="220" aria-keyshortcuts="ArrowLeft ArrowRight Home End" title="Потяните для изменения ширины; двойной щелчок — сброс"></div>
+      <div class="sidebar-tools">
+          <button type="button" id="workspaceRecoveryQuick" class="workspace-quick-repair" data-goto="integrity" title="Проверка и восстановление записей" aria-label="Проверка и восстановление записей"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.4 5.7"/><path d="M4 5v7h7"/><path d="m9 12 2 2 4-4"/></svg><span>Восстановление</span></button>
+          <button id="workspaceDensityToggle" class="workspace-icon-btn workspace-density-toggle" type="button" aria-label="Включить компактный режим" aria-pressed="false" title="Плотность интерфейса"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M7 4v4M12 10v4M17 16v4"/></svg></button>
+          <button id="workspaceThemeToggle" class="workspace-icon-btn" type="button" aria-label="Переключить светлую или тёмную тему" title="Переключить тему"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M12 4a8 8 0 0 1 0 16"/></svg></button>
+      </div>
       <div class="sidebar-foot">
         <div class="server-mini"><span id="sidebarStatusDot" class="server-indicator pending"></span><div><strong id="sidebarStatus">Проверка соединения…</strong><small id="sidebarAddress">127.0.0.1:8765</small><small id="lastUpdate">Проверка соединения…</small></div></div>
         <div class="version-text">Версия <span id="appVersion">—</span><button id="updateNotice" type="button" class="update-version-notice" hidden>Доступно обновление</button></div>
@@ -83,13 +90,9 @@
     <div class="content-shell">
       <header class="workspace-topbar">
         <button type="button" id="mobileNavToggle" class="workspace-icon-btn mobile-nav-toggle" aria-label="Открыть навигацию" aria-expanded="false" aria-controls="appSidebar" title="Открыть меню"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-        <div class="workspace-path"><span class="workspace-path-root">Jeyvo</span><span aria-hidden="true" class="workspace-path-sep">/</span><strong id="workspacePageName">Обзор</strong></div>
+        <div class="workspace-path"><strong>Jeyvo</strong><span class="sr-only" id="workspacePageName">Записи</span></div>
         <div class="workspace-topbar-actions">
-          <button type="button" class="workspace-search-trigger" id="workspaceSearch" aria-keyshortcuts="Control+K Meta+K" aria-label="Быстрый переход по разделам"><svg class="workspace-search-icon chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.5 4.5"/></svg> <span>Перейти к разделу</span><kbd>Ctrl K</kbd></button>
-          <button type="button" id="workspaceRecoveryQuick" class="workspace-quick-repair" data-goto="integrity" title="Проверка и восстановление записей" aria-label="Проверка и восстановление записей"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.4 5.7"/><path d="M4 5v7h7"/><path d="m9 12 2 2 4-4"/></svg><span>Восстановление</span></button>
           <span class="workspace-topbar-status pending" id="workspaceConnectionStatus" role="status" aria-live="polite"><i class="workspace-online-indicator" aria-hidden="true"></i> <span id="workspaceConnectionText">Соединение…</span></span>
-          <button id="workspaceDensityToggle" class="workspace-icon-btn workspace-density-toggle" type="button" aria-label="Включить компактный режим" aria-pressed="false" title="Плотность интерфейса"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M7 4v4M12 10v4M17 16v4"/></svg></button>
-          <button id="workspaceThemeToggle" class="workspace-icon-btn" type="button" aria-label="Переключить светлую или тёмную тему" title="Переключить тему"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M12 4a8 8 0 0 1 0 16"/></svg></button>
         </div>
       </header>
       <dialog id="recoveryConfirmDialog" class="ux-recovery-dialog" aria-labelledby="uxRecoveryConfirmTitle" aria-describedby="uxRecoveryConfirmDescription">
@@ -106,7 +109,7 @@
         <div class="workspace-command-hint">Разделы Jeyvo</div><div class="workspace-command-results" id="workspaceCommandResults" role="listbox" aria-label="Найденные разделы"></div>
       </dialog>
       <main class="content">
-        <section id="view-overview" class="view sw24-home" aria-label="Обзор">
+        <section id="view-overview" class="view sw24-home" aria-label="Обзор" hidden>
           <div class="page-heading"><div><h1>Обзор</h1><p>Трансляции, исходники и состояние записи</p></div><button class="button primary" id="newChannel" type="button"><span class="plus-glyph">+</span> Добавить канал</button></div>
           <div class="sw24-home-status"><span class="server-indicator" id="overviewServiceDot"></span><span id="overviewServiceText">Проверка состояния…</span><span aria-hidden="true">·</span><button type="button" class="quiet-link" id="overviewQueueText" data-goto="processing" data-processing-view="failed">Очередь: —</button></div>
           <div class="sw24-home-grid">
@@ -170,29 +173,33 @@
             </div>
           </div>
         </section>
-        <section id="view-library" class="view" aria-label="Записи" hidden>
+        <section id="view-library" class="view active" aria-label="Записи">
           <header class="library-topline" aria-label="Записи и поиск">
-            <div class="library-title"><h1>Записи</h1><span class="library-count" id="recordingsCount" aria-live="polite">0 записей</span></div>
+            <div class="library-title"><h1>Записи</h1><span class="library-count" id="recordingsCount" aria-live="polite"></span></div>
             <div class="library-tabs" role="group" aria-label="Разделы медиатеки">
-              <button id="libraryShowRecords" type="button" class="library-tab active" aria-pressed="true">Записи</button>
+              <button id="libraryShowRecords" type="button" class="library-tab active" aria-pressed="true">Все записи</button>
               <button id="libraryShowHistory" type="button" class="library-tab" aria-pressed="false">История стримеров</button>
               <button id="libraryShowTrash" type="button" class="library-tab" aria-pressed="false">Корзина</button>
             </div>
             <div class="library-topline-actions" id="libraryToplineActions">
-              <input class="search" type="search" id="recordingSearch" placeholder="Поиск по записям" aria-label="Поиск записей">
-              <button id="libraryMetaRefresh" class="button secondary" type="button" title="Обновить записи и папки">Обновить</button>
+              <button id="libraryMetaRefresh" class="archive-tool" type="button" aria-label="Обновить записи и папки" title="Обновить записи и папки"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M4.6 9a8 8 0 0 1 14.8-1L20 11M4 13l.6 3a8 8 0 0 0 14.8-1"/></svg></button>
+              <button class="button primary archive-import" type="button" data-goto="import"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Скачать VOD</button>
             </div>
           </header>
           <div id="libraryRecordsPanel">
             <div class="library-filters" aria-label="Фильтры медиатеки">
-              <label class="library-filter-field library-filter-select"><span class="sr-only">Состояние записи</span><select id="recordingStatusFilter" aria-label="Состояние записи"><option value="">Все состояния</option><option value="done">Готово</option><option value="incomplete">Неполная</option><option value="interrupted">Прервана</option><option value="stopped">Остановлена</option></select></label>
-              <label class="library-favorite-toggle"><input id="libraryOnlyFavorites" type="checkbox"> <span>Избранное</span></label>
-              <button type="button" class="button secondary library-view-toggle" id="libraryViewToggle" aria-pressed="false">Плитка</button>
+              <label class="archive-search"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" id="recordingSearch" placeholder="Поиск по названию или каналу" aria-label="Поиск записей" aria-keyshortcuts="/"><kbd>/</kbd></label>
+              <label class="library-favorite-toggle" title="Только избранные записи"><input id="libraryOnlyFavorites" type="checkbox" aria-label="Избранное"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5.5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7L12 21l8-8.5a5 5 0 0 0 0-7Z"/></svg><span>Избранное</span></label>
+              <div class="archive-views" role="group" aria-label="Вид записей">
+                <button type="button" class="archive-tool" id="libraryGridView" title="Плитка" aria-label="Плитка" aria-pressed="true"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+                <button type="button" class="archive-tool" id="libraryViewToggle" title="Список" aria-label="Список" aria-pressed="false"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button>
+              </div>
               <details class="ux-library-extra" id="libraryAdvancedFilters">
-                <summary aria-controls="libraryAdvancedFields" aria-expanded="false">Ещё фильтры <span id="libraryAdvancedCount" class="ux-filter-count" hidden>0</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+                <summary aria-controls="libraryAdvancedFields" aria-expanded="false"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 4v6h4V4zM14 14v6h4v-6z"/></svg>Фильтры <span id="libraryAdvancedCount" class="ux-filter-count" hidden>0</span></summary>
               </details>
             </div>
             <div id="libraryAdvancedFields" class="ux-library-extra-fields" hidden>
+              <label class="library-filter-field library-filter-select"><span class="sr-only">Состояние записи</span><select id="recordingStatusFilter" aria-label="Состояние записи"><option value="">Все состояния</option><option value="done">Готово</option><option value="incomplete">Неполная</option><option value="interrupted">Прервана</option><option value="stopped">Остановлена</option></select></label>
               <label class="library-filter-field library-filter-channel"><span class="sr-only">Стример</span><input id="recordingChannelFilter" type="search" placeholder="Стример" aria-label="Стример"></label>
               <label class="library-filter-field library-filter-select"><span class="sr-only">Проверка записи</span><select id="recordingVerifyFilter" aria-label="Проверка записи"><option value="">Любая проверка</option><option value="verified">Пройдена</option><option value="basic">Базовая</option><option value="failed">Ошибки</option></select></label>
               <label class="library-filter-field library-filter-folder"><span class="sr-only">Папка</span><select id="libraryFolderFilter" aria-label="Папка"><option value="">Все папки</option></select></label>
@@ -203,9 +210,17 @@
               <button type="button" id="libraryResetFilters" class="button secondary">Сбросить фильтры</button>
             </div>
             <p id="libraryMetaStatus" class="jv-next-note library-meta-status" role="status" hidden></p>
+            <div id="archiveEmpty" class="archive-empty" hidden>
+              <svg viewBox="0 0 80 68" width="80" height="68" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 6h36M14 14h52"/><rect x="5" y="22" width="70" height="41" rx="8"/><path d="M34 34v17l15-8.5z" fill="currentColor"/>
+              </svg>
+              <h2 id="archiveEmptyTitle" aria-live="polite"></h2>
+              <p id="archiveEmptyHint"></p>
+              <button type="button" class="button secondary" id="archiveEmptyAction"></button>
+            </div>
             <div id="libraryList" class="surface"><div class="table-scroll"><table class="data-table history-table"><thead><tr><th>Трансляция</th><th>Дата</th><th>Длительность</th><th>Размер</th><th class="right">Действия</th></tr></thead><tbody id="historyRows"><tr><td colspan="5" class="empty">Загрузка…</td></tr></tbody></table></div></div>
             <div id="libraryGrid" class="library-grid" hidden></div>
-            <div class="archive-pager"><button class="button secondary" id="archivePrev" type="button" disabled>Назад</button><span id="archivePageInfo">Загрузка записей…</span><button class="button secondary" id="archiveNext" type="button" disabled>Далее</button></div>
+            <div class="archive-pager" id="archivePager" hidden><button class="button secondary" id="archivePrev" type="button" disabled>Назад</button><span id="archivePageInfo">Загрузка записей…</span><button class="button secondary" id="archiveNext" type="button" disabled>Далее</button></div>
           </div>
           <div id="streamerHistoryPanel" class="jv-history-panel" hidden>
             <div class="jv-history-toolbar" aria-label="Фильтры общей истории">
@@ -222,11 +237,11 @@
           </div>
           <div id="trashPanel" hidden><div class="table-toolbar"><span id="trashCount" class="table-toolbar-title">Корзина</span><span class="toolbar-note">Файлы остаются на диске, пока ты не удалишь их окончательно</span></div><div class="surface"><div class="table-scroll"><table class="data-table history-table"><thead><tr><th>Запись</th><th>Удалена</th><th>Размер</th><th class="right">Действия</th></tr></thead><tbody id="trashRows"><tr><td colspan="4" class="empty">Загрузка…</td></tr></tbody></table></div></div></div>
         </section>
-        <section id="view-search" class="view jv-one-shot" aria-label="Глобальный поиск" hidden>
-          <header class="page-heading"><div><h1>Глобальный поиск</h1><p>Поиск сообщений среди сохранённых чатов и всех записей. Результат открывает эфир на соответствующем таймкоде.</p></div><button class="button secondary" id="globalSearchIndex" type="button">Обновить локальный индекс</button></header>
+        <section id="view-search" class="view jv-one-shot" aria-label="Поиск по чатам" hidden>
+          <header class="page-heading"><div><h1>Поиск по чатам</h1><p>Выберите сообщение, чтобы открыть запись на этом моменте.</p></div><button class="button secondary" id="globalSearchIndex" type="button">Обновить локальный индекс</button></header>
           <form id="globalSearchForm" class="surface jv-next-search-filters">
             <label>Слово или фраза<input id="globalSearchText" type="search" maxlength="120" placeholder="Например: рейд или привет" autocomplete="off"></label>
-            <label>Стример<input id="globalSearchStreamer" type="search" maxlength="90" placeholder="stintik" autocomplete="off"></label>
+            <label>Стример<input id="globalSearchStreamer" type="search" maxlength="90" placeholder="Имя канала" autocomplete="off"></label>
             <label>Автор в чате<input id="globalSearchUser" type="search" maxlength="60" placeholder="Ник зрителя" autocomplete="off"></label>
             <label>Период<select id="globalSearchDays"><option value="0">За всё время</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option><option value="365">Год</option></select></label>
             <button class="button primary" type="submit">Найти</button>
@@ -240,7 +255,7 @@
           <p id="globalSearchStatus" class="jv-next-note" role="status">Загружаем состояние индекса…</p>
           <section id="globalSearchResults" class="jv-next-result-list" aria-label="Результаты поиска" aria-live="polite"></section>
           <button id="globalSearchMore" class="button secondary" type="button" hidden>Показать ещё</button>
-          <p class="jv-next-note">Индекс хранится локально, без передачи чата в облако. Активные JSONL-чаты индексируются после остановки записи; текущий эфир доступен в собственном чате плеера.</p>
+          <p class="jv-next-note">Чаты попадают в локальный поиск после окончания записи. Чат текущего эфира доступен в плеере.</p>
         </section>
         <section id="view-import" class="view jv-vod-import" aria-label="Загрузка архивов" hidden>
           <div class="page-heading"><div><h1>Скачать VOD</h1><p>Загрузка прошлых эфиров прямо в Jeyvo. Собственный HLS-загрузчик Go — без сторонних программ.</p></div><button class="button secondary" type="button" id="vodImportRefresh">Обновить задачи</button></div>
@@ -269,7 +284,7 @@
           <section class="jv-vod-panel jv-vod-history"><div class="jv-vod-history-title"><h2>Загрузки</h2><span id="vodImportCount">0 задач</span></div><div id="vodImportList" class="jv-vod-items" aria-live="polite"><p class="field-note">Загрузка списка…</p></div><div id="vodImportPager" class="jv-storage-pager" hidden><button type="button" class="button secondary" id="vodImportPrev">Назад</button><span id="vodImportPage" aria-live="polite">—</span><button type="button" class="button secondary" id="vodImportNext">Далее</button></div></section>
         </section>
         <section id="view-processing" class="view sw24-processing" aria-label="Обработка" hidden>
-          <div class="page-heading"><div><h1>Обработка</h1><p>Очередь и фактический ход FFmpeg. Во время работы данные обновляются автоматически; неподтверждённый прогресс не подменяется оценкой.</p></div><button id="refreshJobs" class="button secondary" type="button"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6"/></svg> Обновить</button></div>
+          <div class="page-heading"><div><h1>Обработка</h1><p>Очередь задач FFmpeg обновляется автоматически.</p></div><button id="refreshJobs" class="button secondary" type="button"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6"/></svg> Обновить</button></div>
           <div class="sw24-processing-tabs" role="tablist" aria-label="Состояние обработки">
             <button type="button" class="sw24-tab active" data-processing-view="active" role="tab" aria-selected="true">Активные <span id="sw24CountActive">—</span></button>
             <button type="button" class="sw24-tab" data-processing-view="failed" role="tab" aria-selected="false">С ошибками <span id="sw24CountFailed">—</span></button>
@@ -785,7 +800,7 @@
         <section id="view-watch" class="view jv-player-page" aria-label="Просмотр записи и чата" hidden>
           <div id="videoDialog" class="jv-player-screen">
     <header class="jv-player-header" aria-label="Навигация просмотра">
-      <div class="jv-player-breadcrumb"><button id="closeVideo" type="button" class="quiet-link jv-player-back" aria-label="Вернуться к медиатеке">← Записи</button><span aria-hidden="true">/</span><span>Просмотр</span></div>
+      <div class="jv-player-breadcrumb"><button id="closeVideo" type="button" class="quiet-link jv-player-back" aria-label="Вернуться к медиатеке"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Записи</button></div>
       <div class="video-dialog-actions"><select id="videoMarkers" aria-label="Перейти к маркеру" hidden><option value="">Перейти к маркеру…</option></select><button type="button" id="playerTheater" class="button secondary" aria-pressed="false" title="Широкий режим просмотра">Широкий экран</button><button type="button" id="playerChatToggle" class="button secondary" aria-pressed="true" title="Показать или скрыть панель чата">Скрыть чат</button><button type="button" id="playerCopyLink" class="button secondary" title="Скопировать прямую ссылку на запись">Ссылка</button></div>
     </header>
     <p id="playerPageStatus" class="jv-player-page-status" role="status" hidden></p>
@@ -826,18 +841,18 @@
           <div class="jv-player-meta-line" id="playerMediaLengths" role="status">Ожидаем метаданные файла…</div>
           <div class="jv-player-timeline-warning" id="playerTimelineWarning" role="status" hidden><span id="playerTimelineWarningText"></span><button id="playerRepairCopy" type="button" class="button secondary" hidden>Открыть диагностику записи</button></div>
           <section class="jv-player-section jv-player-gaps" id="playerGapPanel" aria-label="Карта целостности записи" hidden>
-            <div class="jv-player-section-heading"><h3>Карта записи HLS</h3><span id="playerGapSummary" class="jv-player-secondary"></span></div><p id="playerIntegrityStatus" class="jv-next-note" aria-live="polite"></p>
+            <div class="jv-player-section-heading"><h2>Карта записи HLS</h2><span id="playerGapSummary" class="jv-player-secondary"></span></div><p id="playerIntegrityStatus" class="jv-next-note" aria-live="polite"></p>
             <p class="jv-player-gap-note" id="playerGapNote">Метки указывают на первый сохранившийся кадр после разрыва. Они не восстанавливают потерянное видео.</p>
             <div id="playerGapList" class="jv-player-gap-list" aria-label="Перейти к разрыву"></div>
           </section>
         </details>
         <section class="jv-player-section jv-player-activity" aria-label="Активность чата">
-          <div class="jv-player-section-heading"><div><h3>Активность чата</h3><span id="playerActivityNote">Сообщения по времени, не количество зрителей</span></div><span id="playerActivityTotal" class="jv-player-secondary">—</span></div>
+          <div class="jv-player-section-heading"><div><h2>Активность чата</h2><span id="playerActivityNote">Сообщения по времени, не количество зрителей</span></div><span id="playerActivityTotal" class="jv-player-secondary">—</span></div>
           <div class="jv-player-activity-chart"><canvas id="playerActivityChart" role="img" aria-label="Сообщения чата по времени; нажмите на график для перемотки"></canvas></div>
           <div id="playerActivityPeaks" class="jv-player-peaks" aria-label="Пики сообщений"></div>
         </section>
         <section id="playerLibraryMeta" class="jv-player-section jv-next-player-meta" aria-label="Организация записи">
-          <div class="jv-player-section-heading"><h3>Медиатека</h3><span id="playerMetaStatus" class="jv-next-note"></span></div>
+          <div class="jv-player-section-heading"><h2>Медиатека</h2><span id="playerMetaStatus" class="jv-next-note"></span></div>
           <div class="jv-next-toolbar jv-next-player-meta-controls">
             <label class="jv-next-consent"><input id="playerMetaFavorite" type="checkbox"> В избранном</label>
             <label>Папка<input id="playerMetaFolder" type="text" maxlength="60" placeholder="Например: Турниры"></label>
@@ -845,12 +860,12 @@
             <button id="playerMetaSave" type="button" class="button secondary">Сохранить</button>
           </div>
         </section>
-        <section class="jv-player-section jv-player-markers" aria-label="Маркеры и главы записи"><div class="jv-player-section-heading"><h3>Маркеры</h3><span id="playerMarkersStatus" class="jv-player-secondary"></span></div><div class="jv-next-toolbar"><button id="playerBookmark" class="button secondary" type="button">+ Закладка на текущем времени</button><button id="playerClip" class="button secondary" type="button">Создать клип ±30 сек</button><span id="playerResumeStatus" class="jv-next-note"></span></div><div id="playerMarkerList" class="jv-player-marker-list"></div></section>
-        <section class="jv-player-section jv-next-moments" aria-label="Автоматически найденные моменты"><div class="jv-player-section-heading"><h3>Интересные моменты</h3><span>По всплескам сообщений чата</span></div><div id="playerClipList" class="jv-next-moment-list" aria-label="Готовые клипы"></div><div id="playerMomentList" class="jv-next-moment-list"><p class="jv-next-note">Анализируем активность чата…</p></div></section>
+        <section class="jv-player-section jv-player-markers" aria-label="Маркеры и главы записи"><div class="jv-player-section-heading"><h2>Маркеры</h2><span id="playerMarkersStatus" class="jv-player-secondary"></span></div><div class="jv-next-toolbar"><button id="playerBookmark" class="button secondary" type="button">+ Закладка на текущем времени</button><button id="playerClip" class="button secondary" type="button">Создать клип ±30 сек</button><span id="playerResumeStatus" class="jv-next-note"></span></div><div id="playerMarkerList" class="jv-player-marker-list"></div></section>
+        <section class="jv-player-section jv-next-moments" aria-label="Автоматически найденные моменты"><div class="jv-player-section-heading"><h2>Интересные моменты</h2><span>По всплескам сообщений чата</span></div><div id="playerClipList" class="jv-next-moment-list" aria-label="Готовые клипы"></div><div id="playerMomentList" class="jv-next-moment-list"><p class="jv-next-note">Анализируем активность чата…</p></div></section>
       </div>
       <aside class="jv-player-chat" aria-label="Чат записи">
         <div class="jv-player-chat-top">
-          <h3>Чат записи</h3>
+          <h2>Чат записи</h2>
           <span id="playerChatMode" class="sr-only">Синхронизация с видео</span>
           <div class="jv-player-chat-head-actions">
             <button type="button" id="playerChatSearchToggle" class="jv-player-chat-icon" aria-label="Поиск сообщений" title="Поиск по чату" aria-expanded="false" aria-controls="playerChatSearchPanel">
@@ -972,7 +987,7 @@
   <dialog id="recordDetailDialog" class="record-detail-dialog" aria-labelledby="recordDetailTitle" aria-modal="true">
     <div class="record-detail-head"><div><span class="detail-eyebrow">Медиатека / Информация о записи</span><h2 id="recordDetailTitle">Запись</h2><p id="recordDetailSubtitle" class="field-note"></p></div><div class="sw24-record-head-actions"><button type="button" class="button secondary" id="closeRecordDetail">← Назад</button></div></div>
     <div class="record-detail-content">
-      <div class="record-detail-main"><img id="recordDetailPoster" alt="Кадр из записи" loading="lazy"><dl class="record-detail-stats" id="recordDetailSummary"></dl></div>
+      <div class="record-detail-main"><img id="recordDetailPoster" hidden alt="Кадр из записи" loading="lazy"><dl class="record-detail-stats" id="recordDetailSummary"></dl></div>
       <div class="record-detail-actions">
         <button class="button primary" type="button" id="recordRepairPrimary" hidden>Пересобрать запись</button>
         <button class="button primary" type="button" id="recordDetailPreview">Смотреть</button>

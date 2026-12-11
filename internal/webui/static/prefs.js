@@ -20,7 +20,7 @@
     const light = value === 'light' || value.endsWith('-light') || (value === 'system' && systemIsLight());
     root.style.colorScheme = light ? 'light' : 'dark';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if(meta) meta.content = light ? '#f8f9fb' : '#0d1017';
+    if(meta) meta.content = light ? '#fafbfc' : '#101114';
   }
   const initial=get('jeyvo.theme') || 'graphite';
   const width = Number(get('jeyvo.sidebarWidth'));

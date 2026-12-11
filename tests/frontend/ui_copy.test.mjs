@@ -18,6 +18,7 @@ function isolatedUI() {
   };
   let copied = '';
   const context = {
+    localStorage: {getItem: key => key === 'jeyvo-library-view' ? 'table' : null},
     document: {getElementById: get},
     navigator: {clipboard: {writeText: async (s) => {copied = s;}}},
     setTimeout: () => 1,
@@ -69,7 +70,7 @@ test('Поиск не ломает копирование путей к запи
   assert.equal(copied(),'/files/second-1.mp4\n/files/second-2.mp4');
   get('recordingSearch').value='нет такой записи';
   ui.renderHistory();
-  assert.match(get('historyRows').innerHTML,/Ничего не найдено/);
+  assert.match(get('archiveEmptyTitle').textContent,/Ничего не найдено/);
 });
 
 test('Количество записей соответствует данным, а не фиксированному заголовку', () => {

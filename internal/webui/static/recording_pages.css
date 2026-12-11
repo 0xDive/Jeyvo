@@ -185,9 +185,8 @@
 .plus-glyph{display:inline-flex;align-items:center;justify-content:center;line-height:1;font-size:17px;min-width:14px;min-height:16px;vertical-align:middle;transform:none}
 .hub-heading-actions>.button,.hub-heading-actions>.button.primary{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 .sw22-clickable-record{cursor:pointer}
-.sw22-clickable-record:hover,.library-card[data-record-open]:hover{background:var(--hover)}
-.sw22-clickable-record:focus-visible,.library-card[data-record-open]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.library-card[data-record-open]{cursor:pointer}
+.sw22-clickable-record:hover{background:var(--hover)}
+.sw22-clickable-record:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 /* Successful recordings are informational; recovery belongs only to errors.
    One wide column avoids the empty strip that used to appear beside the file. */
 .sw24-record-grid.sw24-healthy-record{grid-template-columns:minmax(0,1fr)}

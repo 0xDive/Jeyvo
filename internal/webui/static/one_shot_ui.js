@@ -304,6 +304,7 @@
   el('libraryTagFilter').addEventListener('input',()=>{clearTimeout(tagFilterTimeout);tagFilterTimeout=setTimeout(refreshArchive,250);});
   el('libraryMetaRefresh').addEventListener('click',()=>{void refreshLibrary();refreshArchive();});
   window.JeyvoOneShot={refreshSearch:indexStatus,refreshStorage,refreshLibrary,libraryFilters,setPlayerRecord,clearPlayerRecord};
+  if(viewActive('library'))void refreshLibrary();
   if(viewActive('search'))void indexStatus();
   if(viewActive('storage'))void refreshStorage();
 })();

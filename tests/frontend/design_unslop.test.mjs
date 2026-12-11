@@ -36,10 +36,10 @@ test('new design sheet is last, with no extra CDN scripts, and keeps app IDs', (
 });
 
 test('graphite and light accents meet accessible contrast', () => {
-  assert.ok(contrast('#e7b852', '#22201b') >= 4.5, 'amber primary on graphite');
-  assert.ok(contrast('#885919', '#ffffff') >= 4.5, 'amber on light surface');
-  assert.ok(contrast('#969791', '#171819') >= 4.5, 'muted text on graphite');
-  assert.ok(contrast('#686b65', '#faf9f6') >= 4.5, 'muted text on light surface');
+  assert.ok(contrast('#ffc45c', '#22201b') >= 4.5, 'amber primary on graphite');
+  assert.ok(contrast('#875309', '#ffffff') >= 4.5, 'amber on light surface');
+  assert.ok(contrast('#969eac', '#101114') >= 4.5, 'muted text on graphite');
+  assert.ok(contrast('#626c7c', '#fafbfc') >= 4.5, 'muted text on light surface');
 });
 
 test('theme choices, mobile drawer and reduced-motion remain supported', () => {
@@ -79,6 +79,6 @@ test('tablet settings and theme thumbnails use the new visual system', () => {
       '.jv-theme-option[data-theme-choice="graphite-light"]']) {
     assert.ok(css.includes(part), part);
   }
-  assert.match(css, /--tp-accent: #e7b852/);
-  assert.match(css, /--tp-accent: #885919/);
+  assert.match(css, /--tp-accent: #ffc45c/);
+  assert.match(css, /--tp-accent: #875309/);
 });

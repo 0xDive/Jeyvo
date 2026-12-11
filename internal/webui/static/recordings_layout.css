@@ -16,15 +16,6 @@
 #recordDetailDialog [hidden] { display:none!important; }
 
 /* The archive has two modes, but the same primary action and overflow pattern. */
-#view-library .library-topline{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-#view-library .library-title{min-width:0}
-#view-library .library-filters{align-items:center;gap:8px 12px}
-#view-library .library-filters>.library-view-toggle{margin-left:auto}
-#view-library .library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));gap:16px}
-#view-library .library-card{min-width:0;overflow:visible}
-#view-library .library-card-content{min-width:0}
-#view-library .library-card-meta{line-height:1.5;overflow-wrap:anywhere}
-#view-library .library-card-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:auto;min-height:40px}
 #view-library .record-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
 #view-library .jv-record-primary{min-height:36px;font-size:13px;font-weight:600}
 #view-library .jv-record-row-attention .row-state,
@@ -114,7 +105,8 @@
 #view-storage .storage-table td{padding-block:10px}
 #view-storage .storage-table .storage-path{overflow-wrap:anywhere}
 #view-storage .storage-foot{font-size:12px;color:var(--muted);margin-top:8px}
-#view-storage .storage-filters{min-width:0}
+#view-storage .storage-filters{min-width:0;max-width:100%}
+#view-storage .storage-filters select{min-width:0;max-width:100%}
 .jv-storage-pager{display:flex;align-items:center;justify-content:center;gap:16px;margin:16px 0 8px}
 .jv-storage-pager span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 #view-storage .jv-storage-maintenance{margin-top:28px}
@@ -186,9 +178,6 @@
   #view-storage .storage-volume>div{border-bottom:1px solid var(--line)}
 }
 @media(max-width:700px){
-  #view-library .library-topline{align-items:start}
-  #view-library .library-topline-actions{width:100%}
-  #view-library .library-filters>.library-view-toggle{margin-left:auto}
   #view-integrity .jv-record-health-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   #view-integrity .jv-recovery-workbench{padding:16px}
   #view-integrity .jv-recovery-row{grid-template-columns:1fr;gap:8px}
@@ -223,33 +212,9 @@
 #recordDetailDialog .record-detail-main.sw22-no-poster,
 #recordDetailDialog .record-detail-main:has(>img[hidden]){grid-template-columns:minmax(0,1fr)}
 
-/* 4.64.3 · Structural UX corrections grounded in actual screen defects.
-   Component widths, rhythm and status color stay based on active theme tokens. */
-#view-library{min-width:0}
-#view-library #libraryGrid.library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,206px),1fr));gap:16px;align-items:stretch}
-#view-library #libraryGrid.library-grid[hidden]{display:none!important}
-#view-library .library-card{display:flex;flex-direction:column;overflow:hidden;min-width:0;border-radius:12px;transition:background-color .3s var(--ux-motion),border-color .3s var(--ux-motion)}
-#view-library .library-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#view-library .library-card-poster{position:relative;display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;background:var(--panel2);border-bottom:1px solid var(--line);isolation:isolate}
-#view-library .library-card-poster img{display:block;width:100%;height:100%;aspect-ratio:16/9;object-fit:cover}
-#view-library .library-card-poster img[hidden]{display:none!important}
 #view-library .library-card-poster.is-missing{aspect-ratio:16/9;height:auto;min-height:0}
-#view-library .library-card-poster-fallback{display:none;color:var(--dim);font-size:12px;line-height:16px;text-align:center;padding:16px}
-#view-library .library-card-poster.is-missing .library-card-poster-fallback{display:block}
-#view-library .library-card-content{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 12px 8px}
-#view-library .library-card-content>strong{display:block;min-height:20px;line-height:20px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#view-library .library-card-content>p{font-size:13px;line-height:20px;color:var(--muted);margin:0;min-height:40px;max-height:40px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-#view-library .library-card-meta{display:block;font-size:12px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#view-library .library-card-state{display:flex;align-items:center;gap:8px;font-size:12px;line-height:20px;color:var(--muted);min-height:20px}
-#view-library .library-card-state::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dim);flex:none}
-#view-library .library-card-state[data-tone="attention"]{color:var(--warn)}
-#view-library .library-card-state[data-tone="attention"]::before{background:var(--warn)}
-#view-library .library-card-state[data-tone="live"]{color:var(--good)}
-#view-library .library-card-state[data-tone="live"]::before{background:var(--good)}
-#view-library .library-card-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);padding-top:8px;min-height:40px;margin-top:auto}
-#view-library .library-card-actions .jv-record-primary{min-height:36px;max-width:calc(100% - 44px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#view-library .jv-record-menu>summary{height:36px;width:36px}
-#view-library .library-topline,#view-library .library-filters{min-width:0}
+#view-library .library-card-state[data-tone="attention"]{color:#ffd282}
+#view-library .library-card-state[data-tone="live"]{color:#90edbc}
 #view-library .jv-history-session-title p{overflow-wrap:anywhere;text-wrap:pretty}
 #view-library .jv-history-session{min-width:0}
 #view-library #streamerHistoryStatus{max-width:100%;line-height:20px;font-size:12px;overflow-wrap:anywhere}
@@ -292,7 +257,6 @@
   #recordDetailDialog .record-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:720px){
-  #view-library #libraryGrid.library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,188px),1fr));gap:12px}
   #recordDetailDialog .record-detail-main{grid-template-columns:minmax(0,1fr)}
   #recordDetailDialog .record-detail-main img{max-width:520px}
   #recordDetailDialog .record-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -301,7 +265,6 @@
   #view-import .page-heading p{white-space:normal;max-width:100%}
 }
 @media(max-width:480px){
-  #view-library #libraryGrid.library-grid{grid-template-columns:minmax(0,1fr)}
   #recordDetailDialog .record-detail-head h2{font-size:20px;line-height:28px}
   #recordDetailDialog .record-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   #recordDetailDialog .sw24-record-tabs .sw24-tab{white-space:nowrap}

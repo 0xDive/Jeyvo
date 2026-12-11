@@ -457,6 +457,7 @@
     el('playerChatSearchClear').hidden = true;
     el('playerChatSearchMore').hidden = true;
     el('playerChatCount').textContent = 'Нет сообщений';
+    el('playerActivityChart').hidden = true;
     el('playerActivityTotal').textContent = '—';
     el('playerEmoteStatus').textContent = 'Загрузка…';
     el('playerActivityPeaks').replaceChildren();
@@ -710,6 +711,7 @@
       summary = response;
       updateMediaStatus();
       const total = Number(response.total_messages || 0);
+      el('playerActivityChart').hidden = !total;
       el('playerActivityTotal').textContent = total ? total.toLocaleString('ru-RU') + ' сообщений' : 'Нет данных чата';
       el('playerActivityNote').textContent = response.bucket_seconds > 60 ? 'Сообщения за ' + Math.round(response.bucket_seconds/60) + ' мин (не зрители)' : 'Сообщения в минуту (не зрители)';
       drawActivity();
@@ -1183,6 +1185,11 @@
     }catch(_){}
     return 0;
   }
+  function resumePosition(record) {
+    if (record.status === 'recording') return 0;
+    const saved = storedResume(record.id);
+    return record.duration_seconds > saved + 15 ? saved : 0;
+  }
   async function loadClips(id,run){
     const root=el('playerClipList');root.replaceChildren();
     try {
@@ -1245,8 +1252,8 @@
     clearInterval(dvrPollTimer);dvrPollTimer=null;
     stopDVRStreaming();dvrStreamingUnavailable=false;dvrHLSLoad=null;dvrLiveWindowEnd=0;
     dvrMode=record.status==='recording';dvrOffset=0;dvrRevision=0;dvrFollowLive=dvrMode;
-    const persisted=storedResume(record.id);
-    if(!seconds && !dvrMode && persisted && (record.duration_seconds||0)>persisted+15)seconds=persisted;
+    const persisted = seconds ? 0 : resumePosition(record);
+    if (persisted) seconds = persisted;
     clearTimeout(stageClickTimer);
     stageClickTimer = null;
     resetSeekPreview();
@@ -1762,7 +1769,7 @@
     try {await navigator.clipboard.writeText(url.href);toast('Ссылка на запись скопирована');}
     catch (_) {window.prompt('Скопируйте ссылку на запись',url.href);}
   });
-  window.JeyvoPlayerUI={open,openById,back,close,seek,setMarkers,drawActivity};
+  window.JeyvoPlayerUI={open,openById,back,close,seek,setMarkers,drawActivity,resumePosition};
   // A refresh or pasted URL must load the recording without opening any dialog.
   const initial = typeof readWatchRoute === 'function' ? readWatchRoute() : null;
   if (initial) void openById(initial.id,initial.seconds);

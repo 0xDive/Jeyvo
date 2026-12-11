@@ -4,12 +4,15 @@ const $ = (id) => document.getElementById(id);
 let appState = null;
 let archivePage = null;
 let archiveOffset = 0;
+let archiveScroll = 0;
+let lastArchiveCount;
 let archiveSearchTimer;
 let archivePageSize = 15;
 function archiveDesiredPageSize() {
   const parent = $('libraryRecordsPanel');
   const width = (parent && parent.getBoundingClientRect().width) || Math.max(320, window.innerWidth - 280);
-  const columns = Math.max(1, Math.floor((width + 16) / 222));
+  // Match the 250px minimum poster width and 20px gutter in library_compact.css.
+  const columns = Math.max(1, Math.floor((width + 20) / 270));
   return columns >= 4 ? columns * 3 : columns >= 2 ? columns * 4 : 8;
 }
 function syncArchivePageSize() {
@@ -20,15 +23,15 @@ function syncArchivePageSize() {
   return true;
 }
 let libraryTab = 'records';
-let libraryView = 'table';
-try { if (typeof localStorage !== 'undefined' && localStorage.getItem('jeyvo-library-view') === 'grid') libraryView = 'grid'; } catch (_) {}
+let libraryView = 'grid';
+try { if (typeof localStorage !== 'undefined' && localStorage.getItem('jeyvo-library-view') === 'table') libraryView = 'table'; } catch (_) {}
 let focusedRecordId = null;
 let loadedSettings = false;
 let lastAlertFetch = 0;
 let loadedHardware = false;
 let requestInFlight = false;
 let toastTimer;
-let currentView = 'overview';
+let currentView = 'library';
 let systemRequestInFlight = false;
 let systemLastFetch = 0;
 const systemRefreshInterval = 10000;
@@ -198,7 +201,12 @@ function render() {
   // Render only the visible workspace. Hidden tables must not be rebuilt
   // every four seconds: that loses keyboard focus, selection and scroll.
   if (currentView === 'channels') renderChannels();
-  if (currentView === 'library') renderHistory();
+  // Only refetch when the collection changes. Ordinary status polls must
+  // preserve playback progress, keyboard focus and open action menus.
+  const count = appState.totals.count;
+  if (lastArchiveCount !== undefined && lastArchiveCount !== count && currentView === 'library' &&
+      libraryTab === 'records' && archivePage && !archiveHasFilters()) loadArchive();
+  lastArchiveCount = count;
   if (currentView === 'activity' && !window.JeyvoMonitorUI?.eventsLoaded) renderEvents();
   if (currentView === 'overview') renderOverview();
   if (currentView === 'settings') { renderTwitchAccount(); renderEventSubStatus(); updateRemoteStatus(appState.web_access); }
@@ -356,6 +364,62 @@ function recordMoreMenu(record,index) {
   if(!['recording','finalizing'].includes(record.status))actions.push(`<button type="button" class="record-menu-danger" data-action="delete" data-id="${id}">Удалить запись…</button>`);
   return `<details class="jv-record-menu"><summary aria-label="Действия с записью ${escapeHtml(record.name || 'Без названия')}" title="Дополнительные действия">···</summary><div class="jv-record-menu-items">${actions.join('')}</div></details>`;
 }
+function watchProgress(record, position) {
+  return position ? `<progress value="${position}" max="${Number(record.duration_seconds)}" aria-label="Просмотрено"></progress>` : '';
+}
+
+function archiveCard(r, index) {
+  const main = recordMainAction(r);
+  const title = r.title || r.name || 'Без названия';
+  const channel = r.name || 'Запись';
+  const [day, time] = dateTime(r.started_at);
+  const resume = main.action === 'preview' ? globalThis.JeyvoPlayerUI?.resumePosition(r) : 0;
+  const label = resume ? 'Продолжить с ' + duration(resume) : main.label;
+  const state = recordStates[r.status] || r.status;
+  const tone = recordNeedsAction(r) ? 'attention' : r.status === 'recording' ? 'live' : 'normal';
+  const badge = tone === 'normal' && r.status === 'done' ? '' :
+    `<span class="library-card-state" data-tone="${tone}">${escapeHtml(state)}</span>`;
+  const length = r.status === 'recording' ? age(r.started_at) : duration(r.duration_seconds);
+  return `<article class="library-card">
+    <button class="archive-play" type="button" data-action="${main.action}" data-id="${escapeHtml(r.id)}"
+      title="${escapeHtml(label)}" aria-label="${escapeHtml(label + ' — ' + title + ', ' + channel)}">
+      <span class="library-card-poster">
+        <img loading="lazy" decoding="async" src="/api/recordings/${encodeURIComponent(r.id)}/poster" alt="">
+        <span class="library-card-poster-fallback" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="chrome-icon"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+          ${escapeHtml(channel)}
+        </span>
+        ${badge}<span class="archive-duration">${escapeHtml(length)}</span>
+        <span class="archive-action">${escapeHtml(label)}</span>
+        ${watchProgress(r, resume)}
+      </span>
+      <strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong>
+    </button>
+    <div class="library-card-meta"><span>${escapeHtml(channel)}</span><span title="${escapeHtml(day + ' ' + time)}">${escapeHtml(day)}</span><span>${bytes(r.bytes)}</span></div>
+    ${recordMoreMenu(r,index)}
+  </article>`;
+}
+
+function archiveHasFilters(includeFavorites = true) {
+  return (includeFavorites && $('libraryOnlyFavorites').checked) || ['recordingSearch','recordingChannelFilter','recordingStatusFilter',
+    'recordingVerifyFilter','libraryFolderFilter','libraryTagFilter'].some(id => $(id).value.trim());
+}
+
+function showArchiveMessage(mode) {
+  const [title, hint, action] = {
+    error: ['Не удалось загрузить записи', 'Проверьте соединение с Jeyvo и попробуйте ещё раз.', 'Повторить'],
+    favorites: ['В избранном пока пусто', 'Откройте запись и отметьте её в разделе «Медиатека» под плеером.', 'Все записи'],
+    filtered: ['Ничего не найдено', 'Измените запрос или сбросьте фильтры.', 'Сбросить поиск и фильтры'],
+    empty: ['Здесь будут ваши записи', 'Добавьте канал для записи эфиров или скачайте готовое видео.', 'Добавить канал']
+  }[mode];
+  $('archiveEmptyTitle').textContent = title;
+  $('archiveEmptyHint').textContent = hint;
+  $('archiveEmptyAction').textContent = action;
+  $('archiveEmptyAction').value = mode;
+  $('archiveEmpty').hidden = false;
+  $('libraryList').hidden = $('libraryGrid').hidden = $('archivePager').hidden = true;
+}
+
 function renderHistory() {
   const search = $('recordingSearch').value.trim().toLowerCase();
   const fromArchive = archivePage !== null;
@@ -379,22 +443,19 @@ function renderHistory() {
   if (next) next.disabled = !fromArchive || archiveOffset + archivePageSize >= total;
   $('libraryList').hidden = libraryView === 'grid';
   $('libraryGrid').hidden = libraryView !== 'grid';
-  $('libraryViewToggle').textContent = libraryView === 'grid' ? 'Список' : 'Плитка';
-  $('libraryViewToggle').setAttribute?.('aria-pressed', libraryView === 'grid' ? 'true' : 'false');
-  $('libraryGrid').innerHTML = records.length ? records.map(({r,index}) => {
-    const main=recordMainAction(r), id=escapeHtml(r.id);
-    const state=recordStates[r.status] || r.status;
-    const tone=recordNeedsAction(r)?'attention':r.status==='recording'?'live':'normal';
-    return `<article class="library-card" tabindex="0" role="button" aria-label="Открыть запись ${escapeHtml(r.name)}" data-record-open="${id}">
-      <div class="library-card-poster"><img loading="lazy" src="/api/recordings/${encodeURIComponent(r.id)}/poster" alt=""><span class="library-card-poster-fallback" aria-hidden="true">Кадр недоступен</span></div>
-      <div class="library-card-content"><strong title="${escapeHtml(r.name)}">${escapeHtml(r.name || 'Запись')}</strong>
-      <p title="${escapeHtml(r.title)}">${escapeHtml(r.title || 'Без названия')}</p>
-      <span class="library-card-meta">${duration(r.duration_seconds)} · ${bytes(r.bytes)}</span>
-      <span class="library-card-state" data-tone="${tone}">${escapeHtml(state)}</span>
-      <div class="library-card-actions"><button type="button" class="path-button jv-record-primary" data-action="${main.action}" data-id="${id}">${main.label}</button>${recordMoreMenu(r,index)}</div></div></article>`;
-  }).join('') : '<div class="empty">Записей нет. Измените фильтр или обновите каталог.</div>';
+  $('libraryGridView').setAttribute?.('aria-pressed', String(libraryView === 'grid'));
+  $('libraryViewToggle').setAttribute?.('aria-pressed', String(libraryView === 'table'));
+  $('archiveEmpty').hidden = true;
+  $('archivePager').hidden = !fromArchive || total <= archivePageSize;
+  $('libraryGrid').innerHTML = libraryView === 'grid' ? records.map(({r,index}) => archiveCard(r,index)).join('') : '';
   if (!records.length) {
-    $('historyRows').innerHTML = `<tr><td colspan="5" class="empty">${search ? 'Ничего не найдено. Измените запрос или сбросьте фильтры.' : 'Записей пока нет'}</td></tr>`;
+    const mode = archiveHasFilters(false) ? 'filtered' : $('libraryOnlyFavorites').checked ? 'favorites' : 'empty';
+    showArchiveMessage(mode);
+    $('historyRows').innerHTML = '';
+    return;
+  }
+  if (libraryView === 'grid') {
+    $('historyRows').innerHTML = '';
     return;
   }
   $('historyRows').innerHTML = records.map(({r,index}) => {
@@ -404,15 +465,20 @@ function renderHistory() {
     const problems=(r.remux_errors||[]).length;
     const lost=Number(r.missing_segments)||0;
     const main=recordMainAction(r),id=escapeHtml(r.id);
+    const resume = main.action === 'preview' ? globalThis.JeyvoPlayerUI?.resumePosition(r) : 0;
     const condition=recordNeedsAction(r) ? 'jv-record-row-attention' : '';
     const detail=[statusText,count>1?`${count} части`:'',lost?`Потеряно сегментов: ${lost}`:'',problems?'Ошибка обработки':''].filter(Boolean).join(' · ');
-    return `<tr class="sw22-clickable-record ${condition}" tabindex="0" data-record-open="${id}" aria-label="Открыть запись ${escapeHtml(r.name)}"><td><div class="record-title-with-thumb"><img class="record-thumb" loading="lazy" src="/api/recordings/${encodeURIComponent(r.id)}/poster" alt=""><div><div class="cell-primary" title="${escapeHtml(r.title)}">${escapeHtml(r.name)}</div>
+    return `<tr class="sw22-clickable-record ${condition}" tabindex="0" data-record-open="${id}" aria-label="Открыть запись ${escapeHtml(r.name)}"><td><div class="record-title-with-thumb"><span class="library-card-poster record-thumb">
+        <img loading="lazy" src="/api/recordings/${encodeURIComponent(r.id)}/poster" alt="">
+        <span class="library-card-poster-fallback" aria-hidden="true"><svg class="chrome-icon" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg></span>
+        ${watchProgress(r, resume)}
+      </span><div><div class="cell-primary" title="${escapeHtml(r.title)}">${escapeHtml(r.name)}</div>
       <div class="cell-secondary" title="${escapeHtml(r.title)}">${escapeHtml(r.title)}</div>
       <div class="row-state ${escapeHtml(r.status)}">${escapeHtml(detail)}</div></div></div></td>
       <td><div class="date-primary">${escapeHtml(d)}</div><div class="date-sub">${escapeHtml(t)}</div></td>
       <td class="date-primary">${r.status==='recording'?age(r.started_at):duration(r.duration_seconds)}</td>
       <td class="date-primary">${bytes(r.bytes)}</td>
-      <td class="right"><div class="record-actions"><button type="button" class="path-button jv-record-primary" data-action="${main.action}" data-id="${id}">${main.label}</button>${recordMoreMenu(r,index)}</div></td></tr>`;
+      <td class="right"><div class="record-actions"><button type="button" class="path-button jv-record-primary" data-action="${main.action}" data-id="${id}">${resume ? 'Продолжить' : main.label}</button>${recordMoreMenu(r,index)}</div></td></tr>`;
   }).join('');
 }
 function openRecordOnSurface(event) {
@@ -690,7 +756,11 @@ $('twitchImport').addEventListener('click', async () => {
   } catch(err) { toast(err.message, true); }
   finally { button.disabled = false; }
 });
+let archiveRequest = 0;
 async function loadArchive(reset = false) {
+  clearTimeout(archiveSearchTimer);
+  const request = ++archiveRequest;
+  $('libraryRecordsPanel').setAttribute('aria-busy','true');
   syncArchivePageSize();
   if (reset) archiveOffset = 0;
   const query = $('recordingSearch').value.trim();
@@ -701,10 +771,22 @@ async function loadArchive(reset = false) {
   try {
     const result = await api(target);
     // Avoid showing an old response if the user has changed the query.
-    if ($('recordingSearch').value.trim() !== query || $('recordingStatusFilter').value !== filters.status || $('recordingChannelFilter').value.trim() !== filters.channel || $('recordingVerifyFilter').value !== filters.verified || archiveOffset !== filters.offset) return;
-    archivePage = result;
+    if (request !== archiveRequest || $('recordingSearch').value.trim() !== query || $('recordingStatusFilter').value !== filters.status || $('recordingChannelFilter').value.trim() !== filters.channel || $('recordingVerifyFilter').value !== filters.verified || archiveOffset !== filters.offset) return;
+    if (archiveOffset && Number.isFinite(result.total) && !result.records?.length) {
+      archiveOffset = Math.max(0, Math.ceil(result.total / archivePageSize) - 1) * archivePageSize;
+      if (archiveOffset !== filters.offset) return loadArchive();
+    }
+    archivePage = {...result, records: result.records || []};
     renderHistory();
-  } catch (err) { toast('Не удалось загрузить записи: ' + err.message, true); }
+  } catch (err) {
+    if (request !== archiveRequest) return;
+    archivePage = null;
+    $('recordingsCount').textContent = '';
+    showArchiveMessage('error');
+    toast('Не удалось загрузить записи: ' + err.message, true);
+  } finally {
+    if (request === archiveRequest) $('libraryRecordsPanel').setAttribute('aria-busy','false');
+  }
 }
 let jobsRequestSerial = 0;
 function jobWaitLabel(j) {
@@ -835,8 +917,6 @@ function markServerSettingsSaved() {
 }
 $('channelSearch').addEventListener('input', () => { if (appState && !window.JeyvoChannelHub) renderChannels(); });
 $('recordingSearch').addEventListener('input', () => {
-  if (!appState) return;
-  archivePage = null;
   clearTimeout(archiveSearchTimer);
   archiveSearchTimer = setTimeout(() => loadArchive(true), 280);
 });
@@ -934,11 +1014,19 @@ $('historyRows').addEventListener('click', async event => {
 $('libraryShowRecords').addEventListener('click',()=>setLibraryTab('records'));
 $('libraryShowTrash').addEventListener('click',()=>setLibraryTab('trash'));
 $('libraryShowHistory').addEventListener('click',()=>setLibraryTab('streamers'));
-$('libraryViewToggle').addEventListener('click',()=>{
-  libraryView = libraryView === 'grid' ? 'table' : 'grid';
-  try { localStorage.setItem('jeyvo-library-view',libraryView); } catch (_) {}
-  renderHistory();
+$('archiveEmptyAction').addEventListener('click', event => {
+  if (event.currentTarget.value === 'error') return loadArchive();
+  if (['filtered','favorites'].includes(event.currentTarget.value)) return $('libraryResetFilters').click();
+  openChannel(null);
 });
+$('libraryViewToggle').addEventListener('click', () => setLibraryView('table'));
+$('libraryGridView').addEventListener('click', () => setLibraryView('grid'));
+function setLibraryView(view) {
+  libraryView = view;
+  try { localStorage.setItem('jeyvo-library-view',libraryView); } catch (_) {}
+  if (archivePage) renderHistory();
+  else loadArchive();
+}
 for(const id of ['recordingStatusFilter','recordingVerifyFilter']) $(id).addEventListener('change',()=>loadArchive(true));
 $('recordingChannelFilter').addEventListener('input',()=>{clearTimeout(archiveSearchTimer);archiveSearchTimer=setTimeout(()=>loadArchive(true),320);});
 function setLibraryTab(tab) {
@@ -979,7 +1067,7 @@ $('trashRows').addEventListener('click',async event=>{
   await loadTrash();await refresh();archivePage=null;
  }catch(e){toast(e.message,true)}finally{button.disabled=false}
 });
-for (const container of [$('libraryGrid'), $('historyRows')]) container.addEventListener('error', event => { if (event.target?.tagName !== 'IMG') return; event.target.hidden = true; event.target.closest('.library-card-poster')?.classList.add('is-missing'); if (container.id === 'historyRows') event.target.style.visibility='hidden'; }, true);
+for (const container of [$('libraryGrid'), $('historyRows')]) container.addEventListener('error', event => { if (event.target?.tagName !== 'IMG') return; event.target.hidden = true; event.target.closest('.library-card-poster')?.classList.add('is-missing'); }, true);
 $('libraryGrid').addEventListener('click',async event=>{
   const btn=event.target.closest('button[data-action]');if(!btn)return;
   const action=btn.dataset.action;
@@ -1630,7 +1718,7 @@ function readWatchRoute() {
 }
 const restoredView = window.location.hash.replace(/^#/, '') === 'history' ? 'library' : window.location.hash.replace(/^#/, '');
 const initialWatch = readWatchRoute();
-switchView(initialWatch ? 'watch' : ['overview','channels','library','integrity','import','processing','monitor','analytics','activity','storage','system','settings','search'].includes(restoredView) ? restoredView : 'overview', {preserveHash: Boolean(initialWatch)});
+switchView(initialWatch ? 'watch' : ['overview','channels','library','integrity','import','processing','monitor','analytics','activity','storage','system','settings','search'].includes(restoredView) ? restoredView : 'library', {preserveHash: Boolean(initialWatch)});
 window.addEventListener('hashchange', () => {
   const watch = readWatchRoute();
   if (watch) {
@@ -1638,7 +1726,7 @@ window.addEventListener('hashchange', () => {
     void window.JeyvoPlayerUI?.openById(watch.id,watch.seconds);
     return;
   }
-  const page = window.location.hash.slice(1);
+  const page = window.location.hash.slice(1) || 'library';
   if (page === 'history') { switchView('library'); return; }
   if (page !== currentView) switchView(page);
 });
@@ -1649,9 +1737,11 @@ function switchView(name, {preserveHash=false}={}) {
   if (name === 'system') name = 'monitor';
   if (!['overview', 'channels', 'library', 'integrity', 'import', 'processing', 'monitor', 'analytics', 'activity', 'search', 'storage', 'system', 'settings', 'watch'].includes(name)) return;
   if (currentView === 'watch' && name !== 'watch') window.JeyvoPlayerUI?.close();
+  const returningToArchive = currentView === 'watch' && name === 'library';
+  if (currentView === 'library' && name === 'watch') archiveScroll = window.scrollY;
   currentView = name;
   if (!preserveHash && window.location.hash !== '#' + name) window.location.hash = name;
-  const titles = {overview:'Обзор',channels:'Каналы',library:'Записи',search:'Глобальный поиск',integrity:'Проверка и ремонт',import:'Скачать VOD',processing:'Обработка',monitor:'Мониторинг',analytics:'Аналитика',activity:'Журнал',storage:'Хранилище',system:'Система',settings:'Настройки',watch:'Просмотр записи'};
+  const titles = {overview:'Обзор',channels:'Каналы',library:'Записи',search:'Поиск по чатам',integrity:'Проверка и ремонт',import:'Скачать VOD',processing:'Обработка',monitor:'Мониторинг',analytics:'Аналитика',activity:'Журнал',storage:'Хранилище',system:'Система',settings:'Настройки',watch:'Просмотр записи'};
   document.title = titles[name] + ' — Jeyvo';
   document.querySelectorAll('.view').forEach(node => {
     const isActive = node.id === 'view-' + name;
@@ -1668,11 +1758,14 @@ function switchView(name, {preserveHash=false}={}) {
   if ($('workspacePageName')) $('workspacePageName').textContent = name === 'watch' ? 'Просмотр записи' : titles[name];
   // Populate each page on entry, then refresh only what is visible.
   if (appState && name === 'channels') renderChannels();
-  if (appState && name === 'overview') renderOverview();
+  if (appState && name === 'overview') { renderOverview(); loadSystemStats(true); }
   if (appState && name === 'settings') { renderTwitchAccount(); renderEventSubStatus(); }
   // Returning to Settings preserves the selected subsection and unsaved form values.
   if (name === 'settings' && !loadedHardware) { loadedHardware = true; refreshHardware(); }
-  if (name === 'library') { loadArchive(); window.JeyvoOneShot?.refreshLibrary(); }
+  if (name === 'library') {
+    setLibraryTab(libraryTab);
+    window.JeyvoOneShot?.refreshLibrary();
+  }
   if (name === 'import') window.JeyvoVODImports?.refresh();
   if (name === 'search') window.JeyvoOneShot?.refreshSearch();
   if (name === 'storage') window.JeyvoOneShot?.refreshStorage();
@@ -1683,7 +1776,7 @@ function switchView(name, {preserveHash=false}={}) {
   if (name === 'analytics') window.JeyvoAnalyticsUI?.refresh(true);
   if (name === 'activity') window.JeyvoMonitorUI?.refreshEvents(true);
   if (name === 'storage') window.JeyvoStorageUI?.refresh();
-  window.scrollTo({top:0,behavior:'instant'});
+  window.scrollTo({top: returningToArchive ? archiveScroll : 0, behavior:'instant'});
 }
 // Replacing an <img> every polling cycle cancels slow Twitch/Kick requests.
 // Preserve image-bearing rows until their actual visible content changes.

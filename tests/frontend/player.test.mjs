@@ -12,7 +12,7 @@ test('record viewer is a first-party player with chat, markers and a real messag
  assert.match(html,/defer src="\/player_ui\.js"/);
  assert.match(html,/stylesheet" href="\/player_ui\.css"/);
  assert.match(app,/window\.JeyvoPlayerUI\?\.open\(record, seconds\)/);
- assert.match(code,/window\.JeyvoPlayerUI=\{open,openById,back,close,seek,setMarkers,drawActivity\}/);
+ assert.match(code,/window\.JeyvoPlayerUI=\{open,openById,back,close,seek,setMarkers,drawActivity,resumePosition\}/);
  assert.match(code,/loadedmetadata/);
  assert.match(code,/timeupdate/);
  assert.match(code,/video\.requestPictureInPicture/);
