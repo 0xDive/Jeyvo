@@ -4,8 +4,7 @@ const $ = (id) => document.getElementById(id);
 let appState = null;
 let archivePage = null;
 let archiveOffset = 0;
-let featuredRecords = [];
-let featureIndex = 0;
+let resumeRecord = null;
 let archiveScroll = 0;
 let lastArchiveCount;
 let archiveSearchTimer;
@@ -370,52 +369,18 @@ function watchProgress(record, position) {
   return position ? `<progress value="${position}" max="${Number(record.duration_seconds)}" aria-label="Просмотрено"></progress>` : '';
 }
 
-// Keep the full archive below the featured player shortcut, in its server order.
-function prepareFeature(records) {
-  const panel = $('archiveFeature');
-  panel.hidden = true;
-  featuredRecords = [];
+function updateResumeShortcut(records) {
+  const button = $('archiveResume');
+  button.hidden = true;
+  resumeRecord = null;
   if (libraryView !== 'grid' || archiveOffset || archiveHasFilters()) return;
-  const previous = panel.dataset.recordId;
-  featuredRecords = records.map(({r}) => r).filter(r => recordMainAction(r).action === 'preview');
-  if (!featuredRecords.length) return;
-  const last = featuredRecords.findIndex(r => r.id === previous);
-  const recent = globalThis.JeyvoPlayerUI?.lastWatchedIndex(featuredRecords) ?? -1;
-  showFeature(recent >= 0 ? recent : Math.max(0, last));
-}
-
-function showFeature(index) {
-  const count = featuredRecords.length;
-  if (!count) return;
-  featureIndex = (index + count) % count;
-  const record = featuredRecords[featureIndex];
-  const resume = globalThis.JeyvoPlayerUI?.resumePosition(record);
-  const panel = $('archiveFeature');
-  const poster = $('featurePoster');
-  const title = record.title || record.name || 'Без названия';
-  const live = record.status === 'recording';
-  panel.dataset.recordId = record.id;
-  const src = '/api/recordings/' + encodeURIComponent(record.id) + '/poster?size=wide';
-  if (poster.getAttribute('src') !== src) {
-    poster.hidden = true;
-    poster.src = src;
-  }
-  const platform = {twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube'}[record.platform];
-  $('featureHint').textContent = resume ? 'Продолжить просмотр' : live ? 'Сейчас в эфире' : platform || 'Из архива';
-  $('featureTitle').textContent = title;
-  $('featureTitle').title = title;
-  $('featureMeta').textContent = [record.title && record.name, dateTime(record.started_at)[0],
-    live ? age(record.started_at) : duration(record.duration_seconds)].filter(Boolean).join('   ·   ');
-  $('featurePlayLabel').textContent = resume ? 'С ' + duration(resume) : live ? 'Смотреть эфир' : 'Смотреть';
-  $('featureNav').hidden = count < 2;
-  $('featureIndex').textContent = (featureIndex + 1) + ' / ' + count;
-  panel.hidden = false;
-}
-
-function coverTone(channel) {
-  let hash = 0;
-  for (const char of channel) hash = (Math.imul(hash, 31) + char.codePointAt(0)) >>> 0;
-  return hash % 6;
+  const playable = records.map(({r}) => r).filter(r => recordMainAction(r).action === 'preview');
+  const recent = globalThis.JeyvoPlayerUI?.lastWatchedIndex(playable) ?? -1;
+  if (recent < 0) return;
+  resumeRecord = playable[recent];
+  $('resumeTitle').textContent = resumeRecord.title || resumeRecord.name || 'Без названия';
+  $('resumeTime').textContent = duration(globalThis.JeyvoPlayerUI.resumePosition(resumeRecord));
+  button.hidden = false;
 }
 
 function archiveCard(r, index) {
@@ -438,9 +403,9 @@ function archiveCard(r, index) {
     <button class="archive-play" type="button" data-action="${main.action}" data-id="${escapeHtml(r.id)}"
       title="${escapeHtml(title)}" aria-label="${escapeHtml(label + ' — ' + title + ', ' + channel)}">
       <span class="library-card-poster">
-        <img loading="lazy" decoding="async" src="/api/recordings/${encodeURIComponent(r.id)}/poster" alt="">
-        <span class="library-card-poster-fallback" data-tone="${coverTone(channel)}" aria-hidden="true">
-          <span>${escapeHtml(Array.from(channel.trim())[0]?.toLocaleUpperCase('ru') || 'J')}</span>
+        <img loading="lazy" decoding="async" src="/api/recordings/${encodeURIComponent(r.id)}/poster?size=cover" alt="">
+        <span class="library-card-poster-fallback" aria-hidden="true">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>
         </span>
         ${badge}<span class="archive-duration">${escapeHtml(length)}</span>
         <span class="archive-action">${escapeHtml(label)}</span>
@@ -469,8 +434,7 @@ function showArchiveMessage(mode) {
     filtered: ['Ничего не найдено', 'Измените запрос или сбросьте фильтры.', 'Сбросить поиск и фильтры'],
     empty: ['Здесь будут ваши записи', 'Добавьте канал для записи эфиров или скачайте готовое видео.', 'Добавить канал']
   }[mode];
-  $('archiveFeature').hidden = true;
-  $('collectionHeading').hidden = true;
+  $('archiveResume').hidden = true;
   $('archiveEmptyTitle').textContent = title;
   $('archiveEmptyHint').textContent = hint;
   $('archiveEmptyAction').textContent = action;
@@ -506,10 +470,7 @@ function renderHistory() {
   $('libraryGridView').setAttribute?.('aria-pressed', String(libraryView === 'grid'));
   $('libraryViewToggle').setAttribute?.('aria-pressed', String(libraryView === 'table'));
   $('archiveEmpty').hidden = true;
-  $('collectionHeading').hidden = false;
-  $('collectionTitle').textContent = archiveHasFilters(false) ? 'Результаты поиска'
-    : $('libraryOnlyFavorites').checked ? 'Избранное' : 'Все записи';
-  prepareFeature(records);
+  updateResumeShortcut(records);
   $('archivePager').hidden = !fromArchive || total <= archivePageSize;
   $('libraryGrid').innerHTML = libraryView === 'grid' ? records.map(({r,index}) => archiveCard(r,index)).join('') : '';
   if (!records.length) {
@@ -1084,21 +1045,8 @@ $('historyRows').addEventListener('click', async event => {
 
 // Library views and filters. Every filter is applied server-side to the full
 // history; pagination never filters only the currently loaded 50 entries.
-$('featurePoster').addEventListener('load', event => { event.target.hidden = false; });
-$('featurePoster').addEventListener('error', event => {
-  const img = event.target;
-  if (img.src.endsWith('?size=wide')) img.src = img.src.split('?')[0];
-  else img.hidden = true;
-});
-$('featurePrev').addEventListener('click', () => showFeature(featureIndex - 1));
-$('featureNext').addEventListener('click', () => showFeature(featureIndex + 1));
-$('featurePlay').addEventListener('click', () => {
-  const record = featuredRecords[featureIndex];
-  if (record) openRecordingVideo(0, record);
-});
-$('featureInfo').addEventListener('click', () => {
-  const record = featuredRecords[featureIndex];
-  if (record) openRecordDetail(record.id);
+$('archiveResume').addEventListener('click', () => {
+  if (resumeRecord) openRecordingVideo(0, resumeRecord);
 });
 $('libraryShowRecords').addEventListener('click',()=>setLibraryTab('records'));
 $('libraryShowTrash').addEventListener('click',()=>setLibraryTab('trash'));
@@ -1118,6 +1066,13 @@ function setLibraryView(view) {
 }
 for(const id of ['recordingStatusFilter','recordingVerifyFilter']) $(id).addEventListener('change',()=>loadArchive(true));
 $('recordingChannelFilter').addEventListener('input',()=>{clearTimeout(archiveSearchTimer);archiveSearchTimer=setTimeout(()=>loadArchive(true),320);});
+// The brand opens the start of the archive. Player Back keeps the previous view.
+function openLibraryHome() {
+  libraryTab = 'records';
+  archiveOffset = 0;
+  archiveScroll = 0;
+  switchView('library');
+}
 function setLibraryTab(tab) {
   libraryTab=tab;
   $('libraryRecordsPanel').hidden=tab!=='records';
@@ -1156,7 +1111,13 @@ $('trashRows').addEventListener('click',async event=>{
   await loadTrash();await refresh();archivePage=null;
  }catch(e){toast(e.message,true)}finally{button.disabled=false}
 });
-for (const container of [$('libraryGrid'), $('historyRows')]) container.addEventListener('error', event => { if (event.target?.tagName !== 'IMG') return; event.target.hidden = true; event.target.closest('.library-card-poster')?.classList.add('is-missing'); }, true);
+for (const container of [$('libraryGrid'), $('historyRows'), $('recentRecords'), $('liveRows')]) {
+  container.addEventListener('error', event => {
+    if (event.target?.tagName !== 'IMG') return;
+    event.target.hidden = true;
+    event.target.closest('.library-card-poster')?.classList.add('is-missing');
+  }, true);
+}
 $('libraryGrid').addEventListener('click',async event=>{
   const btn=event.target.closest('button[data-action]');if(!btn)return;
   const action=btn.dataset.action;
@@ -1909,7 +1870,9 @@ function renderOverview() {
     const capSecs=Number(rec.duration_seconds)||0;
     const note=capSecs&&fileSecs?`Захвачено ${duration(capSecs)} · файл ${duration(fileSecs)}`:(rec.verification?.warning||'Проверка файла не пройдена');
     return `<button class="sw24-home-issue" type="button" data-home-record="${escapeHtml(rec.id)}"><strong>${escapeHtml(rec.name)}</strong><span>Требует исправления или проверки</span><small>${escapeHtml(note)}</small><b>Открыть запись →</b></button>`;
-  }).join(''):'<div class="sw24-home-ok"><span aria-hidden="true">✓</span> Ошибок проверки последних записей нет</div>';
+  }).join('') : recordings.length
+    ? '<div class="sw24-home-ok"><span aria-hidden="true">✓</span>В последних записях ошибок не найдено</div>'
+    : '<div class="empty">Пока нет записей для проверки</div>';
   updateOverviewMarkup('recentRecords', recordings.slice(0,6).map(rec=>{
     const [day]=dateTime(rec.started_at);
     const state = recordRecoveryState(rec);
@@ -1918,7 +1881,7 @@ function renderOverview() {
     const resultLabel = bad ? 'Ошибка проверки' : state==='partial' ? 'Восстановлено частично' : state==='recovered' ? 'Восстановлено' : state==='timeline_mismatch' ? 'Проверить таймлайн' : good ? 'Проверено' : rec.status==='recording' ? 'Записывается' : 'Запись сохранена';
     return `<button type="button" class="sw24-home-record" data-home-record="${escapeHtml(rec.id)}" aria-label="Сведения о записи ${escapeHtml(rec.name)}">
        <span class="sw24-home-thumb"><img src="/api/recordings/${encodeURIComponent(rec.id)}/poster" loading="lazy" decoding="async" alt=""></span>
-       <span class="sw24-home-record-name"><strong>${escapeHtml(rec.name)}</strong><small>${escapeHtml(day)} · ${duration(rec.duration_seconds)} · ${bytes(rec.bytes)}</small></span>
+       <span class="sw24-home-record-name"><strong>${escapeHtml(rec.title || rec.name)}</strong><small>${rec.title ? escapeHtml(rec.name) + ' · ' : ''}${escapeHtml(day)} · ${duration(rec.duration_seconds)} · ${bytes(rec.bytes)}</small></span>
        <span class="sw24-home-result ${bad?'bad':good?'good':''}">${resultLabel}</span>
        <span class="sw24-home-arrow" aria-hidden="true">→</span></button>`;
   }).join('') || '<div class="empty">Записей пока нет</div>');

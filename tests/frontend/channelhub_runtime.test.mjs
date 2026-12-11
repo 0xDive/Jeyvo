@@ -21,6 +21,19 @@ function launchHub() {
   vm.runInNewContext(src,context,{filename:'channel_hub_ui.js'});
   return {hub:context.window.JeyvoChannelHub,get};
 }
+test('channel statuses avoid duplicate hints and keep diagnostic text escaped',()=>{
+  const {hub,get}=launchHub();
+  const channel={name:'Demo',url:'https://twitch.tv/demo',enabled:true,quality:'best'};
+  const channels=Array.from({length:16},(_,i)=>({...channel,id:String(i),runtime:{
+    state:'offline',detail:i===0?'Тест <b>текст</b>':'Не в эфире'
+  }}));
+  hub.render({channels,channel_groups:[],channel_views:[]});
+  assert.equal(get('channelPagination').hidden,false);
+  assert.match(get('channelRows').innerHTML,/Тест &lt;b&gt;текст&lt;\/b&gt;/);
+  assert.doesNotMatch(get('channelRows').innerHTML,/class="state-hint" title="Не в эфире"/);
+  hub.render({channels:channels.slice(0,2),channel_groups:[],channel_views:[]});
+  assert.equal(get('channelPagination').hidden,true);
+});
 test('render: escaping, folder descendants, runtime state, filters and selection',()=>{
   const {hub,get}=launchHub();
   const state={channel_groups:[{id:'root',name:'Игры'},{id:'child',parent_id:'root',name:'Турниры'}],channel_views:[],channels:[

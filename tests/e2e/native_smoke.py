@@ -58,10 +58,10 @@ def check_archive(page):
         "title": "Длинное название трансляции " * 5 + "(часть 2)",
         "bytes": 282171392, "status": "incomplete",
     }
-    page.route("**/api/recordings/sample/poster", lambda route: route.fulfill(
+    page.route("**/api/recordings/sample/poster*", lambda route: route.fulfill(
         path=Path(__file__).resolve().parents[2] / "internal/webui/static/favicon.svg"
     ))
-    page.route("**/api/recordings/second/poster", lambda route: route.fulfill(status=404))
+    page.route("**/api/recordings/second/poster*", lambda route: route.fulfill(status=404))
 
     more = {**recording, "id": "third", "title": "Утренняя прогулка"}
     page.route("**/api/recordings/third/poster*", lambda route: route.fulfill(status=404))
@@ -85,17 +85,16 @@ def check_archive(page):
     page.locator(".library-card-poster.is-missing").first.wait_for()
     cards = page.locator(".library-card")
     assert cards.count() == 3
-    assert page.locator("#featureTitle").inner_text() == recording["title"]
-    assert page.locator("#featurePlayLabel").inner_text().endswith("00:00:42")
-    page.locator("#featureNext").click()
-    assert page.locator("#featureTitle").inner_text() == more["title"]
-    page.locator("#featurePrev").click()
-    assert page.locator("#featureTitle").inner_text() == recording["title"]
-    page.locator("#featurePlay").click()
+    assert page.locator("#resumeTitle").inner_text() == recording["title"]
+    assert page.locator("#resumeTime").inner_text() == "00:00:42"
+    assert cards.nth(1).locator("img").get_attribute("src").endswith("/poster?size=cover")
+    page.locator("#archiveResume").click()
     page.locator("#view-watch").wait_for()
     assert page.url.endswith("#watch/sample?t=42")
-    page.locator("#closeVideo").click()
+    page.locator("#appSidebar .brand-symbol").click()
     page.locator("#view-library").wait_for()
+    assert page.url.endswith("#library")
+    assert page.locator("#videoPlayer").evaluate("el => el.paused")
     assert cards.last.locator("strong span").last.inner_text() == "(часть 2)"
     assert cards.last.locator("button.archive-play").get_attribute("title") == long_recording["title"]
     for selector in ("strong", "summary", ".library-card-meta", ".library-card-meta span:nth-child(2)"):
@@ -117,7 +116,7 @@ def check_archive(page):
     with page.expect_response(lambda r: "q=%" in r.url and "/api/recordings?" in r.url):
         page.locator("#recordingSearch").fill("эфир")
     cards.last.locator(".library-card-state").wait_for(state="hidden")
-    assert page.locator("#archiveFeature").is_hidden()
+    assert page.locator("#archiveResume").is_hidden()
     page.locator('.archive-play[data-action="preview"]').click()
     page.locator("#view-watch").wait_for()
     assert page.url.endswith("#watch/sample?t=42")
@@ -126,7 +125,7 @@ def check_archive(page):
     page.locator("#view-library").wait_for()
     assert page.locator("#recordingSearch").input_value() == "эфир"
     page.locator("#libraryViewToggle").click()
-    assert page.locator("#archiveFeature").is_hidden()
+    assert page.locator("#archiveResume").is_hidden()
     page.set_viewport_size({"width": 375, "height": 812})
     page.locator("#historyRows .jv-record-primary").wait_for()
     assert page.locator("#libraryList .table-scroll").evaluate("el => el.scrollWidth <= el.clientWidth")
@@ -155,6 +154,16 @@ def check_archive(page):
     page.locator("#mobileNavToggle").click()
     page.locator('[data-view="channels"]').click()
     page.locator("#view-channels").wait_for()
+    page.locator(".workspace-path .brand-home").click()
+    page.locator("#libraryRecordsPanel").wait_for()
+    page.locator("#recordingSearch").fill("эфир")
+    page.locator("#libraryShowTrash").click()
+    page.locator("#mobileNavToggle").click()
+    page.locator("#appSidebar .brand-name").click()
+    page.locator("#libraryRecordsPanel").wait_for()
+    assert page.locator("#recordingSearch").input_value() == ""
+    assert page.locator("#mobileNavToggle").get_attribute("aria-expanded") == "false"
+    assert page.url.endswith("#library")
 
 
 def main():
@@ -190,8 +199,10 @@ def main():
                     assert not page.locator("#sidebarMore").evaluate("el => el.open")
                     page.locator("#sidebarToggle").click()
                     assert page.locator("#appSidebar").bounding_box()["width"] < 500
+                    assert page.locator("#view-storage").is_visible()
+                    page.locator("#appSidebar .brand-name").click()
+                    page.locator("#view-library").wait_for()
                     page.locator("#sidebarToggle").click()
-                    page.locator("#appSidebar [data-view=library]").click()
                     check_archive(page)
                     page.set_viewport_size({"width": 1366, "height": 850})
                     page.locator('button[data-view="library"].nav-link').click()

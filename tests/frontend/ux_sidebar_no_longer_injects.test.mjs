@@ -41,7 +41,7 @@ test('VOD description uses available width on desktop and wraps on mobile',()=>{
   assert.match(css,/#view-import \.page-heading p\{max-width:none/);
   assert.match(css,/@media \(min-width:1120px\)\{[\s\S]*?white-space:nowrap/);
   assert.match(css,/@media \(max-width:720px\)\{[\s\S]*?white-space:normal/);
-  assert.match(html,/Загрузка прошлых эфиров прямо в Jeyvo\. Собственный HLS-загрузчик Go — без сторонних программ\./);
+  assert.match(html,/<h1>Скачать VOD<\/h1><p>[^<]*Twitch[^<]*Kick[^<]*<\/p>/);
 });
 
 test('unused damage map is excluded from daily workflow; core integrity verification remains',()=>{

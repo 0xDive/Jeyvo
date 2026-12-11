@@ -12,7 +12,7 @@ import (
 	"github.com/0xDive/jeyvo/internal/webui"
 )
 
-func TestFeaturedPosterUsesSeparateCache(t *testing.T) {
+func TestPosterSizesUseSeparateCaches(t *testing.T) {
 	ffmpeg, err := exec.LookPath("ffmpeg")
 	if err != nil {
 		t.Skip("FFmpeg unavailable")
@@ -37,7 +37,8 @@ func TestFeaturedPosterUsesSeparateCache(t *testing.T) {
 		query string
 		width int
 	}{
-		{"", 320}, {"?size=wide", 1280}, {"?size=other", 320}, {"?size=wide", 1280},
+		{"", 320}, {"?size=cover", 640}, {"?size=wide", 1280},
+		{"?size=other", 320}, {"?size=wide", 1280}, {"?size=cover", 640},
 	} {
 		response, err := server.Client().Get(server.URL + "/api/recordings/poster/poster" + tc.query)
 		if err != nil {

@@ -1,6 +1,5 @@
 'use strict';
 // Navigation discovery, keyboard flow and progressive disclosure.
-// No new dependency, no additional API calls, and no changes to source files.
 (() => {
   const el = id => document.getElementById(id);
   const sidebarMore = el('sidebarMore');
@@ -40,10 +39,24 @@
     syncDisclosure();
   }
 
+  const keys = ['recordingStatusFilter','recordingChannelFilter','recordingVerifyFilter','libraryFolderFilter','libraryTagFilter'];
+  const controls = [...keys, 'recordingSearch', 'libraryOnlyFavorites'].map(el).filter(Boolean);
+  function clearFilters() {
+    for (const control of controls) {
+      if (control.type === 'checkbox') control.checked = false;
+      else control.value = '';
+    }
+    if (advanced) advanced.open = false;
+    if (counter) counter.hidden = true;
+  }
+  document.querySelectorAll('.brand-home').forEach(link => link.addEventListener('click', event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    clearFilters();
+    openLibraryHome();
+  }));
+
   if (advanced && counter) {
-    const keys = ['recordingStatusFilter','recordingChannelFilter','recordingVerifyFilter','libraryFolderFilter','libraryTagFilter'];
-    const all = [...keys, 'recordingSearch', 'libraryOnlyFavorites'];
-    const controls = all.map(el).filter(Boolean);
     const hasValue = control => control.type === 'checkbox' ? control.checked : !!control.value.trim();
     const sync = () => {
       const count = keys.filter(key => {const field = el(key);return field && hasValue(field);}).length;
@@ -52,17 +65,12 @@
     };
     for(const control of controls){control.addEventListener('input',sync);control.addEventListener('change',sync);}
     el('libraryResetFilters')?.addEventListener('click', () => {
-      for (const control of controls) {
-        if (control.type === 'checkbox') control.checked = false;
-        else control.value = '';
-      }
-      sync();
+      clearFilters();
       // A single change reloads the full archive after all controls have been cleared.
       const control = el('recordingStatusFilter');
       if (control) {
         control.dispatchEvent(new Event('change', {bubbles:true}));
       }
-      advanced.open = false;
       el('recordingSearch')?.focus();
     });
     sync();

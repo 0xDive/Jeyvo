@@ -55,5 +55,5 @@ test('settings navigation preserves separate sections and exposes active tab for
   assert.match(js, /aria-current/);
   assert.match(css, /\.settings-index button\.active/);
   const theme = fs.readFileSync(new URL('interface.css', dir), 'utf8');
-  assert.match(theme, /\.nav-link\.active\s*\{[^}]*color: var\(--accent\)[^}]*background: color-mix/);
+  assert.match(theme, /\.nav-link\.active\s*\{[^}]*color: var\(--text\)[^}]*background: var\(--panel2\)/);
 });

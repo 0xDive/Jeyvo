@@ -51,16 +51,22 @@
   <div class="app-shell">
     <button id="mobileNavBackdrop" class="mobile-nav-backdrop" type="button" aria-label="Закрыть меню" hidden></button>
     <aside id="appSidebar" class="sidebar" aria-label="Навигация">
-      <div class="brand"><img class="brand-symbol" src="/favicon.svg" width="32" height="32" alt="" aria-hidden="true"><div class="brand-name">Jeyvo</div><button id="sidebarToggle" type="button" class="sidebar-toggle" aria-label="Свернуть боковое меню" title="Свернуть меню" aria-expanded="true"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button></div>
+      <div class="brand">
+        <a class="brand-home" href="#library" aria-label="Jeyvo — на главную">
+          <img class="brand-symbol" src="/favicon.svg" width="32" height="32" alt="" aria-hidden="true">
+          <div class="brand-name">Jeyvo</div>
+        </a>
+        <button id="sidebarToggle" type="button" class="sidebar-toggle" aria-label="Свернуть боковое меню" title="Свернуть меню" aria-expanded="true"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+      </div>
       <button type="button" class="workspace-search-trigger" id="workspaceSearch" aria-keyshortcuts="Control+K Meta+K" aria-label="Быстрый переход по разделам"><svg class="workspace-search-icon chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.5 4.5"/></svg> <span>Разделы</span><kbd>Ctrl K</kbd></button>
       <div class="nav-group-label">Просмотр</div>
       <nav class="nav-list" aria-label="Основные разделы">
-        <button class="nav-link active" aria-current="page" type="button" data-view="library" data-keywords="архив медиатека vod записи история" title="Медиатека" aria-label="Медиатека"><svg class="nav-glyph" data-icon="film" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg><span class="nav-label">Медиатека</span></button>
+        <button class="nav-link active" aria-current="page" type="button" data-view="library" data-keywords="главная архив медиатека vod записи история" title="Медиатека" aria-label="Медиатека"><svg class="nav-glyph" data-icon="film" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg><span class="nav-label">Медиатека</span></button>
         <button class="nav-link" type="button" data-view="search" data-keywords="чат сообщения поиск" title="Поиск по чатам" aria-label="Поиск по чатам"><svg class="nav-glyph" data-icon="message-square-search" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 20H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6"/><path d="M3 17v4l4-4"/><circle cx="16" cy="16" r="3"/><path d="m18.2 18.2 2.8 2.8"/></svg><span class="nav-label">Чаты</span></button>
         <button class="nav-link" type="button" data-view="import" data-keywords="скачать импорт vod twitch youtube" title="Скачать VOD" aria-label="Скачать VOD"><svg class="nav-glyph" data-icon="download" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span class="nav-label">Скачать VOD</span></button>
         <div class="nav-group-label">Запись эфиров</div>
         <button class="nav-link" type="button" data-view="channels" data-keywords="стримеры площадки эфиры" title="Каналы" aria-label="Каналы"><svg class="nav-glyph" data-icon="radio-tower" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4-8.4a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14m14-14a10 10 0 0 1 0 14"/></svg><span class="nav-label">Каналы</span><span id="navChannelCount" class="nav-count">0</span></button>
-        <button class="nav-link" type="button" data-view="overview" data-keywords="главная статус сводка" title="Обзор" aria-label="Обзор"><svg class="nav-glyph" data-icon="layout-dashboard" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Обзор</span></button>
+        <button class="nav-link" type="button" data-view="overview" data-keywords="статус сводка" title="Обзор" aria-label="Обзор"><svg class="nav-glyph" data-icon="layout-dashboard" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Обзор</span></button>
         <button class="nav-link" type="button" data-view="processing" data-keywords="задачи очередь перекодирование ffmpeg" title="Обработка" aria-label="Обработка"><svg class="nav-glyph" data-icon="workflow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/></svg><span class="nav-label">Обработка</span><span id="navFailedJobs" class="nav-count warn-count" hidden>0</span></button>
         <button class="nav-link" type="button" data-view="integrity" data-keywords="ремонт восстановление повреждения сегменты диагностика паспорт запись" title="Проверка и ремонт" aria-label="Проверка и ремонт"><svg class="nav-glyph" data-icon="shield-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span class="nav-label">Проверка</span></button>
       </nav>
@@ -90,7 +96,7 @@
     <div class="content-shell">
       <header class="workspace-topbar">
         <button type="button" id="mobileNavToggle" class="workspace-icon-btn mobile-nav-toggle" aria-label="Открыть навигацию" aria-expanded="false" aria-controls="appSidebar" title="Открыть меню"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-        <div class="workspace-path"><img src="/favicon.svg" width="26" height="26" alt=""><strong>Jeyvo</strong><span class="sr-only" id="workspacePageName">Записи</span></div>
+        <div class="workspace-path"><a class="brand-home" href="#library" aria-label="Jeyvo — на главную"><img src="/favicon.svg" width="26" height="26" alt=""><strong>Jeyvo</strong></a><span class="sr-only" id="workspacePageName">Записи</span></div>
         <div class="workspace-topbar-actions">
           <span class="workspace-topbar-status pending" id="workspaceConnectionStatus" role="status" aria-live="polite"><i class="workspace-online-indicator" aria-hidden="true"></i> <span id="workspaceConnectionText">Соединение…</span></span>
         </div>
@@ -110,18 +116,18 @@
       </dialog>
       <main class="content">
         <section id="view-overview" class="view sw24-home" aria-label="Обзор" hidden>
-          <div class="page-heading"><div><h1>Обзор</h1><p>Трансляции, исходники и состояние записи</p></div><button class="button primary" id="newChannel" type="button"><span class="plus-glyph">+</span> Добавить канал</button></div>
+          <div class="page-heading"><div><h1>Обзор</h1></div><button class="button primary" id="newChannel" type="button"><span class="plus-glyph">+</span> Добавить канал</button></div>
           <div class="sw24-home-status"><span class="server-indicator" id="overviewServiceDot"></span><span id="overviewServiceText">Проверка состояния…</span><span aria-hidden="true">·</span><button type="button" class="quiet-link" id="overviewQueueText" data-goto="processing" data-processing-view="failed">Очередь: —</button></div>
           <div class="sw24-home-grid">
             <section class="surface sw24-home-panel" aria-label="Каналы"><div class="sw24-home-head"><h2>Каналы <span id="statChannels">—</span></h2><button type="button" class="quiet-link" data-goto="channels">Все каналы →</button></div><div id="liveRows" class="sw24-home-channels"><div class="empty">Загрузка…</div></div></section>
-            <section class="surface sw24-home-panel" aria-label="Требует внимания"><div class="sw24-home-head"><h2>Требует внимания</h2><button type="button" class="quiet-link" data-goto="integrity">Открыть ремонт →</button></div><div id="sw24HomeIssues"><div class="empty">Проверяем записи…</div></div></section>
+            <section class="surface sw24-home-panel" aria-label="Проверка записей"><div class="sw24-home-head"><h2>Проверка записей</h2><button type="button" class="quiet-link" data-goto="integrity">Подробнее →</button></div><div id="sw24HomeIssues"><div class="empty">Проверяем записи…</div></div></section>
           </div>
           <section class="surface sw24-home-panel sw24-home-library" aria-label="Последние записи"><div class="sw24-home-head"><h2>Последние записи <span id="statRecords">—</span></h2><button type="button" class="quiet-link" data-goto="library">Медиатека →</button></div><div id="recentRecords" class="sw24-home-recordings"><div class="empty">Загрузка…</div></div></section>
           <div class="sw24-home-hidden-metrics" hidden><span id="statRecording"></span><span id="statSize"></span></div>
         </section>
         <section id="view-channels" class="view channel-page" aria-label="Каналы" hidden>
           <div class="page-heading hub-heading">
-            <div><h1>Каналы</h1><p class="field-note">Управление источниками записи</p></div>
+            <div><h1>Каналы</h1></div>
             <div class="hub-heading-actions">
               <div class="hub-layout-toggle" role="group" aria-label="Вид каналов">
                 <button id="channelViewTable" class="hub-layout-button" type="button" aria-pressed="true" title="Таблица" aria-label="Таблица"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -133,7 +139,7 @@
           <div class="channel-workspace hub-list-layout">
             <div class="channel-main">
               <div class="channel-filter-row hub-unified-filters" aria-label="Поиск и фильтры каналов">
-                <label class="hub-search-label"><span class="sr-only">Поиск по названию или адресу</span><input class="search" type="search" id="channelSearch" placeholder="⌕  Поиск по названию или адресу…" aria-label="Поиск каналов" maxlength="160"></label>
+                <label class="hub-search-label"><span class="sr-only">Поиск по названию или адресу</span><input class="search" type="search" id="channelSearch" placeholder="Название или адрес канала" aria-label="Поиск каналов" maxlength="160"></label>
                 <label class="hub-select-label"><span class="sr-only">Состояние</span><select id="channelStateFilter" aria-label="Состояние"><option value="all">Любое состояние</option><option value="recording">Записываются</option><option value="queued">Ожидание</option><option value="offline">Не в эфире</option><option value="error">Проблемы</option><option value="paused">Остановлены</option></select></label>
                 <label class="hub-select-label"><span class="sr-only">Платформа</span><select id="channelPlatformFilter" aria-label="Платформа"><option value="all">Все платформы</option><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="youtube">YouTube</option><option value="hls">HLS</option><option value="other">Другое</option></select></label>
                 <label class="hub-select-label hub-folder-field"><span class="sr-only">Папка</span><select id="channelQuickFolder" aria-label="Папка"><option value="">Все папки</option></select></label>
@@ -169,7 +175,7 @@
               </div>
               <div id="channelTableSurface" class="surface hub-table-surface"><div class="table-scroll"><table class="data-table channel-table hub-channel-table"><thead><tr><th><label class="hub-all-label"><input id="channelSelectAll" type="checkbox" aria-label="Выбрать все каналы на странице"> Канал</label></th><th>Состояние</th><th>Качество</th><th>Записано</th><th>Папка</th><th class="right">Управление</th></tr></thead><tbody id="channelRows"><tr><td colspan="6" class="empty">Загрузка каналов…</td></tr></tbody></table></div></div>
               <div id="channelCards" class="hub-channel-cards" aria-label="Карточки каналов" hidden></div>
-              <div class="channel-pagination"><span id="channelPageInfo" class="field-note">—</span><div class="pager-actions"><button id="channelPrev" class="button secondary" type="button">Назад</button><button id="channelNext" class="button secondary" type="button">Далее</button></div></div>
+              <div class="channel-pagination" id="channelPagination" hidden><span id="channelPageInfo" class="field-note">—</span><div class="pager-actions"><button id="channelPrev" class="button secondary" type="button">Назад</button><button id="channelNext" class="button secondary" type="button">Далее</button></div></div>
             </div>
           </div>
         </section>
@@ -183,14 +189,18 @@
             </div>
             <div class="library-topline-actions" id="libraryToplineActions">
               <div class="library-filters" aria-label="Фильтры медиатеки">
-                <label class="archive-search"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" id="recordingSearch" placeholder="Найти запись" aria-label="Поиск записей" title="Поиск по названию или каналу" aria-keyshortcuts="/"><kbd>/</kbd></label>
+                <label class="archive-search"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" id="recordingSearch" placeholder="Поиск записей" aria-label="Поиск записей" title="Поиск по названию или каналу" aria-keyshortcuts="/"><kbd>/</kbd></label>
                 <label class="library-favorite-toggle" title="Только избранные записи"><input id="libraryOnlyFavorites" type="checkbox" aria-label="Избранное"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5.5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7L12 21l8-8.5a5 5 0 0 0 0-7Z"/></svg><span>Избранное</span></label>
                 <details class="ux-library-extra" id="libraryAdvancedFilters">
-                  <summary aria-controls="libraryAdvancedFields" aria-expanded="false"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 4v6h4V4zM14 14v6h4v-6z"/></svg><span class="filter-label">Фильтры</span> <span id="libraryAdvancedCount" class="ux-filter-count" hidden>0</span></summary>
+                  <summary aria-label="Фильтры" aria-controls="libraryAdvancedFields" aria-expanded="false"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 4v6h4V4zM14 14v6h4v-6z"/></svg><span class="filter-label">Фильтры</span> <span id="libraryAdvancedCount" class="ux-filter-count" hidden>0</span></summary>
                 </details>
               </div>
               <button id="libraryMetaRefresh" class="archive-tool" type="button" aria-label="Обновить записи и папки" title="Обновить записи и папки"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M4.6 9a8 8 0 0 1 14.8-1L20 11M4 13l.6 3a8 8 0 0 0 14.8-1"/></svg></button>
-              <button class="button primary archive-import" type="button" data-goto="import"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Скачать VOD</button>
+              <div class="archive-views" role="group" aria-label="Вид записей">
+                <button type="button" class="archive-tool" id="libraryGridView" title="Плитка" aria-label="Плитка" aria-pressed="true"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+                <button type="button" class="archive-tool" id="libraryViewToggle" title="Список" aria-label="Список" aria-pressed="false"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button>
+              </div>
+              <button class="button secondary archive-import" type="button" data-goto="import"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Скачать VOD</button>
             </div>
           </header>
           <div id="libraryRecordsPanel">
@@ -206,33 +216,12 @@
               <button type="button" id="libraryResetFilters" class="button secondary">Сбросить фильтры</button>
             </div>
             <p id="libraryMetaStatus" class="jv-next-note library-meta-status" role="status" hidden></p>
-            <section id="archiveFeature" class="feature" aria-label="Быстрый просмотр" hidden>
-              <img id="featurePoster" alt="" decoding="async">
-              <div class="feature-body">
-                <div id="featureHint" class="feature-hint"></div>
-                <h2 id="featureTitle"></h2>
-                <div id="featureMeta" class="feature-meta"></div>
-                <div class="feature-controls">
-                  <button type="button" class="feature-play" id="featurePlay">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.7a1.5 1.5 0 0 1 2.3-1.3l12 7.3a1.5 1.5 0 0 1 0 2.6l-12 7.3A1.5 1.5 0 0 1 6 19.3Z"/></svg>
-                    <span id="featurePlayLabel">Смотреть</span>
-                  </button>
-                  <button type="button" class="feature-info" id="featureInfo">О записи</button>
-                </div>
-              </div>
-              <div class="feature-nav" id="featureNav">
-                <button type="button" id="featurePrev" aria-label="Предыдущая запись"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
-                <span id="featureIndex" aria-live="polite"></span>
-                <button type="button" id="featureNext" aria-label="Следующая запись"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
-              </div>
-            </section>
-            <div class="collection-heading" id="collectionHeading">
-              <h2 id="collectionTitle">Все записи</h2>
-              <div class="archive-views" role="group" aria-label="Вид записей">
-                <button type="button" class="archive-tool" id="libraryGridView" title="Плитка" aria-label="Плитка" aria-pressed="true"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
-                <button type="button" class="archive-tool" id="libraryViewToggle" title="Список" aria-label="Список" aria-pressed="false"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button>
-              </div>
-            </div>
+            <button type="button" id="archiveResume" class="archive-resume" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4.7a1.5 1.5 0 0 1 2.3-1.3l12 7.3a1.5 1.5 0 0 1 0 2.6l-12 7.3A1.5 1.5 0 0 1 6 19.3Z"/></svg>
+              <span>Продолжить</span>
+              <strong id="resumeTitle" dir="auto"></strong>
+              <span id="resumeTime"></span>
+            </button>
             <div id="archiveEmpty" class="archive-empty" hidden>
               <svg viewBox="0 0 80 68" width="80" height="68" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M22 6h36M14 14h52"/><rect x="5" y="22" width="70" height="41" rx="8"/><path d="M34 34v17l15-8.5z" fill="currentColor"/>
@@ -281,10 +270,9 @@
           <p class="jv-next-note">Чаты попадают в локальный поиск после окончания записи. Чат текущего эфира доступен в плеере.</p>
         </section>
         <section id="view-import" class="view jv-vod-import" aria-label="Загрузка архивов" hidden>
-          <div class="page-heading"><div><h1>Скачать VOD</h1><p>Загрузка прошлых эфиров прямо в Jeyvo. Собственный HLS-загрузчик Go — без сторонних программ.</p></div><button class="button secondary" type="button" id="vodImportRefresh">Обновить задачи</button></div>
+          <div class="page-heading"><div><h1>Скачать VOD</h1><p>Введите ник на Twitch или ссылку на запись Twitch или Kick.</p></div><button class="button secondary" type="button" id="vodImportRefresh">Обновить задачи</button></div>
           <section class="jv-vod-panel jv-vod-unified" aria-label="Поиск и импорт архивов">
             <form id="vodImportForm" class="jv-vod-unified-form">
-              <div class="jv-vod-unified-heading"><div><h2>Найти и скачать архивы</h2><p class="jv-vod-source-note">Один поиск: ник Twitch — каталог доступных VOD; ссылка Twitch или Kick — загрузка напрямую.</p></div></div>
               <div class="jv-vod-unified-controls">
                 <label class="jv-vod-unified-address" for="vodImportURL">Ник стримера или ссылка на VOD
                   <input id="vodImportURL" type="text" placeholder="stintik или https://www.twitch.tv/videos/1234567890" required spellcheck="false" autocomplete="off" maxlength="320" aria-describedby="vodImportSourceNote">
@@ -294,7 +282,7 @@
                 </label>
                 <button class="button primary" id="vodImportSubmit" type="submit">Найти архивы</button>
               </div>
-              <p id="vodImportSourceNote" class="jv-vod-help">Найдённые VOD можно выбрать сразу несколько. Уже загруженные или добавленные в очередь архивы отмечаются.</p>
+              <p id="vodImportSourceNote" class="jv-vod-help">В результатах можно выбрать несколько записей для загрузки.</p>
               <p id="vodImportFormStatus" role="status" aria-live="polite" class="jv-vod-form-status"></p>
             </form>
             <section id="vodCatalogSection" class="jv-vod-catalog-results" aria-label="Доступные Twitch VOD" hidden>
@@ -398,7 +386,7 @@
           </details>
         </section>
         <section id="view-activity" class="view" aria-label="Журнал" hidden>
-          <div class="page-heading"><div><h1>Журнал</h1><p>Ошибки, записи, переподключения и фоновые операции</p></div><div class="monitor-top-actions"><a class="button secondary" id="eventsExport" href="/api/monitor/events/export" download="jeyvo-events.jsonl">Экспорт JSONL</a><button class="button secondary" type="button" id="eventsRefresh">Обновить</button></div></div>
+          <div class="page-heading"><div><h1>Журнал</h1></div><div class="monitor-top-actions"><a class="button secondary" id="eventsExport" href="/api/monitor/events/export" download="jeyvo-events.jsonl">Экспорт JSONL</a><button class="button secondary" type="button" id="eventsRefresh">Обновить</button></div></div>
           <div class="sw24-journal-controls" aria-label="Фильтры журнала">
             <div class="sw24-input-clear sw24-event-search"><input type="search" id="eventsSearch" placeholder="Поиск по сообщению или коду" maxlength="120" aria-label="Поиск по журналу"><button type="button" id="sw24EventClear" hidden aria-label="Очистить поиск">×</button></div>
             <div class="sw24-scope" id="sw24Scope"><div class="sw24-input-clear"><input id="sw24ScopeInput" type="search" autocomplete="off" role="combobox" aria-label="Запись или операция" aria-expanded="false" aria-controls="sw24ScopeOptions" placeholder="Все записи и операции"><button type="button" id="sw24ScopeClear" hidden aria-label="Снять выбор записи или операции">×</button></div><div id="sw24ScopeOptions" class="sw24-options" role="listbox" hidden></div></div>
@@ -450,7 +438,7 @@
           </div></details>
         </section>
         <section id="view-storage" class="view" aria-label="Хранилище" hidden>
-          <div class="page-heading"><div><h1>Хранилище</h1><p>Проверка реальных файлов и безопасное освобождение места</p></div><div class="storage-actions"><button class="button secondary" id="storageExport" type="button" disabled>Экспорт отчёта</button><button class="button secondary" id="storageRefresh" type="button">Сканировать</button></div></div>
+          <div class="page-heading"><div><h1>Хранилище</h1></div><div class="storage-actions"><button class="button secondary" id="storageExport" type="button" disabled>Экспорт отчёта</button><button class="button secondary" id="storageRefresh" type="button">Сканировать</button></div></div>
           <div class="storage-volume" aria-label="Размеры файлов">
             <div><span>В папке записей</span><strong id="storageTotal">—</strong></div>
             <div><span>По каталогу</span><strong id="storageManaged">—</strong></div>
@@ -527,7 +515,7 @@
 
         </section>
         <section id="view-settings" class="view" aria-label="Настройки" hidden>
-          <div class="page-heading jv-settings-page-heading"><div><h1>Настройки</h1><p>Управление интерфейсом, трансляциями и доступом</p></div></div>
+          <div class="page-heading jv-settings-page-heading"><div><h1>Настройки</h1></div></div>
           <form id="settingsForm" class="settings-layout">
             <nav class="settings-index" aria-label="Разделы настроек" role="tablist" aria-orientation="vertical">
               <span class="settings-index-group">Общие</span>
@@ -546,12 +534,12 @@
               <button type="button" data-settings-target="settings-backups">Резервные копии</button>
             </nav>
             <div class="settings-main" role="group" aria-label="Параметры выбранного раздела">
-              <section class="settings-section" id="settings-appearance"><div class="settings-section-header"><div><h2>Оформление</h2><p>Настрой цветовую схему и плотность интерфейса под себя.</p></div></div>
+              <section class="settings-section" id="settings-appearance"><div class="settings-section-header"><div><h2>Оформление</h2></div></div>
                 <div class="jv-settings-preference">
-                  <div class="jv-settings-preference-description"><h3>Тема интерфейса</h3><p>Выбери готовую палитру. Можно сравнить тёмные и светлые варианты до применения.</p></div>
+                  <div class="jv-settings-preference-description"><h3>Тема интерфейса</h3></div>
                   <button type="button" class="jv-theme-current" id="openThemePicker" aria-haspopup="dialog" aria-controls="themePickerDialog">
                     <span class="jv-theme-current-art" aria-hidden="true"><i></i><b></b><em></em></span>
-                    <span class="jv-theme-current-label"><strong id="currentThemeName">Graphite · тёмная</strong><small>Выбрать оформление</small></span>
+                    <span class="jv-theme-current-label"><strong id="currentThemeName">Graphite · тёмная</strong></span>
                     <span class="jv-theme-current-arrow" aria-hidden="true">⌄</span>
                   </button>
                 </div>
@@ -565,7 +553,7 @@
                   <optgroup label="Tokyo"><option value="tokyo-night">Tokyo Night · тёмная</option><option value="tokyo-night-light">Tokyo Day · светлая</option></optgroup>
                 </select>
                 <div class="jv-settings-preference jv-settings-density-row">
-                  <div class="jv-settings-preference-description"><h3>Плотность элементов</h3><p>Меняет расстояние между строками и элементами управления.</p></div>
+                  <div class="jv-settings-preference-description"><h3>Плотность элементов</h3></div>
                   <div class="jv-density-choices" role="group" aria-label="Плотность интерфейса">
                     <button type="button" data-density-choice="normal" aria-pressed="true"><span class="jv-density-icon" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>Обычная</strong><small>Комфортные отступы</small></span></button>
                     <button type="button" data-density-choice="compact" aria-pressed="false"><span class="jv-density-icon jv-density-icon-compact" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>Компактная</strong><small>Больше информации</small></span></button>

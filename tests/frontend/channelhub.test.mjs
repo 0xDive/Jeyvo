@@ -23,7 +23,7 @@ test('mass actions and group mutations only call local validated APIs',()=>{
 test('untrusted server names and URLs are escaped in HTML templates',()=>{
   for (const field of ['g.name','ch.name','ch.url','ch.id','v.name','v.id'])
     assert.ok(js.includes(`escapeHtml(${field})`),field);
-  assert.match(js,/escapeHtml\(rt\.detail\|\|''\)/);
+  assert.match(js,/escapeHtml\(statusHint\(rt\)\)/);
   assert.match(js,/rel="noopener noreferrer"/);
   assert.match(js,/\/\^https\?:\\\/\\\/\/i\.test\(ch\.url\)/);
 });

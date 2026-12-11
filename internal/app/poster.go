@@ -35,10 +35,14 @@ func (a *API) poster(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	sum := sha256.Sum256([]byte(id))
 	cacheDir := filepath.Join(filepath.Dir(a.store.file), "posters")
-	// Keep the small grid cache intact. Only the featured recording needs a larger frame.
+	// Lists, library covers and wide previews use separate cached frames.
 	key := hex.EncodeToString(sum[:])
 	scale, quality := "scale=320:-2", "6"
-	if r.URL.Query().Get("size") == "wide" {
+	switch r.URL.Query().Get("size") {
+	case "cover":
+		key += "-cover"
+		scale, quality = "scale='min(640,iw)':-2", "3"
+	case "wide":
 		key += "-wide"
 		scale, quality = "scale='min(1280,iw)':-2", "3"
 	}

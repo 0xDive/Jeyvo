@@ -152,7 +152,7 @@
     mobileToggle.addEventListener('click', () => setOpen(root.dataset.mobileNav !== 'open', true));
     backdrop.addEventListener('click', () => setOpen(false, true));
     sidebar.addEventListener('click', event => {
-      if (event.target.closest('.nav-link[data-view]')) setOpen(false);
+      if (event.target.closest('.nav-link[data-view], .brand-home')) setOpen(false);
     });
     closeMobileOnEscape = event => {
       if (root.dataset.mobileNav === 'open') {
