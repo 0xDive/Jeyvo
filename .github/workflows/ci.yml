@@ -1,0 +1,470 @@
+name: CI and releases
+
+on:
+  push:
+    tags: ['v*']
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+# Pull requests never receive write access. Only the final, tag-only release
+# job may publish artifacts to GitHub Releases.
+permissions:
+  contents: read
+
+concurrency:
+  group: jeyvo-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  source-checks:
+    name: Static analysis, frontend and packaging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Check Go formatting
+        shell: bash
+        run: |
+          unformatted="$(gofmt -l $(git ls-files '*.go'))"
+          if [[ -n "$unformatted" ]]; then printf 'Unformatted Go files:\n%s\n' "$unformatted"; exit 1; fi
+      - name: Go vet
+        run: go vet ./...
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          git ls-files '*.js' '*.mjs' | while IFS= read -r file; do node --check "$file"; done
+      - name: Frontend tests
+        run: node --test tests/frontend/*.test.mjs
+      - name: Check shell scripts
+        shell: bash
+        run: bash -n scripts/*.sh scripts/*.command packaging/linux/*.sh packaging/macos/*.sh tests/release/*.sh
+      - name: Release, installer and repository checks
+        run: python -m unittest discover -v -s tests/release -p 'test_*.py'
+
+  go-native:
+    name: Go integration / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install FFmpeg on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install FFmpeg on macOS
+        if: runner.os == 'macOS'
+        run: command -v ffmpeg >/dev/null || brew install ffmpeg
+      - name: Install FFmpeg on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+      - name: Run native Go and integration tests
+        run: go test -count=1 -timeout 20m ./...
+
+  go-race:
+    name: Race detector / Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install test dependencies
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg build-essential
+      - name: Race detector, including HLS/FFmpeg integration tests
+        run: go test -race -count=1 -timeout 25m ./...
+
+  browser-e2e:
+    name: Real browser E2E / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install Playwright
+        run: python -m pip install 'playwright==1.57.0'
+      - name: Install browser and system libraries / Linux
+        if: runner.os == 'Linux'
+        run: python -m playwright install --with-deps chromium
+      - name: Install browser / Windows and macOS
+        if: runner.os != 'Linux'
+        run: python -m playwright install chromium
+      - name: Build native Jeyvo for real server E2E
+        shell: bash
+        run: |
+          mkdir -p dist/e2e
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            go build -trimpath -buildvcs=false -o dist/e2e/Jeyvo.exe ./cmd/jeyvo
+            echo "JEYVO_BINARY=$GITHUB_WORKSPACE/dist/e2e/Jeyvo.exe" >> "$GITHUB_ENV"
+          else
+            go build -trimpath -buildvcs=false -o dist/e2e/jeyvo ./cmd/jeyvo
+            echo "JEYVO_BINARY=$GITHUB_WORKSPACE/dist/e2e/jeyvo" >> "$GITHUB_ENV"
+          fi
+      - name: Native server and browser smoke
+        run: python tests/e2e/native_smoke.py
+      - name: Real interface navigation and history
+        shell: bash
+        run: |
+          python tests/e2e/history_playwright.py
+          python tests/e2e/oneshot_playwright.py
+      - name: Install FFmpeg for full browser media tests / Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Full Chromium UI and media regression / Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python tests/e2e/chat_gear_playwright.py
+          python tests/e2e/chat_playwright.py
+          python tests/e2e/chat_reply_playwright.py
+          python tests/e2e/integrity_history_playwright.py
+          python tests/e2e/player_playwright.py
+
+  release-linux:
+    name: Native Linux / ${{ matrix.arch }} (ZIP + AppImage, both editions)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Prepare local tag (only for CI validation on non-tag commits)
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: ./scripts/ci_prepare_test_tag.sh
+      - name: Validate version tag
+        run: python scripts/version.py --release
+      - name: Build native Linux engine and system ZIP
+        shell: bash
+        run: |
+          ./scripts/build_target.sh linux "${{ matrix.arch }}"
+          python3 scripts/package_release.py --target 'linux/${{ matrix.arch }}' --edition system
+      - name: Download and verify bundled FFmpeg
+        shell: bash
+        run: |
+          python3 scripts/fetch_ffmpeg.py --target 'linux/${{ matrix.arch }}'
+          source_url="$(python3 scripts/fetch_ffmpeg.py --target 'linux/${{ matrix.arch }}' --print-source-url)"
+          python3 scripts/package_release.py --target 'linux/${{ matrix.arch }}' --edition bundled \
+            --ffmpeg-dir 'dist/vendor/linux-${{ matrix.arch }}' \
+            --ffmpeg-license 'dist/vendor/linux-${{ matrix.arch }}/THIRD_PARTY_FFMPEG_LICENSE.txt' \
+            --ffmpeg-source-url "$source_url"
+          dist/vendor/linux-${{ matrix.arch }}/ffmpeg -hide_banner -version
+          dist/vendor/linux-${{ matrix.arch }}/ffprobe -hide_banner -version
+          dist/vendor/linux-${{ matrix.arch }}/ffmpeg -hide_banner -encoders | grep libx265
+      - name: Download pinned, SHA-256-verified AppImage tool and runtime
+        shell: bash
+        run: |
+          python3 scripts/fetch_appimagetool.py --arch '${{ matrix.arch }}'
+      - name: Build and smoke-test both AppImages
+        shell: bash
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          export APPIMAGETOOL="$PWD/dist/vendor/appimagetool-${{ matrix.arch }}.AppImage"
+          export APPIMAGE_RUNTIME="$PWD/dist/vendor/appimage-runtime-${{ matrix.arch }}"
+          ./scripts/package_appimage.sh '${{ matrix.arch }}' system
+          ./scripts/package_appimage.sh '${{ matrix.arch }}' bundled
+          version="$(python3 scripts/version.py --release)"
+          for edition in system bundled; do
+            image="dist/releases/Jeyvo-$version-linux-${{ matrix.arch }}-$edition.AppImage"
+            chmod +x "$image"
+            "$image" --version | grep "$version"
+          done
+      - name: Verify Linux installation and edition changes
+        run: python -m unittest -v tests/release/test_linux_installer.py tests/release/test_package_release.py
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: |
+            dist/releases/*.zip
+            dist/releases/*.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
+  release-windows:
+    name: Native Windows installers (system + bundled)
+    runs-on: windows-2025
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Prepare CI-only local tag for native installer tests
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: ./scripts/ci_prepare_test_tag.sh
+      - name: Validate Git tag before native release build
+        shell: bash
+        run: python scripts/version.py --release
+      - name: Build Jeyvo.exe, preserving the Windows GUI subsystem
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/bin | Out-Null
+          $version = (& python scripts/version.py --release)
+          if ($LASTEXITCODE -ne 0) { throw "Invalid Git release tag" }
+          go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -X main.version=$version" -o dist/bin/Jeyvo.exe ./cmd/jeyvo
+          if ($LASTEXITCODE -ne 0) { throw 'Go build failed' }
+      - name: Package Windows portable ZIP without FFmpeg
+        run: python scripts/package_release.py --target windows/amd64 --edition system
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue) -and -not (Test-Path (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe')) -and -not (Test-Path (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 7/ISCC.exe'))) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+      - name: Build and verify the system edition installer
+        shell: pwsh
+        run: |
+          ./packaging/windows/build_installer.ps1 -Edition system
+          $installer = (Get-ChildItem 'dist/installers/*-system-Setup.exe' | Select-Object -First 1).FullName
+          ./tests/release/windows_installer.ps1 -Installer $installer -Edition system
+      - name: Download verified FFmpeg and package Windows bundled edition
+        shell: pwsh
+        run: |
+          python scripts/fetch_ffmpeg.py --target windows/amd64
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg vendor verification failed' }
+          & 'dist/vendor/windows-amd64/ffmpeg.exe' -hide_banner -version
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled FFmpeg does not run on Windows' }
+          & 'dist/vendor/windows-amd64/ffprobe.exe' -hide_banner -version
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled FFprobe does not run on Windows' }
+          $encoders = & 'dist/vendor/windows-amd64/ffmpeg.exe' -hide_banner -encoders
+          if ($LASTEXITCODE -ne 0 -or -not ($encoders -match 'libx265')) { throw 'Bundled FFmpeg lacks libx265' }
+          $sourceUrl = & python scripts/fetch_ffmpeg.py --target windows/amd64 --print-source-url
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg source URL lookup failed' }
+          python scripts/package_release.py --target windows/amd64 --edition bundled `
+            --ffmpeg-dir dist/vendor/windows-amd64 `
+            --ffmpeg-license dist/vendor/windows-amd64/THIRD_PARTY_FFMPEG_LICENSE.txt `
+            --ffmpeg-source-url $sourceUrl
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled Windows ZIP failed' }
+      - name: Build and verify the bundled edition installer
+        shell: pwsh
+        run: |
+          ./packaging/windows/build_installer.ps1 -Edition bundled
+          $installer = (Get-ChildItem 'dist/installers/*-bundled-Setup.exe' | Select-Object -First 1).FullName
+          ./tests/release/windows_installer.ps1 -Installer $installer -Edition bundled
+      - name: Verify switching Windows editions removes stale FFmpeg
+        shell: pwsh
+        run: |
+          $bundle = (Get-ChildItem 'dist/installers/*-bundled-Setup.exe' | Select-Object -First 1).FullName
+          $system = (Get-ChildItem 'dist/installers/*-system-Setup.exe' | Select-Object -First 1).FullName
+          ./tests/release/windows_installer.ps1 -Installer $bundle -Edition bundled -SwitchInstaller $system -SwitchEdition system
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release-windows
+          path: |
+            dist/releases/*.zip
+            dist/installers/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  release-macos:
+    name: Native macOS .apps (system + bundled)
+    runs-on: macos-15
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Prepare CI-only local tag for native installer tests
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        shell: bash
+        run: ./scripts/ci_prepare_test_tag.sh
+      - name: Validate Git tag before native release build
+        shell: bash
+        run: python scripts/version.py --release
+      - name: Build and test macOS universal system edition
+        shell: bash
+        run: |
+          ./scripts/build_target.sh darwin amd64
+          ./scripts/build_target.sh darwin arm64
+          EDITION=system ./scripts/build_macos_app.sh
+          EDITION=system ./scripts/package_macos_app.sh
+          EDITION=system ./scripts/package_macos_pkg.sh
+          python3 scripts/package_release.py --target darwin/amd64 --edition system
+          python3 scripts/package_release.py --target darwin/arm64 --edition system
+          ./tests/release/macos_app.sh system
+      - name: Obtain verified FFmpeg / FFprobe for both macOS architectures
+        shell: bash
+        run: |
+          for arch in amd64 arm64; do
+            python3 scripts/fetch_ffmpeg.py --target "darwin/$arch"
+            source_url="$(python3 scripts/fetch_ffmpeg.py --target "darwin/$arch" --print-source-url)"
+            python3 scripts/package_release.py --target "darwin/$arch" --edition bundled \
+              --ffmpeg-dir "dist/vendor/darwin-$arch" \
+              --ffmpeg-license "dist/vendor/darwin-$arch/THIRD_PARTY_FFMPEG_LICENSE.txt" \
+              --ffmpeg-source-url "$source_url"
+          done
+          arch="$(uname -m)"
+          [[ "$arch" == arm64 ]] && arch=arm64 || arch=amd64
+          "dist/vendor/darwin-$arch/ffmpeg" -hide_banner -version
+          "dist/vendor/darwin-$arch/ffprobe" -hide_banner -version
+          "dist/vendor/darwin-$arch/ffmpeg" -hide_banner -encoders | grep libx265
+      - name: Build and test macOS universal bundled edition
+        shell: bash
+        run: |
+          EDITION=bundled ./scripts/build_macos_app.sh
+          EDITION=bundled ./scripts/package_macos_app.sh
+          EDITION=bundled ./scripts/package_macos_pkg.sh
+          ./tests/release/macos_app.sh bundled
+      - name: Test actual PKG installation and edition switch
+        shell: bash
+        run: ./tests/release/macos_pkg.sh
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release-macos
+          path: |
+            dist/releases/*.zip
+            dist/releases/*.pkg
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release (tags only)
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    needs:
+      - source-checks
+      - go-native
+      - go-race
+      - browser-e2e
+      - release-linux
+      - release-windows
+      - release-macos
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist/publish
+          merge-multiple: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Validate publication tag against checked-out Git
+        run: python scripts/version.py --release
+      - name: Verify complete release packages and SHA-256
+        shell: bash
+        run: |
+          python3 scripts/verify_release.py \
+            --tag "$GITHUB_REF_NAME" --directory dist/publish \
+            --repository "$GITHUB_REPOSITORY"
+      - name: Generate structured release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          # The GitHub API groups merged PRs using .github/release.yml.
+          # Repositories committing directly without PRs use Git history.
+          if ! gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
+              -f "tag_name=$GITHUB_REF_NAME" \
+              -f "target_commitish=$GITHUB_SHA" \
+              --jq '.body' > dist/github-changes.md; then
+            echo 'GitHub PR notes unavailable; using Git commit history instead.'
+            : > dist/github-changes.md
+          fi
+          python3 scripts/release_notes.py \
+            --tag "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" \
+            --directory dist/publish --github-notes-file dist/github-changes.md \
+            --workflow-run "$GITHUB_RUN_ID" --output dist/release-notes.md
+      - name: Sign release assets with GitHub build provenance
+        if: github.event.repository.visibility == 'public'
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/publish/Jeyvo-*
+      - name: Publish immutable release (never overwrite existing assets)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists. Refusing to overwrite assets." >&2
+            exit 1
+          fi
+          # Revalidate package hashes against the release description just before upload.
+          python3 scripts/verify_release.py \
+            --tag "$GITHUB_REF_NAME" --directory dist/publish \
+            --repository "$GITHUB_REPOSITORY" --notes-file dist/release-notes.md
+          gh release create "$GITHUB_REF_NAME" dist/publish/Jeyvo-* \
+            --verify-tag --title "Jeyvo $GITHUB_REF_NAME" \
+            --notes-file dist/release-notes.md

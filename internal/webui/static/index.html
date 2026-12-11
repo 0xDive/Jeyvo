@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0d1017">
+  <title>Jeyvo — запись трансляций</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/layout.js"></script>
+  <script src="/prefs.js"></script>
+  <script src="/timecodes.js"></script>
+  <script src="/monitor.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/recording_pages.css">
+  <link rel="stylesheet" href="/settings_ui.css">
+  <link rel="stylesheet" href="/vod_import_ui.css">
+  <link rel="stylesheet" href="/integrity_history_ui.css">
+  <link rel="stylesheet" href="/player_ui.css">
+  <link rel="stylesheet" href="/one_shot_ui.css">
+  <link rel="stylesheet" href="/library_compact.css">
+  <link rel="stylesheet" href="/sidebar_icons.css">
+  <link rel="stylesheet" href="/design_unslop.css">
+  <link rel="stylesheet" href="/recovery_ui.css">
+  <link rel="stylesheet" href="/streamer_history_ui.css">
+  <link rel="stylesheet" href="/navigation_ui.css">
+  <link rel="stylesheet" href="/recordings_layout.css">
+  <script defer src="/app.js"></script>
+  <script defer src="/workspace.js"></script>
+  <script defer src="/channel_hub_ui.js"></script>
+  <script defer src="/monitor_ui.js"></script>
+  <script defer src="/storage_ui.js"></script>
+  <script defer src="/analytics_ui.js"></script>
+  <script defer src="/backup_ui.js"></script>
+  <script defer src="/backup_automation_ui.js"></script>
+  <script defer src="/media_backup_ui.js"></script>
+  <script defer src="/recording_pages.js"></script>
+  <script defer src="/settings_ui.js"></script>
+  <script defer src="/updates_ui.js"></script>
+  <script defer src="/vod_import_ui.js"></script>
+  <script defer src="/integrity_history_ui.js"></script>
+  <script defer src="/capture_timeline_math.js"></script>
+  <script defer src="/player_ui.js"></script>
+  <script defer src="/one_shot_ui.js"></script>
+  <script defer src="/recovery_ui.js"></script>
+  <script defer src="/streamer_history_ui.js"></script>
+  <script defer src="/navigation_ui.js"></script>
+  <script defer src="/recording_menus.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <button id="mobileNavBackdrop" class="mobile-nav-backdrop" type="button" aria-label="Закрыть меню" hidden></button>
+    <aside id="appSidebar" class="sidebar" aria-label="Навигация">
+      <div class="brand"><img class="brand-symbol" src="/favicon.svg" width="32" height="32" alt="" aria-hidden="true"><div class="brand-name">Jeyvo</div><button id="sidebarToggle" type="button" class="sidebar-toggle" aria-label="Свернуть боковое меню" title="Свернуть меню" aria-expanded="true">‹</button></div>
+      <div class="nav-group-label">Рабочее место</div>
+      <nav class="nav-list" aria-label="Основные разделы">
+        <button class="nav-link active" type="button" data-view="overview" data-keywords="главная статус сводка" title="Обзор" aria-label="Обзор" aria-current="page"><svg class="nav-glyph" data-icon="layout-dashboard" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Обзор</span></button>
+        <button class="nav-link" type="button" data-view="channels" data-keywords="стримеры площадки эфиры" title="Каналы" aria-label="Каналы"><svg class="nav-glyph" data-icon="radio-tower" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4-8.4a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14m14-14a10 10 0 0 1 0 14"/></svg><span class="nav-label">Каналы</span><span id="navChannelCount" class="nav-count">0</span></button>
+        <button class="nav-link" type="button" data-view="library" data-keywords="архив медиатека vod записи история" title="Записи" aria-label="Записи"><svg class="nav-glyph" data-icon="film" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg><span class="nav-label">Записи</span></button>
+        <button class="nav-link" type="button" data-view="processing" data-keywords="задачи очередь перекодирование ffmpeg" title="Обработка" aria-label="Обработка"><svg class="nav-glyph" data-icon="workflow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/></svg><span class="nav-label">Обработка</span><span id="navFailedJobs" class="nav-count warn-count" hidden>0</span></button>
+        <button class="nav-link" type="button" data-view="integrity" data-keywords="ремонт восстановление повреждения сегменты диагностика паспорт запись" title="Проверка и ремонт" aria-label="Проверка и ремонт"><svg class="nav-glyph" data-icon="shield-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span class="nav-label">Проверка и ремонт</span></button>
+      </nav>
+      <details id="sidebarMore" class="sidebar-more" aria-label="Другие разделы">
+        <summary class="sidebar-more-trigger"><span>Другие разделы</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+        <nav class="nav-list nav-secondary" aria-label="Дополнительные разделы">
+        <button class="nav-link" type="button" data-view="search" data-keywords="чат сообщения поиск" title="Поиск по чатам" aria-label="Поиск по чатам"><svg class="nav-glyph" data-icon="message-square-search" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 20H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6"/><path d="M3 17v4l4-4"/><circle cx="16" cy="16" r="3"/><path d="m18.2 18.2 2.8 2.8"/></svg><span class="nav-label">Поиск по чатам</span></button>
+        <button class="nav-link" type="button" data-view="import" data-keywords="скачать импорт vod twitch youtube" title="Скачать VOD" aria-label="Скачать VOD"><svg class="nav-glyph" data-icon="download" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span class="nav-label">Скачать VOD</span></button>
+        <button class="nav-link" type="button" data-view="monitor" data-keywords="состояние система сеть соединение" title="Мониторинг" aria-label="Мониторинг"><svg class="nav-glyph" data-icon="activity" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="nav-label">Мониторинг</span><span id="navMonitorIssues" class="nav-count warn-count" hidden>0</span></button>
+        <button class="nav-link" type="button" data-view="activity" data-keywords="ошибки события логи журнал" title="Журнал" aria-label="Журнал"><svg class="nav-glyph" data-icon="scroll-text" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="nav-label">Журнал</span></button>
+        <button class="nav-link" type="button" data-view="analytics" data-keywords="статистика отчёты" title="Аналитика" aria-label="Аналитика"><svg class="nav-glyph" data-icon="chart-column-increasing" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v18h18"/><rect x="7" y="13" width="3" height="5" rx=".5"/><rect x="12" y="9" width="3" height="9" rx=".5"/><rect x="17" y="5" width="3" height="13" rx=".5"/></svg><span class="nav-label">Аналитика</span></button>
+        <button class="nav-link" type="button" data-view="storage" data-keywords="диск файлы место исходники" title="Хранилище" aria-label="Хранилище"><svg class="nav-glyph" data-icon="hard-drive" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 8h14l2 8v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3l2-8Z"/><path d="M3 16h18M7 18h.01M11 18h.01"/></svg><span class="nav-label">Хранилище</span></button>
+        </nav>
+      </details>
+      <nav class="nav-list nav-settings" aria-label="Настройки приложения">
+        <button class="nav-link" type="button" data-view="settings" data-keywords="тема управление настройки" title="Настройки" aria-label="Настройки"><svg class="nav-glyph" data-icon="sliders-horizontal" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="nav-label">Настройки</span></button>
+      </nav>
+      <div id="sidebarResize" class="sidebar-resize" role="separator" tabindex="0" aria-label="Изменить ширину боковой панели" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="420" aria-valuenow="220" aria-keyshortcuts="ArrowLeft ArrowRight Home End" title="Потяните для изменения ширины; двойной щелчок — сброс"></div>
+      <div class="sidebar-foot">
+        <div class="server-mini"><span id="sidebarStatusDot" class="server-indicator pending"></span><div><strong id="sidebarStatus">Проверка соединения…</strong><small id="sidebarAddress">127.0.0.1:8765</small><small id="lastUpdate">Проверка соединения…</small></div></div>
+        <div class="version-text">Версия <span id="appVersion">—</span><button id="updateNotice" type="button" class="update-version-notice" hidden>Доступно обновление</button></div>
+      </div>
+    </aside>
+    <div class="content-shell">
+      <header class="workspace-topbar">
+        <button type="button" id="mobileNavToggle" class="workspace-icon-btn mobile-nav-toggle" aria-label="Открыть навигацию" aria-expanded="false" aria-controls="appSidebar" title="Открыть меню"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+        <div class="workspace-path"><span class="workspace-path-root">Jeyvo</span><span aria-hidden="true" class="workspace-path-sep">/</span><strong id="workspacePageName">Обзор</strong></div>
+        <div class="workspace-topbar-actions">
+          <button type="button" class="workspace-search-trigger" id="workspaceSearch" aria-keyshortcuts="Control+K Meta+K" aria-label="Быстрый переход по разделам"><svg class="workspace-search-icon chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.5"/><path d="m16 16 4.5 4.5"/></svg> <span>Перейти к разделу</span><kbd>Ctrl K</kbd></button>
+          <button type="button" id="workspaceRecoveryQuick" class="workspace-quick-repair" data-goto="integrity" title="Проверка и восстановление записей" aria-label="Проверка и восстановление записей"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.4 5.7"/><path d="M4 5v7h7"/><path d="m9 12 2 2 4-4"/></svg><span>Восстановление</span></button>
+          <span class="workspace-topbar-status pending" id="workspaceConnectionStatus" role="status" aria-live="polite"><i class="workspace-online-indicator" aria-hidden="true"></i> <span id="workspaceConnectionText">Соединение…</span></span>
+          <button id="workspaceDensityToggle" class="workspace-icon-btn workspace-density-toggle" type="button" aria-label="Включить компактный режим" aria-pressed="false" title="Плотность интерфейса"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M7 4v4M12 10v4M17 16v4"/></svg></button>
+          <button id="workspaceThemeToggle" class="workspace-icon-btn" type="button" aria-label="Переключить светлую или тёмную тему" title="Переключить тему"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M12 4a8 8 0 0 1 0 16"/></svg></button>
+        </div>
+      </header>
+      <dialog id="recoveryConfirmDialog" class="ux-recovery-dialog" aria-labelledby="uxRecoveryConfirmTitle" aria-describedby="uxRecoveryConfirmDescription">
+        <form method="dialog">
+          <div class="ux-dialog-eyebrow">Подтверждение операции</div>
+          <h2 id="uxRecoveryConfirmTitle">Восстановить запись</h2>
+          <p id="uxRecoveryConfirmDescription">Исходные файлы не будут изменены.</p>
+          <ul id="uxRecoveryConsequences" class="ux-dialog-consequences"></ul>
+          <div class="ux-dialog-actions"><button type="submit" class="button secondary" value="cancel">Отмена</button><button type="submit" class="button primary" value="approve" id="uxRecoveryApprove">Продолжить</button></div>
+        </form>
+      </dialog>
+      <dialog class="workspace-command" id="workspaceCommand" aria-label="Быстрый переход">
+        <div class="workspace-command-header"><span aria-hidden="true">⌕</span><input id="workspaceCommandInput" type="search" role="combobox" aria-autocomplete="list" aria-controls="workspaceCommandResults" placeholder="Найти раздел…" autocomplete="off" aria-label="Поиск по разделам"><button class="workspace-command-close" id="workspaceCommandClose" type="button" aria-label="Закрыть поиск">Esc</button></div>
+        <div class="workspace-command-hint">Разделы Jeyvo</div><div class="workspace-command-results" id="workspaceCommandResults" role="listbox" aria-label="Найденные разделы"></div>
+      </dialog>
+      <main class="content">
+        <section id="view-overview" class="view sw24-home" aria-label="Обзор">
+          <div class="page-heading"><div><h1>Обзор</h1><p>Трансляции, исходники и состояние записи</p></div><button class="button primary" id="newChannel" type="button"><span class="plus-glyph">+</span> Добавить канал</button></div>
+          <div class="sw24-home-status"><span class="server-indicator" id="overviewServiceDot"></span><span id="overviewServiceText">Проверка состояния…</span><span aria-hidden="true">·</span><button type="button" class="quiet-link" id="overviewQueueText" data-goto="processing" data-processing-view="failed">Очередь: —</button></div>
+          <div class="sw24-home-grid">
+            <section class="surface sw24-home-panel" aria-label="Каналы"><div class="sw24-home-head"><h2>Каналы <span id="statChannels">—</span></h2><button type="button" class="quiet-link" data-goto="channels">Все каналы →</button></div><div id="liveRows" class="sw24-home-channels"><div class="empty">Загрузка…</div></div></section>
+            <section class="surface sw24-home-panel" aria-label="Требует внимания"><div class="sw24-home-head"><h2>Требует внимания</h2><button type="button" class="quiet-link" data-goto="integrity">Открыть ремонт →</button></div><div id="sw24HomeIssues"><div class="empty">Проверяем записи…</div></div></section>
+          </div>
+          <section class="surface sw24-home-panel sw24-home-library" aria-label="Последние записи"><div class="sw24-home-head"><h2>Последние записи <span id="statRecords">—</span></h2><button type="button" class="quiet-link" data-goto="library">Медиатека →</button></div><div id="recentRecords" class="sw24-home-recordings"><div class="empty">Загрузка…</div></div></section>
+          <div class="sw24-home-hidden-metrics" hidden><span id="statRecording"></span><span id="statSize"></span></div>
+        </section>
+        <section id="view-channels" class="view channel-page" aria-label="Каналы" hidden>
+          <div class="page-heading hub-heading">
+            <div><h1>Каналы</h1><p class="field-note">Управление источниками записи</p></div>
+            <div class="hub-heading-actions">
+              <div class="hub-layout-toggle" role="group" aria-label="Вид каналов">
+                <button id="channelViewTable" class="hub-layout-button" type="button" aria-pressed="true" title="Таблица" aria-label="Таблица"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+                <button id="channelViewCards" class="hub-layout-button" type="button" aria-pressed="false" title="Карточки" aria-label="Карточки"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></button>
+              </div>
+              <button class="button primary" type="button" data-add-channel><span class="plus-glyph">+</span> Добавить канал</button>
+            </div>
+          </div>
+          <div class="channel-workspace hub-list-layout">
+            <div class="channel-main">
+              <div class="channel-filter-row hub-unified-filters" aria-label="Поиск и фильтры каналов">
+                <label class="hub-search-label"><span class="sr-only">Поиск по названию или адресу</span><input class="search" type="search" id="channelSearch" placeholder="⌕  Поиск по названию или адресу…" aria-label="Поиск каналов" maxlength="160"></label>
+                <label class="hub-select-label"><span class="sr-only">Состояние</span><select id="channelStateFilter" aria-label="Состояние"><option value="all">Любое состояние</option><option value="recording">Записываются</option><option value="queued">Ожидание</option><option value="offline">Не в эфире</option><option value="error">Проблемы</option><option value="paused">Остановлены</option></select></label>
+                <label class="hub-select-label"><span class="sr-only">Платформа</span><select id="channelPlatformFilter" aria-label="Платформа"><option value="all">Все платформы</option><option value="twitch">Twitch</option><option value="kick">Kick</option><option value="youtube">YouTube</option><option value="hls">HLS</option><option value="other">Другое</option></select></label>
+                <label class="hub-select-label hub-folder-field"><span class="sr-only">Папка</span><select id="channelQuickFolder" aria-label="Папка"><option value="">Все папки</option></select></label>
+                <details id="channelAdvancedFilters" class="hub-filter-extra"><summary aria-controls="channelAdvancedFields" aria-expanded="false">Ещё фильтры <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary></details>
+              </div>
+              <div id="channelAdvancedFields" class="hub-extra-fields" hidden>
+                <label class="hub-select-label"><span class="sr-only">Отслеживание</span><select id="channelEnabledFilter" aria-label="Отслеживание"><option value="all">Все каналы</option><option value="enabled">Включены</option><option value="disabled">Выключены</option></select></label>
+                <label class="hub-select-label"><span class="sr-only">Сортировка</span><select id="channelSort" aria-label="Сортировка"><option value="name">По имени</option><option value="status">По состоянию</option><option value="priority">По приоритету</option><option value="platform">По платформе</option></select></label>
+                <button id="channelClearFilters" type="button" class="button secondary hub-reset-button">Сбросить фильтры</button>
+              </div>
+              <div class="hub-list-meta"><span id="channelCount">0 каналов</span><details id="channelOrganizer" class="hub-organizer"><summary>Папки и представления <svg class="hub-organizer-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+                <aside class="channel-folder-panel" aria-label="Папки и сохранённые фильтры">
+                  <div class="hub-organizer-column">
+                    <div class="hub-panel-title"><strong>Папки</strong><button id="channelGroupAdd" type="button" class="icon-button" aria-label="Создать папку" title="Новая папка">+</button></div>
+                    <div id="channelGroupTree" class="channel-folder-tree" role="group" aria-label="Выбор папки"></div>
+                  </div>
+                  <div class="hub-organizer-column">
+                    <div class="hub-panel-title hub-views-title"><strong>Сохранённые представления</strong></div>
+                    <label class="hub-small-label" for="channelSavedViews">Выбрать набор фильтров</label>
+                    <select id="channelSavedViews"><option value="">Текущий фильтр</option></select>
+                    <form id="channelSaveViewForm" class="hub-save-view"><label class="sr-only" for="channelViewName">Название представления</label><input id="channelViewName" type="text" maxlength="64" placeholder="Название фильтра" required><button class="button secondary" type="submit">Сохранить</button></form>
+                    <button id="channelDeleteView" type="button" class="quiet-link hub-delete-view" hidden>Удалить представление</button>
+                  </div>
+                </aside>
+              </details></div>
+              <div id="channelBulkBar" class="channel-bulk-bar" hidden aria-live="polite">
+                <strong id="channelSelectedCount">0 выбрано</strong>
+                <button type="button" class="button secondary" data-bulk="enable">Включить</button>
+                <button type="button" class="button secondary" data-bulk="disable">Отключить</button>
+                <button type="button" class="button secondary" data-bulk="check">Проверить</button>
+                <label class="hub-move-label">Переместить в <select id="channelBulkTarget"></select></label><button type="button" class="button secondary" data-bulk="move">Перенести</button>
+                <button type="button" class="quiet-link" id="channelClearSelection">Снять выделение</button>
+              </div>
+              <div id="channelTableSurface" class="surface hub-table-surface"><div class="table-scroll"><table class="data-table channel-table hub-channel-table"><thead><tr><th><label class="hub-all-label"><input id="channelSelectAll" type="checkbox" aria-label="Выбрать все каналы на странице"> Канал</label></th><th>Состояние</th><th>Качество</th><th>Записано</th><th>Папка</th><th class="right">Управление</th></tr></thead><tbody id="channelRows"><tr><td colspan="6" class="empty">Загрузка каналов…</td></tr></tbody></table></div></div>
+              <div id="channelCards" class="hub-channel-cards" aria-label="Карточки каналов" hidden></div>
+              <div class="channel-pagination"><span id="channelPageInfo" class="field-note">—</span><div class="pager-actions"><button id="channelPrev" class="button secondary" type="button">Назад</button><button id="channelNext" class="button secondary" type="button">Далее</button></div></div>
+            </div>
+          </div>
+        </section>
+        <section id="view-library" class="view" aria-label="Записи" hidden>
+          <header class="library-topline" aria-label="Записи и поиск">
+            <div class="library-title"><h1>Записи</h1><span class="library-count" id="recordingsCount" aria-live="polite">0 записей</span></div>
+            <div class="library-tabs" role="group" aria-label="Разделы медиатеки">
+              <button id="libraryShowRecords" type="button" class="library-tab active" aria-pressed="true">Записи</button>
+              <button id="libraryShowHistory" type="button" class="library-tab" aria-pressed="false">История стримеров</button>
+              <button id="libraryShowTrash" type="button" class="library-tab" aria-pressed="false">Корзина</button>
+            </div>
+            <div class="library-topline-actions" id="libraryToplineActions">
+              <input class="search" type="search" id="recordingSearch" placeholder="Поиск по записям" aria-label="Поиск записей">
+              <button id="libraryMetaRefresh" class="button secondary" type="button" title="Обновить записи и папки">Обновить</button>
+            </div>
+          </header>
+          <div id="libraryRecordsPanel">
+            <div class="library-filters" aria-label="Фильтры медиатеки">
+              <label class="library-filter-field library-filter-select"><span class="sr-only">Состояние записи</span><select id="recordingStatusFilter" aria-label="Состояние записи"><option value="">Все состояния</option><option value="done">Готово</option><option value="incomplete">Неполная</option><option value="interrupted">Прервана</option><option value="stopped">Остановлена</option></select></label>
+              <label class="library-favorite-toggle"><input id="libraryOnlyFavorites" type="checkbox"> <span>Избранное</span></label>
+              <button type="button" class="button secondary library-view-toggle" id="libraryViewToggle" aria-pressed="false">Плитка</button>
+              <details class="ux-library-extra" id="libraryAdvancedFilters">
+                <summary aria-controls="libraryAdvancedFields" aria-expanded="false">Ещё фильтры <span id="libraryAdvancedCount" class="ux-filter-count" hidden>0</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+              </details>
+            </div>
+            <div id="libraryAdvancedFields" class="ux-library-extra-fields" hidden>
+              <label class="library-filter-field library-filter-channel"><span class="sr-only">Стример</span><input id="recordingChannelFilter" type="search" placeholder="Стример" aria-label="Стример"></label>
+              <label class="library-filter-field library-filter-select"><span class="sr-only">Проверка записи</span><select id="recordingVerifyFilter" aria-label="Проверка записи"><option value="">Любая проверка</option><option value="verified">Пройдена</option><option value="basic">Базовая</option><option value="failed">Ошибки</option></select></label>
+              <label class="library-filter-field library-filter-folder"><span class="sr-only">Папка</span><select id="libraryFolderFilter" aria-label="Папка"><option value="">Все папки</option></select></label>
+              <label class="library-filter-field library-filter-tag"><span class="sr-only">Метка</span><input id="libraryTagFilter" type="search" maxlength="24" placeholder="Метка" aria-label="Метка"></label>
+              <details id="libraryFavoritesQuick" class="library-favorites-quick" hidden>
+                <summary>Недавние ★</summary><div id="libraryFavoriteShelf" class="jv-next-shelf" aria-label="Недавнее избранное"></div>
+              </details>
+              <button type="button" id="libraryResetFilters" class="button secondary">Сбросить фильтры</button>
+            </div>
+            <p id="libraryMetaStatus" class="jv-next-note library-meta-status" role="status" hidden></p>
+            <div id="libraryList" class="surface"><div class="table-scroll"><table class="data-table history-table"><thead><tr><th>Трансляция</th><th>Дата</th><th>Длительность</th><th>Размер</th><th class="right">Действия</th></tr></thead><tbody id="historyRows"><tr><td colspan="5" class="empty">Загрузка…</td></tr></tbody></table></div></div>
+            <div id="libraryGrid" class="library-grid" hidden></div>
+            <div class="archive-pager"><button class="button secondary" id="archivePrev" type="button" disabled>Назад</button><span id="archivePageInfo">Загрузка записей…</span><button class="button secondary" id="archiveNext" type="button" disabled>Далее</button></div>
+          </div>
+          <div id="streamerHistoryPanel" class="jv-history-panel" hidden>
+            <div class="jv-history-toolbar" aria-label="Фильтры общей истории">
+              <label>Поиск <input id="streamerHistorySearch" type="search" placeholder="Стример или название эфира" maxlength="120"></label>
+              <label>Источники <select id="streamerHistorySource"><option value="all">Записи и VOD</option><option value="captured">Локальные записи</option><option value="vod">VOD</option><option value="mixed">Смешанные эфиры</option></select></label>
+              <label>Совпадение <select id="streamerHistoryMatch"><option value="all">Все эфиры</option><option value="exact_file">Точное SHA-256</option><option value="same_vod">Один VOD</option><option value="possible_overlap">Возможный дубль</option><option value="independent">Без совпадений</option></select></label>
+              <label>Период <select id="streamerHistoryDays"><option value="0">Всё время</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option><option value="365">Год</option></select></label>
+              <button class="button secondary" type="button" id="streamerHistoryRefresh">Обновить</button>
+            </div>
+            <p id="streamerHistoryStatus" class="jv-next-note" role="status" aria-live="polite">История сохранённых эфиров и импортированных VOD</p>
+            <div id="streamerHistoryRows" class="jv-history-rows" aria-label="Хронология эфиров"></div>
+            <div class="jv-recovery-pager"><button id="streamerHistoryPrev" class="button secondary" type="button" disabled>Назад</button><span id="streamerHistoryPage" class="jv-next-note">—</span><button id="streamerHistoryNext" class="button secondary" type="button" disabled>Далее</button></div>
+            <p class="jv-next-note">Совпадение по времени — только предположение, а не автоматическое удаление дубликата. Точные совпадения подтверждаются SHA-256, полученным из локального сканирования.</p>
+          </div>
+          <div id="trashPanel" hidden><div class="table-toolbar"><span id="trashCount" class="table-toolbar-title">Корзина</span><span class="toolbar-note">Файлы остаются на диске, пока ты не удалишь их окончательно</span></div><div class="surface"><div class="table-scroll"><table class="data-table history-table"><thead><tr><th>Запись</th><th>Удалена</th><th>Размер</th><th class="right">Действия</th></tr></thead><tbody id="trashRows"><tr><td colspan="4" class="empty">Загрузка…</td></tr></tbody></table></div></div></div>
+        </section>
+        <section id="view-search" class="view jv-one-shot" aria-label="Глобальный поиск" hidden>
+          <header class="page-heading"><div><h1>Глобальный поиск</h1><p>Поиск сообщений среди сохранённых чатов и всех записей. Результат открывает эфир на соответствующем таймкоде.</p></div><button class="button secondary" id="globalSearchIndex" type="button">Обновить локальный индекс</button></header>
+          <form id="globalSearchForm" class="surface jv-next-search-filters">
+            <label>Слово или фраза<input id="globalSearchText" type="search" maxlength="120" placeholder="Например: рейд или привет" autocomplete="off"></label>
+            <label>Стример<input id="globalSearchStreamer" type="search" maxlength="90" placeholder="stintik" autocomplete="off"></label>
+            <label>Автор в чате<input id="globalSearchUser" type="search" maxlength="60" placeholder="Ник зрителя" autocomplete="off"></label>
+            <label>Период<select id="globalSearchDays"><option value="0">За всё время</option><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option><option value="365">Год</option></select></label>
+            <button class="button primary" type="submit">Найти</button>
+            <div class="jv-next-search-extra" aria-label="Расширенные фильтры">
+              <label>От даты<input id="globalSearchFrom" type="date" aria-label="От даты" title="Точная дата начала (по часовому поясу сервера)"></label>
+              <label>До даты<input id="globalSearchTo" type="date" aria-label="До даты включительно" title="Точная дата окончания включительно"></label>
+              <label class="jv-next-search-exact"><input id="globalSearchExact" type="checkbox"><span>Точная фраза</span></label>
+              <span class="jv-next-note">Точные даты имеют приоритет над выбранным периодом.</span>
+            </div>
+          </form>
+          <p id="globalSearchStatus" class="jv-next-note" role="status">Загружаем состояние индекса…</p>
+          <section id="globalSearchResults" class="jv-next-result-list" aria-label="Результаты поиска" aria-live="polite"></section>
+          <button id="globalSearchMore" class="button secondary" type="button" hidden>Показать ещё</button>
+          <p class="jv-next-note">Индекс хранится локально, без передачи чата в облако. Активные JSONL-чаты индексируются после остановки записи; текущий эфир доступен в собственном чате плеера.</p>
+        </section>
+        <section id="view-import" class="view jv-vod-import" aria-label="Загрузка архивов" hidden>
+          <div class="page-heading"><div><h1>Скачать VOD</h1><p>Загрузка прошлых эфиров прямо в Jeyvo. Собственный HLS-загрузчик Go — без сторонних программ.</p></div><button class="button secondary" type="button" id="vodImportRefresh">Обновить задачи</button></div>
+          <section class="jv-vod-panel jv-vod-unified" aria-label="Поиск и импорт архивов">
+            <form id="vodImportForm" class="jv-vod-unified-form">
+              <div class="jv-vod-unified-heading"><div><h2>Найти и скачать архивы</h2><p class="jv-vod-source-note">Один поиск: ник Twitch — каталог доступных VOD; ссылка Twitch или Kick — загрузка напрямую.</p></div></div>
+              <div class="jv-vod-unified-controls">
+                <label class="jv-vod-unified-address" for="vodImportURL">Ник стримера или ссылка на VOD
+                  <input id="vodImportURL" type="text" placeholder="stintik или https://www.twitch.tv/videos/1234567890" required spellcheck="false" autocomplete="off" maxlength="320" aria-describedby="vodImportSourceNote">
+                </label>
+                <label for="vodImportQuality">Качество
+                  <select id="vodImportQuality"><option value="best">Исходное / лучшее</option><option value="1080">До 1080p</option><option value="720">До 720p</option><option value="480">До 480p</option></select>
+                </label>
+                <button class="button primary" id="vodImportSubmit" type="submit">Найти архивы</button>
+              </div>
+              <p id="vodImportSourceNote" class="jv-vod-help">Найдённые VOD можно выбрать сразу несколько. Уже загруженные или добавленные в очередь архивы отмечаются.</p>
+              <p id="vodImportFormStatus" role="status" aria-live="polite" class="jv-vod-form-status"></p>
+            </form>
+            <section id="vodCatalogSection" class="jv-vod-catalog-results" aria-label="Доступные Twitch VOD" hidden>
+              <div class="jv-vod-catalog-heading"><h3>Доступные архивы</h3><div class="jv-vod-catalog-buttons"><button id="vodCatalogSelect" class="button secondary" type="button">Выбрать доступные</button><button id="vodCatalogQueue" class="button primary" type="button" disabled>Скачать выбранные</button></div></div>
+              <p id="vodCatalogStatus" class="jv-next-note" role="status"></p>
+              <div id="vodCatalogList" class="jv-next-vod-list"></div>
+              <button id="vodCatalogExpand" class="button secondary jv-vod-expand" type="button" aria-controls="vodCatalogList" aria-expanded="false" hidden>Показать все</button>
+            </section>
+          </section>
+          <section class="jv-vod-panel jv-vod-history"><div class="jv-vod-history-title"><h2>Загрузки</h2><span id="vodImportCount">0 задач</span></div><div id="vodImportList" class="jv-vod-items" aria-live="polite"><p class="field-note">Загрузка списка…</p></div><div id="vodImportPager" class="jv-storage-pager" hidden><button type="button" class="button secondary" id="vodImportPrev">Назад</button><span id="vodImportPage" aria-live="polite">—</span><button type="button" class="button secondary" id="vodImportNext">Далее</button></div></section>
+        </section>
+        <section id="view-processing" class="view sw24-processing" aria-label="Обработка" hidden>
+          <div class="page-heading"><div><h1>Обработка</h1><p>Очередь и фактический ход FFmpeg. Во время работы данные обновляются автоматически; неподтверждённый прогресс не подменяется оценкой.</p></div><button id="refreshJobs" class="button secondary" type="button"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6"/></svg> Обновить</button></div>
+          <div class="sw24-processing-tabs" role="tablist" aria-label="Состояние обработки">
+            <button type="button" class="sw24-tab active" data-processing-view="active" role="tab" aria-selected="true">Активные <span id="sw24CountActive">—</span></button>
+            <button type="button" class="sw24-tab" data-processing-view="failed" role="tab" aria-selected="false">С ошибками <span id="sw24CountFailed">—</span></button>
+            <button type="button" class="sw24-tab" data-processing-view="history" role="tab" aria-selected="false">История <span id="sw24CountHistory">—</span></button>
+          </div>
+          <div class="sw24-controls" aria-label="Поиск обработки">
+            <div class="sw24-input-clear sw24-job-search"><input id="sw24JobsSearch" type="search" autocomplete="off" maxlength="160" placeholder="Найти запись или операцию" aria-label="Найти запись или операцию"><button type="button" id="sw24JobsClear" aria-label="Очистить поиск" hidden>×</button></div>
+            <div id="sw24GroupSwitch" class="sw24-segments" role="group" aria-label="Отображение"><button class="active" type="button" data-processing-group="record" aria-pressed="true">По записям</button><button type="button" data-processing-group="operation" aria-pressed="false">По операциям</button></div>
+          </div>
+          <div class="sw24-list surface" id="processingJobs" aria-live="polite"><div class="empty">Загрузка…</div></div>
+          <div class="sw24-pager" id="sw24JobsPager" hidden><button type="button" class="button secondary" id="sw24JobsPrev">Назад</button><span id="sw24JobsPageInfo" aria-live="polite"></span><button type="button" class="button secondary" id="sw24JobsNext">Далее</button></div>
+        </section>
+        <section id="view-monitor" class="view" aria-label="Мониторинг" hidden>
+          <div class="page-heading"><div><h1>Мониторинг</h1><p id="monitorUpdated" aria-live="polite">Получение показателей…</p></div><div class="monitor-top-actions"><a class="button secondary" href="/api/monitor/report" download="jeyvo-diagnostics.zip">Отчёт ZIP</a><button class="button secondary" type="button" id="monitorRefresh">Обновить</button></div></div>
+          <div class="monitor-stats" aria-label="Текущие показатели записи">
+            <div><span>Активных записей</span><strong id="monLive">—</strong></div>
+            <div><span>Поток данных</span><strong id="monRate">—</strong></div>
+            <div><span>CPU приложения</span><strong id="monCPU">—</strong></div>
+            <div><span>Свободно на диске</span><strong id="monDisk">—</strong></div>
+            <div><span>Проблемных каналов</span><strong id="monIssues">—</strong></div>
+          </div>
+          <section class="jeyvo-monitor-jobs surface" aria-label="Активная обработка видео">
+            <div class="jeyvo-monitor-jobs-head"><div><h2>Обработка видео сейчас</h2><p>Реальные отчёты FFmpeg и состояние очереди. Графики ниже показывают только захват эфиров.</p></div><button type="button" class="button secondary" id="monitorJobsOpen">Открыть обработку</button></div>
+            <div id="monitorJobSummary" class="jeyvo-monitor-job-summary" role="status">Получаем данные очереди…</div>
+            <div id="monitorJobs" class="jeyvo-monitor-job-list" aria-live="polite"></div>
+          </section>
+          <div id="monitorAlerts" class="monitor-alerts" role="status" aria-live="polite"></div>
+          <div class="monitor-plots-title"><h2>История показателей</h2><label for="monitorRange">Период <select id="monitorRange"><option value="15m">15 минут</option><option value="1h" selected>1 час</option><option value="6h">6 часов</option><option value="24h">24 часа</option></select></label></div>
+          <div class="monitor-plots">
+            <section class="monitor-plot" aria-label="График скорости записи"><div class="monitor-plot-header"><strong>Скорость записи</strong><span id="monChartRate">—</span></div><canvas id="monitorSpeedChart" height="170" role="img" aria-label="График скорости записи в байтах в секунду"></canvas></section>
+            <section class="monitor-plot" aria-label="График загрузки процессора"><div class="monitor-plot-header"><strong>CPU Jeyvo</strong><span id="monChartCPU">—</span></div><canvas id="monitorCPUChart" height="170" role="img" aria-label="График использования процессора приложением"></canvas></section>
+          </div>
+          <p class="monitor-footnote" id="monitorSampleNote">История хранится до 24 часов, интервал сбора — 10 секунд. Показатели относятся к приложению, не ко всей системе.</p>
+          <div class="section-topline spaced"><div><h2>Состояние каналов</h2><p>Последние сегменты, пропуски и переподключения текущей записи</p></div><div class="monitor-list-actions"><input class="search" id="monitorChannelSearch" type="search" placeholder="Поиск канала" aria-label="Поиск мониторинга"><select id="monitorChannelFilter" aria-label="Фильтр состояния каналов"><option value="">Все</option><option value="recording">Записываются</option><option value="issues">С проблемами</option><option value="offline">Не в эфире</option></select></div></div>
+          <div class="surface"><div class="table-scroll"><table class="data-table monitor-table"><thead><tr><th>Канал</th><th>Состояние</th><th>Скорость</th><th>Последний сегмент</th><th>Пропуски</th><th>Переподключения</th><th class="right">Действие</th></tr></thead><tbody id="monitorRows"><tr><td colspan="7" class="empty">Загрузка…</td></tr></tbody></table></div></div><div id="monitorChannelPager" class="jv-storage-pager" hidden><button id="monitorChannelPrev" type="button" class="button secondary">Назад</button><span id="monitorChannelPage" aria-live="polite">—</span><button id="monitorChannelNext" type="button" class="button secondary">Далее</button></div>
+          <section class="monitor-inspector surface" aria-label="Диагностика выбранного канала"><div><strong id="monitorSelectedName">Выберите канал</strong><p id="monitorSelectedNote">Нажмите «Подробнее» в таблице, чтобы увидеть причину ошибок.</p></div><div id="monitorSelectedDetails" class="monitor-selected-properties"></div><div class="monitor-inspector-actions"><button type="button" class="button secondary" id="monitorSelectedEvents" disabled>События канала →</button><button type="button" class="button secondary" id="monitorSelectedRecord" disabled>Открыть запись</button></div></section>
+          <details class="surface jeyvo-gpu-diagnostics"><summary>Диагностика GPU и кодировщиков</summary><div class="jeyvo-gpu-controls"><p>Проверка доступных энкодеров по запросу; это не показатель загрузки видеокарты.</p><button class="button secondary" type="button" id="sysCheckGPU">Проверить GPU</button></div><div id="sysGPUList" aria-live="polite">Нажмите «Проверить GPU» для диагностики.</div></details>
+          <p class="monitor-footnote">Графики и показатель CPU Jeyvo измеряют только процесс захвата и сервера; FFmpeg запускается отдельно. Его ход работы находится в блоке «Обработка видео сейчас».</p>
+        </section>
+        <section id="view-analytics" class="view sw26-analytics" aria-label="Аналитика" hidden>
+          <div class="page-heading sw26-analytics-heading">
+            <div><h1>Аналитика</h1><p>Статистика сохранённых записей за выбранный период</p></div>
+            <div class="sw26-analytics-actions">
+              <select id="analyticsDays" aria-label="Период аналитики"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option></select>
+              <a class="button secondary" id="analyticsExport" href="/api/analytics/export?days=30" download>JSON</a>
+              <button type="button" class="button secondary" id="analyticsRefresh">Обновить</button>
+            </div>
+          </div>
+          <div class="sw26-analytics-kpis" aria-label="Показатели за период">
+            <div><span>Записей</span><strong id="analyticsRecords">—</strong></div>
+            <div><span>Длительность</span><strong id="analyticsDuration">—</strong></div>
+            <div><span>Объём файлов</span><strong id="analyticsBytes">—</strong></div>
+            <div><span>Неполный захват</span><strong id="analyticsIncomplete">—</strong></div>
+          </div>
+          <div id="analyticsUpdated" class="sw26-analytics-updated" role="status">Загрузка…</div>
+          <div class="sw26-analytics-main">
+            <section class="surface sw26-analytics-panel sw26-analytics-channels" aria-label="Статистика по каналам">
+              <div class="sw26-analytics-panel-head">
+                <h2>Каналы</h2>
+                <div class="sw26-analytics-channel-tools">
+                  <input id="analyticsChannelSearch" class="search" type="search" placeholder="Поиск канала" aria-label="Поиск канала">
+                  <select id="analyticsChannelSort" aria-label="Сортировка каналов"><option value="recordings">По записям</option><option value="bytes">По объёму</option><option value="duration_seconds">По длительности</option><option value="incomplete">По проблемам</option></select>
+                </div>
+              </div>
+              <div class="table-scroll"><table class="data-table sw26-analytics-table">
+                <thead><tr><th>Канал</th><th>Записей</th><th>Длительность</th><th>Объём</th><th>Неполных</th></tr></thead>
+                <tbody id="analyticsChannelRows"><tr><td colspan="5" class="empty">Загрузка…</td></tr></tbody>
+              </table></div>
+              <div class="sw26-analytics-pager" id="analyticsChannelPager" hidden><button class="button secondary" type="button" id="analyticsChannelPrev">Назад</button><span id="analyticsChannelPage">—</span><button class="button secondary" type="button" id="analyticsChannelNext">Далее</button></div>
+            </section>
+            <section class="surface sw26-analytics-panel sw26-analytics-attention" aria-label="Записи с неполным захватом">
+              <div class="sw26-analytics-panel-head"><h2>Неполные записи</h2><button type="button" class="quiet-link" id="analyticsOpenLibrary">Медиатека →</button></div>
+              <div id="analyticsAttention" class="sw26-analytics-attention-list" aria-live="polite">Загрузка…</div>
+            </section>
+          </div>
+          <section class="surface sw26-analytics-panel sw26-analytics-hls" aria-label="Состояние захвата HLS">
+            <div class="sw26-analytics-panel-head"><h2>Захват HLS</h2><button type="button" class="quiet-link" id="analyticsOpenJournal">Журнал →</button></div>
+            <div id="analyticsIssues" class="sw26-analytics-hls-values"></div>
+            <p id="analyticsMethodology" class="sw26-analytics-method"></p>
+          </section>
+          <details class="surface sw26-analytics-schedule" id="analyticsScheduleFold">
+            <summary><span>Расписание и автоматизация</span><small id="analyticsCalendarHint">Ближайшие окна</small></summary>
+            <div class="sw26-analytics-schedule-body">
+              <div class="sw26-analytics-actions"><select id="analyticsCalendarDays" aria-label="Окна за период"><option value="7">Следующие 7 дней</option><option value="14">Следующие 14 дней</option></select><button type="button" class="button secondary" id="analyticsCalendarRefresh">Обновить</button></div>
+              <p id="analyticsCalendarInfo" class="sw26-analytics-method">Открой расписание, чтобы загрузить ближайшие окна.</p>
+              <div class="table-scroll"><table class="data-table"><thead><tr><th>Начало</th><th>Окончание</th><th>Канал</th></tr></thead><tbody id="analyticsCalendarRows"></tbody></table></div>
+            </div>
+          </details>
+        </section>
+        <section id="view-activity" class="view" aria-label="Журнал" hidden>
+          <div class="page-heading"><div><h1>Журнал</h1><p>Ошибки, записи, переподключения и фоновые операции</p></div><div class="monitor-top-actions"><a class="button secondary" id="eventsExport" href="/api/monitor/events/export" download="jeyvo-events.jsonl">Экспорт JSONL</a><button class="button secondary" type="button" id="eventsRefresh">Обновить</button></div></div>
+          <div class="sw24-journal-controls" aria-label="Фильтры журнала">
+            <div class="sw24-input-clear sw24-event-search"><input type="search" id="eventsSearch" placeholder="Поиск по сообщению или коду" maxlength="120" aria-label="Поиск по журналу"><button type="button" id="sw24EventClear" hidden aria-label="Очистить поиск">×</button></div>
+            <div class="sw24-scope" id="sw24Scope"><div class="sw24-input-clear"><input id="sw24ScopeInput" type="search" autocomplete="off" role="combobox" aria-label="Запись или операция" aria-expanded="false" aria-controls="sw24ScopeOptions" placeholder="Все записи и операции"><button type="button" id="sw24ScopeClear" hidden aria-label="Снять выбор записи или операции">×</button></div><div id="sw24ScopeOptions" class="sw24-options" role="listbox" hidden></div></div>
+            <select id="eventsLevel" aria-label="Уровень"><option value="">Все уровни</option><option value="info">Информация</option><option value="warning">Внимание</option><option value="error">Ошибки</option></select>
+            <select id="eventsKind" aria-label="Источник"><option value="">Все компоненты</option><option value="recording">Записи</option><option value="automation">Автоматизация</option><option value="connection">Соединения</option><option value="recovery">Восстановление</option><option value="processing">Обработка</option><option value="ffmpeg">FFmpeg</option><option value="ffprobe">FFprobe</option><option value="system">Система</option><option value="general">Приложение</option></select>
+            <div class="sw24-channel" id="sw24Channel"><div class="sw24-input-clear"><input id="sw24ChannelInput" type="search" autocomplete="off" role="combobox" aria-label="Фильтр канала" aria-expanded="false" aria-controls="sw24ChannelOptions" placeholder="Все каналы"><button type="button" id="sw24ChannelClear" hidden aria-label="Снять выбор канала">×</button></div><div id="sw24ChannelOptions" class="sw24-options" role="listbox" hidden></div></div>
+            <select id="eventsChannel" hidden aria-label="Идентификатор выбранного канала"><option value="">Все каналы</option></select>
+            <label class="sw24-journal-repeat-toggle"><input type="checkbox" id="eventsCollapseEventSub" checked> Свернуть старые повторы ошибок EventSub <span>Полный журнал остаётся доступен в экспорте JSONL</span></label>
+          </div>
+          <section id="sw24LiveFFmpeg" class="sw24-live surface" aria-live="polite" hidden></section>
+          <div class="sw24-journal-area"><div class="surface sw24-events-surface"><div id="eventList" class="event-list" aria-live="polite"><p class="empty">Загрузка…</p></div></div>
+            <aside id="sw24EventInspector" class="surface sw24-inspector" aria-label="Сведения о событии" hidden>
+              <div class="sw24-inspector-head"><strong>Событие</strong><button type="button" class="sw24-icon" id="sw24CloseEvent" aria-label="Закрыть сведения">×</button></div><div id="sw24EventDetails" class="sw24-inspector-body"></div>
+              <div class="sw24-inspector-actions"><button type="button" class="button secondary" id="sw24CopyEvent">Копировать</button><button type="button" class="button secondary" id="sw24EventJob" hidden>История операции</button><button type="button" class="button secondary" id="sw24EventRecord" hidden>Открыть запись</button></div>
+            </aside>
+          </div>
+          <div class="sw24-pager"><button class="button secondary" id="eventsPrev" type="button" disabled>Назад</button><span id="eventsPageInfo" aria-live="polite">—</span><button class="button secondary" id="eventsNext" type="button" disabled>Далее</button></div>
+          <span id="eventCount" hidden></span>
+        </section>
+        <section id="view-integrity" class="view jv-integrity-view" aria-label="Контроль записей" hidden>
+          <header class="page-heading"><div><h1>Проверка и ремонт</h1><p>Найдите проблемную запись, проверьте исходники и восстановите пригодные части. При просмотре файлы не изменяются.</p></div><button type="button" id="integrityRefresh" class="button secondary">Обновить</button></header>
+          <div class="jv-record-health-kpis" id="integrityKPIs" aria-label="Состояние медиатеки"></div>
+          <section class="surface jv-recovery-workbench" id="recoveryWorkbench" aria-labelledby="recoveryTitle">
+            <div class="jv-next-section-title"><div><h2 id="recoveryTitle">Восстановление записей</h2><p>Проверка исходных частей, контрольных точек и состояния обработки. Сканирование не изменяет файлы.</p></div></div>
+            <ol class="ux-recovery-steps" aria-label="Этапы восстановления"><li><span>1</span> Проверить исходники</li><li><span>2</span> Подготовить подтверждённые части</li><li><span>3</span> Собрать MP4 в очереди</li></ol>
+            <div class="jv-recovery-toolbar"><label for="recoveryScope">Записи</label><select id="recoveryScope"><option value="problems">Требуют внимания</option><option value="all">Все записи</option></select><button id="recoveryRefresh" class="button secondary" type="button">Проверить</button><span id="recoveryStatus" role="status" class="jv-next-note">Выберите записи для проверки</span></div>
+            <div id="recoveryRows" class="jv-recovery-rows" aria-live="polite"></div>
+            <div class="jv-recovery-pager"><button id="recoveryPrev" type="button" class="button secondary">Назад</button><span id="recoveryPage" class="jv-next-note">—</span><button id="recoveryNext" type="button" class="button secondary">Далее</button></div>
+            <section class="jv-recovery-passport" id="recoveryPassport" aria-label="Паспорт записи" hidden><div class="jv-next-section-title"><div><h3>Паспорт записи</h3><p id="recoveryPassportNote">Данные о сохранённых HLS-сегментах и фактических проверках</p></div></div><div id="recoveryPassportStats" class="jv-recovery-stats"></div><div id="recoveryPassportGaps" class="jv-recovery-gaps"></div></section>
+          </section>
+          <details class="jv-workspace-optional" id="integrityAdvanced"><summary><span>Дополнительные проверки</span><small>Проверка готовых MP4, поиск повреждений, групповые операции</small></summary><div class="jv-optional-content">
+          <div class="ux-section-heading"><h2>Проверка целостности</h2><p>Выберите глубину проверки готовых файлов. Ремонт и проверка не удаляют исходники.</p></div>
+          <section class="surface jv-record-health-controls" aria-label="Проверки и фильтры">
+            <input id="integritySearch" class="search" type="search" placeholder="Стример или название записи" aria-label="Поиск записей">
+            <select id="integrityFilter" aria-label="Фильтр состояния"><option value="">Все состояния</option><option value="failed">Ошибка проверки</option><option value="missing">Файл отсутствует</option><option value="changed">Файл изменён</option><option value="partial">Частично восстановлено</option><option value="pending">Не проверено</option><option value="basic">Только контейнер</option><option value="metadata">Только FFprobe</option><option value="seek">Контрольные перемотки</option><option value="full">Полное декодирование</option><option value="active">Активные записи</option></select>
+            <select id="integrityVerifyScope" aria-label="Какие записи проверять"><option value="unchecked">Не прошедшие полную проверку</option><option value="problems">Проблемные записи</option><option value="all">Все готовые записи</option></select>
+            <select id="integrityVerifyMode" aria-label="Уровень проверки"><option value="fast">Быстрая проверка</option><option value="full">Полное декодирование</option></select>
+            <button type="button" id="integrityVerifyBatch" class="button primary">В очередь (до 20)</button>
+          </section>
+          <section class="surface jv-next-quality" aria-label="Устаревшая диагностическая карта" hidden>
+            <div class="jv-next-section-title"><div><h2>Карта повреждений</h2><p>FFmpeg проверяет всю длительность порциями и показывает повреждённые интервалы. Зелёная карта сама по себе не заменяет полное декодирование.</p></div></div>
+            <div class="jv-next-toolbar"><input id="qualityRecordID" type="text" maxlength="128" placeholder="ID записи или выберите «Карта» в таблице" aria-label="ID записи"><button id="qualityLoad" type="button" class="button secondary">Открыть карту</button><button id="qualityStart" type="button" class="button secondary">Проверить интервалы</button><button id="qualityRepairBatch" type="button" class="button secondary">Восстановить проблемные (до 20)</button></div>
+            <p id="qualityStatus" class="jv-next-note" role="status">Выберите запись для отображения карты.</p><div id="qualityMapBar" class="jv-next-quality-bar" role="img" aria-label="Карта повреждений"></div><div id="qualityMapDetail" class="jv-next-quality-legend"></div>
+          </section>
+          <p class="jv-record-health-note" id="integrityNote" role="status">Получаем сохранённые результаты…</p>
+          <div class="surface table-scroll"><table class="data-table"><thead><tr><th>Запись</th><th>Состояние</th><th>Проверена</th><th>Файл</th><th>Действия</th></tr></thead><tbody id="integrityRows"><tr><td colspan="5" class="empty">Загрузка…</td></tr></tbody></table></div>
+          <div class="jv-record-health-pagination"><button type="button" id="integrityPrev" class="button secondary">Назад</button><span id="integrityPage">—</span><button type="button" id="integrityNext" class="button secondary">Далее</button></div>
+          <p class="jv-record-health-hint">«Полная проверка» декодирует все кадры через FFmpeg. FFprobe или несколько перемоток не подтверждают целостность всей записи. Ничего не удаляется автоматически.</p>
+          </div></details>
+        </section>
+        <section id="view-storage" class="view" aria-label="Хранилище" hidden>
+          <div class="page-heading"><div><h1>Хранилище</h1><p>Проверка реальных файлов и безопасное освобождение места</p></div><div class="storage-actions"><button class="button secondary" id="storageExport" type="button" disabled>Экспорт отчёта</button><button class="button secondary" id="storageRefresh" type="button">Сканировать</button></div></div>
+          <div class="storage-volume" aria-label="Размеры файлов">
+            <div><span>В папке записей</span><strong id="storageTotal">—</strong></div>
+            <div><span>По каталогу</span><strong id="storageManaged">—</strong></div>
+            <div><span>Неучтённое медиа</span><strong id="storageUntracked">—</strong></div>
+            <div><span>Восстанавливаемые части</span><strong id="storageRecoverable">—</strong></div>
+            <div><span>Свободно</span><strong id="storageFree">—</strong></div>
+          </div>
+          <div class="storage-meter-block surface">
+            <div class="storage-meter-header"><strong>Состав папки записей</strong><span id="storageMeterSummary">Запустите сканирование</span></div>
+            <div class="storage-meter" id="storageMeter" role="img" aria-label="Распределение объёма по категориям"></div>
+            <div class="storage-legend"><span><i class="managed"></i> В каталоге</span><span><i class="untracked"></i> Неучтённые</span><span><i class="recoverable"></i> Незавершённые части</span><span><i class="trash"></i> Корзина</span><span><i class="other"></i> Прочее</span></div>
+            <p id="storageDiskNote" class="field-note">Учёт размера файлов логический: жёсткие ссылки могут занимать меньше физического пространства на диске.</p>
+          </div>
+          <div class="storage-alerts" id="storageWarnings" role="status" aria-live="polite"></div>
+          <div class="section-topline spaced"><div><h2>Результаты проверки</h2><p id="storageScanStatus">Сканирование не выполнялось</p></div><div class="storage-filters"><input id="storageSearch" class="search" type="search" placeholder="Поиск по имени файла" aria-label="Поиск по результатам"><select id="storageKind" aria-label="Тип проблемы"><option value="">Все находки</option><option value="missing">Нет файла</option><option value="size_mismatch">Размер не совпадает</option><option value="failed_output">Неудачная сборка</option><option value="untracked">Не в каталоге</option><option value="recoverable">Незавершённые части</option><option value="scratch">Служебный список</option><option value="unsafe">Подозрительный путь</option></select></div></div>
+          <div class="surface"><div class="table-scroll"><table class="data-table storage-table"><thead><tr><th>Тип</th><th>Файл</th><th>Объём</th><th>Описание</th><th class="right">Действие</th></tr></thead><tbody id="storageRows"><tr><td colspan="5" class="empty">Нажмите «Сканировать»</td></tr></tbody></table></div></div>
+          <nav class="jv-storage-pager" aria-label="Страницы результатов проверки"><button id="storagePagePrev" class="button secondary" type="button" disabled>Назад</button><span id="storagePageLabel">—</span><button id="storagePageNext" class="button secondary" type="button" disabled>Далее</button></nav>
+          <div class="storage-foot" id="storageFoundCount">—</div><p class="storage-disk-warning">Неудачные сборки .unverified могут быть многогигабайтными копиями. Удалять их можно только вручную, после проверки наличия всех исходных частей. Остальные неучтённые файлы не затрагиваются.</p>
+          <details class="jv-workspace-optional jv-storage-maintenance" id="storageMaintenance"><summary><span>Обслуживание и политики хранения</span><small>Проверки, сроки хранения, очистка и управление временными файлами</small></summary><div class="jv-optional-content">
+          <section class="surface jv-next-retention" aria-label="Политики исходников и прогноз заполнения">
+            <div class="jv-next-section-title"><div><h2>Планирование места</h2><p>Прогноз по исторической скорости записей и отдельные сроки хранения по каналам. Политики не запускают удаление сами.</p></div><button id="storageForecastRefresh" type="button" class="button secondary">Рассчитать</button></div>
+            <div id="storageForecastStats" class="jv-next-stats"></div>
+            <div class="jv-next-toolbar"><button id="storageDVRPrune" type="button" class="button secondary">Убрать старые DVR-снимки</button><span class="jv-next-note" id="storageDVRPruneStatus" role="status">Только временные снимки без активных зрителей старше двух часов. Исходные файлы не трогаем.</span></div>
+            <div class="jv-next-toolbar"><label>Срок исходников по умолчанию, дней<input id="storageDefaultDays" type="number" min="0" max="3650" value="30"></label><button class="button secondary" id="storageSavePolicy" type="button">Сохранить</button></div>
+            <div class="jv-next-toolbar"><label>Канал (twitch:ник)<input id="storageStreamerPolicy" maxlength="130" type="text" placeholder="twitch:stintik"></label><label>Дней<input type="number" id="storagePolicyDays" min="0" max="3650" value="90"></label><button id="storageAddPolicy" type="button" class="button secondary">Добавить правило</button></div>
+            <div id="storagePolicyList" class="jv-next-result-list"></div><p id="storagePolicyStatus" class="jv-next-note" role="status"></p>
+          </section>
+          <div class="section-topline spaced"><div><h2>Проверка целостности видео</h2><p>Задачи выполняются фоновой очередью, оригиналы не изменяются</p></div><button class="quiet-link" type="button" data-goto="processing" data-processing-view="failed">Очередь →</button></div>
+          <div class="storage-verification surface"><div class="storage-verify-counts"><span>Проверено <strong id="storageVerified">—</strong></span><span>Базовая <strong id="storageBasic">—</strong></span><span>Ошибки <strong id="storageFailed">—</strong></span><span>Без проверки <strong id="storageUnchecked">—</strong></span></div>
+            <div class="storage-verify-action"><span class="field-note">Поставить до 20 непроверенных готовых записей в существующую очередь FFprobe/FFmpeg.</span><select id="storageVerifyMode" aria-label="Режим проверки"><option value="fast">Быстрая · FFprobe</option><option value="full">Полная · декодирование</option></select><button type="button" id="storageVerifyBatch" class="button secondary">Проверить 20 записей</button></div></div>
+          <div class="section-topline spaced"><div><h2>Очистка по правилам</h2><p>Автоочистка не затрагивает исходные видео или временные HLS-сегменты</p></div><button class="quiet-link" type="button" data-goto="settings">Изменить сроки →</button></div>
+          <div class="surface storage-cleaner"><div class="storage-cleaner-main"><div><strong>Предварительный просмотр</strong><p id="storageCleanupDetails" class="field-note">Проверка просроченной корзины и устаревших текстовых списков для объединения видео. По умолчанию автоматическое удаление отключено.</p></div><button class="button secondary" type="button" id="storagePreview">Рассчитать</button></div>
+            <div class="storage-confirm" id="storageConfirmRow" hidden><label class="checkbox-label"><input type="checkbox" id="storageConsent"><span>Понимаю, что содержимое корзины после очистки не восстановить через Jeyvo</span></label><button class="button danger-button" type="button" id="storageExecute" disabled>Удалить выбранное</button></div>
+          </div>
+          <p class="storage-disclaimer">Найденные видео без записи в каталоге, аварийные <code>.part</code>, исходные TS и незавершённые H.265 остаются нетронутыми. Для проверки воспроизведения воспользуйтесь действием «Проверить» у записи или очередью обработки.</p>
+          <div class="ux-section-heading ux-cleanup-heading"><h2>Обслуживание хранилища</h2><p>Удаление вынесено отдельно от восстановления и по умолчанию скрыто.</p></div>
+          <details class="surface jv-next-source-cleanup" id="sourceCleanupPanel"><summary><strong>Очистка исходных файлов</strong> · просмотреть план перед удалением</summary>
+            <p class="jv-next-note">В план допускаются только завершённые записи с подтверждённым полным декодированием, без пропусков и незавершённой обработки. Исходники с повреждениями остаются на месте.</p>
+            <div class="jv-next-toolbar"><label class="jv-next-consent"><input type="checkbox" id="sourceCleanupIgnoreRetention">Ручная очистка: не учитывать срок хранения (только полностью проверенные файлы)</label><button type="button" class="button secondary" id="sourceCleanupPreview">Показать список кандидатов</button></div><div class="jv-next-toolbar"><label class="jv-next-consent"><input type="checkbox" id="sourceCleanupConsent"> Я проверил перечень и согласен удалить исходники</label><button type="button" class="button danger-button" id="sourceCleanupGo" disabled>Удалить подтверждённые части</button></div>
+            <p id="sourceCleanupStatus" class="jv-next-note" role="status">Сначала нажмите «Показать список кандидатов». Никакие файлы не удаляются при просмотре.</p><div id="sourceCleanupList" class="jv-next-result-list"></div>
+          </details>
+          </div></details>
+        </section>
+        <section id="view-system" class="view" aria-label="Система" hidden>
+          <div class="page-heading"><div><h1>Система</h1><p id="sysUpdated" aria-live="polite">Загрузка показателей…</p></div><button class="button secondary" id="sysRefresh" type="button">Обновить</button></div>
+          <div class="system-summary" role="status"><span id="sysHealthDot" class="server-indicator"></span><strong id="sysHealth">Сервер работает</strong><span id="sysQueueHealth" class="system-summary-muted">Ожидание данных очереди</span><button type="button" class="quiet-link" data-goto="processing">Открыть очередь →</button></div>
+          <div class="system-panels">
+            <section class="system-panel" aria-label="Ресурсы приложения"><div class="system-panel-title"><h2>Приложение</h2><span>Текущая нагрузка</span></div>
+              <dl class="system-properties">
+                <div><dt>CPU Jeyvo</dt><dd id="sysCPU">—</dd></div>
+                <div class="meter-row"><dt><span>Нагрузка процессора</span></dt><dd><progress class="meter" aria-label="Нагрузка CPU" id="sysCPUBar" value="0" max="100"></progress></dd></div>
+                <div><dt>Память Go</dt><dd id="sysMemory">—</dd></div>
+                <div><dt>Логических ядер</dt><dd id="sysCores">—</dd></div>
+                <div><dt>Горутин</dt><dd id="sysGoroutines">—</dd></div>
+              </dl>
+              <p class="system-footnote">CPU — доля мощности всех ядер, используемая процессом. Память Go — размер занятой кучи, а не вся оперативная память компьютера.</p>
+            </section>
+            <section class="system-panel" aria-label="Запись и хранилище"><div class="system-panel-title"><h2>Запись и диск</h2><span>Данные в реальном времени</span></div>
+              <dl class="system-properties">
+                <div><dt>Скорость записи</dt><dd id="sysRecordingRate">—</dd></div>
+                <div><dt>Потоков записи</dt><dd id="sysRecordingChannels">—</dd></div>
+                <div><dt>Свободно на диске</dt><dd id="sysDisk">—</dd></div>
+              </dl>
+              <div class="system-disk-path"><span>Папка записей</span><code id="sysDiskPath">—</code></div>
+              <p class="system-footnote">Скорость — количество байтов видеопотока, записываемых в секунду. Свободное место относится к диску с папкой записей.</p>
+            </section>
+          </div>
+          <div class="section-topline spaced"><h2>Фоновые задачи</h2><button type="button" class="quiet-link" data-goto="processing">Открыть очередь →</button></div>
+          <div class="surface"><div class="job-summary">
+            <div><span>В очереди</span><strong id="sysQueuePending">—</strong></div>
+            <div><span>Выполняются</span><strong id="sysQueueRunning">—</strong></div>
+            <div><span>С ошибкой</span><strong id="sysQueueFailed">—</strong></div>
+          </div></div>
+
+        </section>
+        <section id="view-settings" class="view" aria-label="Настройки" hidden>
+          <div class="page-heading jv-settings-page-heading"><div><h1>Настройки</h1><p>Управление интерфейсом, трансляциями и доступом</p></div></div>
+          <form id="settingsForm" class="settings-layout">
+            <nav class="settings-index" aria-label="Разделы настроек" role="tablist" aria-orientation="vertical">
+              <span class="settings-index-group">Общие</span>
+              <button type="button" data-settings-target="settings-appearance">Оформление</button>
+              <button type="button" data-settings-target="settings-files">Файлы</button>
+              <button type="button" data-settings-target="settings-access">Доступ к панели</button>
+              <button type="button" data-settings-target="settings-updates">Обновления</button>
+              <span class="settings-index-group">Трансляции</span>
+              <button type="button" data-settings-target="settings-twitch">Аккаунт Twitch</button>
+              <button type="button" data-settings-target="settings-ads">Реклама Twitch</button>
+              <button type="button" data-settings-target="settings-video">Видео</button>
+              <button type="button" data-settings-target="settings-channels">Проверка каналов</button>
+              <button type="button" data-settings-target="settings-automation">Автоматизация</button>
+              <span class="settings-index-group">Интеграции и данные</span>
+              <button type="button" data-settings-target="settings-telegram">Telegram</button>
+              <button type="button" data-settings-target="settings-backups">Резервные копии</button>
+            </nav>
+            <div class="settings-main" role="group" aria-label="Параметры выбранного раздела">
+              <section class="settings-section" id="settings-appearance"><div class="settings-section-header"><div><h2>Оформление</h2><p>Настрой цветовую схему и плотность интерфейса под себя.</p></div></div>
+                <div class="jv-settings-preference">
+                  <div class="jv-settings-preference-description"><h3>Тема интерфейса</h3><p>Выбери готовую палитру. Можно сравнить тёмные и светлые варианты до применения.</p></div>
+                  <button type="button" class="jv-theme-current" id="openThemePicker" aria-haspopup="dialog" aria-controls="themePickerDialog">
+                    <span class="jv-theme-current-art" aria-hidden="true"><i></i><b></b><em></em></span>
+                    <span class="jv-theme-current-label"><strong id="currentThemeName">Graphite · тёмная</strong><small>Выбрать оформление</small></span>
+                    <span class="jv-theme-current-arrow" aria-hidden="true">⌄</span>
+                  </button>
+                </div>
+                <select id="themeSelect" aria-label="Тема интерфейса" hidden>
+                  <optgroup label="Новые"><option value="graphite">Graphite · тёмная</option><option value="graphite-light">Graphite · светлая</option></optgroup>
+                  <optgroup label="Обычные"><option value="system">Как в системе</option><option value="dark">Тёмная</option><option value="light">Светлая</option></optgroup>
+                  <optgroup label="Everforest"><option value="everforest-dark">Everforest · тёмная</option><option value="everforest-light">Everforest · светлая</option></optgroup>
+                  <optgroup label="Gruvbox"><option value="gruvbox-dark">Gruvbox · тёмная</option><option value="gruvbox-light">Gruvbox · светлая</option></optgroup>
+                  <optgroup label="Nord"><option value="nord">Nord · тёмная</option><option value="nord-light">Nord · светлая</option></optgroup>
+                  <optgroup label="Catppuccin"><option value="catppuccin">Catppuccin Mocha · тёмная</option><option value="catppuccin-light">Catppuccin Latte · светлая</option></optgroup>
+                  <optgroup label="Tokyo"><option value="tokyo-night">Tokyo Night · тёмная</option><option value="tokyo-night-light">Tokyo Day · светлая</option></optgroup>
+                </select>
+                <div class="jv-settings-preference jv-settings-density-row">
+                  <div class="jv-settings-preference-description"><h3>Плотность элементов</h3><p>Меняет расстояние между строками и элементами управления.</p></div>
+                  <div class="jv-density-choices" role="group" aria-label="Плотность интерфейса">
+                    <button type="button" data-density-choice="normal" aria-pressed="true"><span class="jv-density-icon" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>Обычная</strong><small>Комфортные отступы</small></span></button>
+                    <button type="button" data-density-choice="compact" aria-pressed="false"><span class="jv-density-icon jv-density-icon-compact" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>Компактная</strong><small>Больше информации</small></span></button>
+                  </div>
+                  <select id="densitySelect" aria-label="Плотность интерфейса" hidden><option value="normal">Обычная — свободнее и крупнее</option><option value="compact">Компактная — больше данных на экране</option></select>
+                </div>
+              </section>
+              <section class="settings-section" id="settings-updates">
+                <div class="settings-section-header"><div><h2>Обновления Jeyvo</h2><p>Проверка новых версий и установка проверенных пакетов из GitHub Releases.</p></div></div>
+                <div class="jv-update-summary">
+                  <div><span>Установленная версия</span><strong id="updateCurrent">—</strong></div>
+                  <div><span>Доступная версия</span><strong id="updateLatest">—</strong></div>
+                  <div><span>Сборка</span><strong id="updateEdition">—</strong></div>
+                </div>
+                <label class="checkbox-label jv-update-auto-pref" for="updateAutoDownload"><input id="updateAutoDownload" type="checkbox"><span>Автоматически скачивать новые версии после проверки</span></label>
+                <p class="jv-update-status" id="updateStatus" role="status" aria-live="polite">Получаем сведения…</p>
+                <progress id="updateProgress" max="100" value="0" hidden aria-label="Загрузка обновления"></progress>
+                <div class="jv-update-actions">
+                  <button type="button" id="updateCheck" class="button secondary">Проверить версию</button>
+                  <button type="button" id="updateDownload" class="button secondary" hidden>Скачать обновление</button>
+                  <button type="button" id="updateInstall" class="button" hidden>Установить обновление</button>
+                  <a id="updateSaveArchive" class="button secondary" href="/api/updates/file" download hidden>Сохранить проверенный архив</a>
+                  <a id="updateReleaseLink" class="quiet-link" href="https://github.com/0xDive/jeyvo/releases" target="_blank" rel="noopener noreferrer">Открыть GitHub Releases ↗</a>
+                </div>
+                <p class="field-note">Новые версии проверяются автоматически каждые 8 часов. Автоскачивание можно включить выше; установка всегда требует подтверждения и завершения активных задач. Загрузка проверяется по SHA-256 из описания релиза. Установка запускается только с локального компьютера и не прерывает активную запись или обработку видео.</p>
+                <p class="field-note" id="updateInstallHint">Windows: установщик перезапустит приложение. Linux-служба: обновление с откатом при ошибке. AppImage: замена после завершения процесса с сохранением предыдущей версии. macOS: откроется стандартный установщик PKG.</p>
+              </section>
+              <section class="settings-section" id="settings-files"><div class="settings-section-header"><div><h2>Файлы</h2></div></div>
+                <div class="field"><label for="recordingsDir">Корневая папка записей</label><input id="recordingsDir" type="text" required placeholder="Например: F:\Нарезки\исходники"><p class="field-note">Папки каналов и дат создаются автоматически. Не указывай здесь папку Неля или 2026-10-13.</p></div>
+                <div class="field-row"><div class="field"><label for="outputContainer">Формат готового файла</label><select id="outputContainer"><option value="mp4">MP4</option><option value="mov">MOV</option><option value="ts">TS (без перепаковки)</option></select></div></div>
+                <label class="checkbox-label" for="keepSourceTS"><input id="keepSourceTS" type="checkbox"><span>Сохранять исходные части (TS или fMP4)</span></label>
+                <p class="field-note">Тип исходника задаёт Twitch: поток может быть MPEG-TS (.ts) либо fragmented MP4 (.mp4). Переключатель не превращает fMP4 в TS. Для MP4/MOV исходные части сохраняются до явного ручного удаления после проверок. <button type="button" class="quiet-link" data-goto="integrity" data-open-cleanup="1">Открыть безопасную очистку →</button></p>
+                <div class="field"><label for="trashRetention">Автоочистка корзины</label><select id="trashRetention"><option value="0">Не удалять автоматически</option><option value="7">Через 7 дней</option><option value="30">Через 30 дней</option><option value="90">Через 90 дней</option></select><p class="field-note">Применяется только к файлам уже в корзине; новые записи не затрагиваются. Очистка проверяется при запуске и затем раз в 6 часов.</p></div>
+                <div class="field"><label for="scratchRetention">Очистка служебных списков</label><select id="scratchRetention"><option value="0">Отключена</option><option value="7">Через 7 дней</option><option value="30">Через 30 дней</option><option value="90">Через 90 дней</option></select><p class="field-note">Удаляются только старые служебные текстовые .jeyvo-concat-*.txt. Незавершённые видео, .part и файлы вне папки записей не затрагиваются.</p></div>
+                <p class="field-note">При ошибке обработки исходный файл не удаляется.</p><div class="field"><label for="minFreeGB">Резерв свободного места (ГиБ)</label><input id="minFreeGB" type="number" min="0" max="1024" value="2"><p class="field-note">При нехватке места запись останавливается без удаления сохранённых частей. Ноль отключает проверку.</p></div>
+              </section>
+              <section class="settings-section" id="settings-access" aria-labelledby="remoteAccessHeading">
+                <div class="settings-section-header"><div><h2 id="remoteAccessHeading">Доступ к веб-панели</h2><p>По умолчанию доступен только этот компьютер. Внешнее подключение включается отдельно и требует ключ.</p></div><span id="remoteAccessBadge" class="inline-status">Локально</span></div>
+                <div class="field"><label for="remoteAccessMode">Режим подключения</label>
+                  <select id="remoteAccessMode">
+                    <option value="local">Только этот компьютер · рекомендовано</option>
+                    <option value="proxy">Cloudflare Tunnel / Tailscale Serve</option>
+                    <option value="tailscale">Tailscale · прямое подключение по VPN-IP</option>
+                  </select>
+                  <p class="field-note">Локальная панель всегда остаётся на 127.0.0.1:8765. Защищённый удалённый порт используется только при включении.</p>
+                </div>
+                <div id="remoteAccessOptions" hidden>
+                  <div class="field-row remote-access-fields">
+                    <div class="field"><label for="remoteAccessPort">Защищённый порт</label><input id="remoteAccessPort" type="number" min="1024" max="65535" value="8766"></div>
+                    <div class="field" id="remoteOriginField"><label for="remoteAccessOrigin">Публичный HTTPS-адрес</label><input id="remoteAccessOrigin" type="url" placeholder="https://example.com" maxlength="256" spellcheck="false" autocomplete="url"></div>
+                    <div class="field" id="remoteTailscaleField" hidden><label for="remoteTailscaleIP">Tailscale IPv4 (необязательно)</label><input id="remoteTailscaleIP" type="text" placeholder="Определить автоматически · 100.x.x.x" spellcheck="false" autocomplete="off"></div>
+                  </div>
+                  <p class="field-note" id="remoteAccessInstructions"></p>
+                  <div class="remote-access-key-box">
+                    <div class="remote-access-key-top"><div><strong>Ключ удалённого доступа</strong><p class="field-note" id="remoteKeyStatus">Ключ ещё не создан</p></div><div class="remote-access-actions"><button type="button" class="button secondary" id="remoteKeyRotate">Создать ключ</button><button type="button" class="button secondary" id="remoteKeyRevoke">Отозвать</button></div></div>
+                    <div id="remoteKeyReveal" hidden><label for="remoteKeyValue">Скопируй сейчас — после обновления страницы ключ не показывается повторно</label><div class="remote-key-copy"><input id="remoteKeyValue" type="text" readonly autocomplete="off" spellcheck="false"><button class="button secondary" type="button" id="remoteKeyCopy">Копировать</button></div></div>
+                    <p class="field-note">В браузере удалённого компьютера: логин <code>jeyvo</code>, пароль — этот ключ. Он не включается в URL, отчёты, журнал или резервные копии. Замена ключа прекращает действие старого.</p>
+                  </div>
+                </div>
+                <div class="remote-access-status" id="remoteAccessStatus" role="status">Локальный доступ включён. Внешний доступ закрыт.</div>
+                <div class="remote-activity" id="remoteActivityPanel">
+                  <div class="remote-activity-head"><strong>Удалённые подключения</strong><button type="button" class="button secondary" id="remoteActivityRefresh">Обновить</button></div>
+                  <p class="field-note" id="remoteActivitySummary">Данные появятся после загрузки.</p>
+                  <div id="remoteActivityEvents" class="remote-activity-events"></div>
+                  <p class="field-note">Это история запросов с момента запуска, не список активных сессий. Cloudflare/Tailscale Serve не передают проверенный IP посетителя в этот журнал. Для отзыва доступа замени ключ.</p>
+                </div>
+                <p class="field-note">Для Cloudflare рекомендуется дополнительно включить Cloudflare Access. Не направляй туннель на локальный порт 8765 и не перенаправляй порты роутера без необходимости.</p>
+              </section>
+              <section class="settings-section" id="settings-twitch" aria-labelledby="twitchAccountHeading">
+                <div class="settings-section-header"><div><h2 id="twitchAccountHeading">Аккаунт Twitch</h2><p>Управление доступом к записи эфиров, мгновенным событиям и архиву чата</p></div></div>
+                <div class="twitch-connection-heading"><div><h3>Запись Twitch (HLS)</h3><p class="field-note">Сессия браузера для доступа к трансляциям. Не заменяет официальный OAuth EventSub.</p></div><span id="twitchAccountBadge" class="inline-status">Не подключён</span></div>
+                <div class="twitch-account-panel">
+                  <div><strong id="twitchAccountName">Аккаунт не подключён</strong><p id="twitchAccountDetail" class="field-note">Записи выполняются без авторизации.</p></div>
+                  <div class="twitch-account-actions">
+                    <select id="twitchLoginBrowser" aria-label="Браузер для входа Twitch">
+                      <option value="auto">Автоматически</option>
+                      <option value="zen">Zen</option>
+                      <option value="firefox">Firefox</option>
+                      <option value="chrome">Chrome</option>
+                      <option value="edge">Edge</option>
+                      <option value="chromium">Chromium</option>
+                    </select>
+                    <button class="button secondary" id="twitchBrowserLogin" type="button">Войти в Twitch</button>
+                    <button class="button secondary" id="twitchCancelLogin" type="button" hidden>Отменить</button>
+                    <button class="button secondary" id="twitchLogout" type="button" hidden>Отключить</button>
+                  </div>
+                </div>
+                <div class="twitch-integrity-row">
+                  <div><strong>Zen / Firefox — текущий профиль</strong><p class="field-note">Вход без нового профиля через расширение Jeyvo Twitch Login. Нажмите «Код привязки» и вставьте его в расширении.</p></div>
+                  <button class="button secondary" id="twitchPair" type="button">Код привязки</button>
+                </div>
+                <div class="twitch-token-row" id="twitchPairRow" hidden><input id="twitchPairCode" type="text" readonly aria-label="Одноразовый код привязки"><button class="button secondary" id="twitchCopyPair" type="button">Скопировать</button></div>
+                <details class="twitch-manual" id="twitchManual">
+                  <summary>Подключить сессию вручную</summary>
+                  <p class="field-note">Войдите на <a href="https://www.twitch.tv" target="_blank" rel="noopener noreferrer">twitch.tv</a> в браузере. Для ручного подключения нужен <code>auth-token</code> из cookies <code>twitch.tv</code> (не API-токен). В Zen и Firefox: F12 → Хранилище → Куки → twitch.tv. Не пересылайте токен. При обычном входе через кнопку это не требуется.</p>
+                  <div class="twitch-token-row"><input id="twitchSessionToken" type="password" autocomplete="off" spellcheck="false" placeholder="Токен сессии twitch.tv" aria-label="Токен сессии Twitch" maxlength="256"><button class="button secondary" id="twitchImport" type="button">Подключить</button></div>
+                </details>
+                <div class="twitch-integrity-row">
+                  <div><strong>Client-Integrity</strong><p id="twitchIntegrityStatus" class="field-note">Не получен</p></div>
+                  <button class="button secondary" id="twitchRefreshIntegrity" type="button">Обновить</button>
+                </div>
+                <p class="field-note">Для входа можно использовать Zen и Firefox через WebDriver BiDi. Для отдельного обновления Client-Integrity пока по-прежнему требуется Chrome, Edge или Chromium. Запись HLS остаётся на Go. Подписка Turbo или подписка на канал может влиять на наличие рекламы.</p>
+                <p class="field-note">Локальная сессия и Client-Integrity содержат секретные токены аккаунта. Не пересылайте их другим людям.</p>
+                <div class="eventsub-settings" aria-label="Twitch EventSub">
+                  <div class="twitch-connection-heading"><div><h3>EventSub и архив чата</h3><p class="field-note">Официальный OAuth для мгновенных событий и чтения чата.</p></div><span id="eventSubState" class="inline-status">Не подключён</span></div>
+                  <div class="eventsub-health" role="status" aria-live="polite" aria-atomic="true">
+                    <div><span>Авторизация OAuth</span><strong id="eventSubAuthStatus">Не выполнена</strong></div>
+                    <div><span>Подписки EventSub</span><strong id="eventSubSubscriptions">0 активных</strong></div>
+                    <div><span>Последнее подключение</span><strong id="eventSubLastConnected">—</strong></div>
+                    <div><span>Сигнал от Twitch</span><strong id="eventSubLastHeartbeat">—</strong></div>
+                    <div><span>Запись чата (IRC)</span><strong id="eventSubChatArchive">Нет активных записей</strong></div>
+                  </div>
+                  <p class="field-note" id="eventSubChatDescription">Статус архива чата независим от состояния EventSub.</p>
+                  <p class="field-note">Отдельная авторизация Twitch OAuth: обычная сессия записи HLS здесь не подходит. Создайте бесплатное Public-приложение на dev.twitch.tv и укажите его Client ID. Для Public Device Flow Twitch ограничивает жизнь refresh token: после 30 дней может потребоваться повторное подтверждение.</p>
+                  <div class="field"><label for="eventSubClientID">Client ID приложения Twitch</label><input id="eventSubClientID" type="text" autocomplete="off" spellcheck="false" placeholder="Client ID"></div>
+                  <div class="action-inline"><button class="button secondary" type="button" id="eventSubConnect">Подключить EventSub</button><button class="quiet-link" type="button" id="eventSubDisconnect" hidden>Отключить</button></div>
+                  <div class="eventsub-activate" id="eventSubActivate" hidden><p>Откройте <a href="https://www.twitch.tv/activate" rel="noopener noreferrer" target="_blank">twitch.tv/activate</a> и введите код:</p><strong id="eventSubCode"></strong><button class="quiet-link" id="eventSubCopyCode" type="button">Скопировать код</button></div>
+                  <p class="field-note" id="eventSubDescription">При запуске Jeyvo проверяет сохранённый OAuth и автоматически обновляет токен при HTTP 401. Сессия HLS не меняется.</p>
+                </div>
+              </section>
+              <section class="settings-section" id="settings-ads"><div class="settings-section-header"><div><h2>Реклама Twitch</h2></div></div>
+                <label class="checkbox-label" for="twitchSkipAds"><input id="twitchSkipAds" type="checkbox"><span>Пропускать рекламу Twitch</span></label>
+                <p class="field-note">Приложение пропускает помеченные Twitch рекламные сегменты. Видео, недоступное во время рекламы, восстановить нельзя.</p>
+              </section>
+              <section class="settings-section" id="settings-video"><div class="settings-section-header"><div><h2>Обработка видео</h2></div></div>
+                <div class="field"><label for="videoMode">После завершения эфира</label><select id="videoMode"><option value="copy">Сохранить исходное качество</option><option value="h264">Перекодировать в H.264 (GPU)</option><option value="hevc">Перекодировать в H.265 (GPU)</option></select></div>
+                <div class="field"><label for="verifyMode">Проверка готового видео</label><select id="verifyMode"><option value="fast">Быстрая — структура и FFprobe</option><option value="full">Полная — декодирование FFmpeg</option></select><p class="field-note">Полная проверка может занять много времени, но не останавливает мониторинг эфиров.</p></div>
+                <div class="field"><label for="gpuBackend">Кодировщик</label><select id="gpuBackend"><option value="auto">Автовыбор</option><option value="nvenc">NVIDIA NVENC</option><option value="videotoolbox">Apple VideoToolbox</option></select></div><div class="field"><label for="encodeProfile">Скорость кодирования</label><select id="encodeProfile"><option value="fast">Быстро · немного больше размер</option><option value="balanced">Сбалансированно</option><option value="quality">Максимальное качество · медленнее</option></select></div><div class="field"><label><input id="hardwareDecode" type="checkbox"> Пробовать аппаратное декодирование</label><p class="field-note">Для NVENC/VideoToolbox; обработка кадров и фильтры могут по-прежнему использовать CPU. Если драйвер не поддерживает декодирование, процесс завершится с ошибкой, исходники сохранятся.</p></div>
+                <div class="hardware-info"><span class="hardware-dot"></span><div><strong>Доступные кодировщики</strong><p id="gpuCapabilities">Проверка FFmpeg…</p></div><button class="quiet-link" id="refreshGPU" type="button">Обновить</button></div>
+                <p class="field-note">Для перекодирования требуется FFmpeg и поддерживаемая видеокарта. Если обработка не удастся, исходный TS сохранится.</p>
+              </section>
+              <section class="settings-section" id="settings-channels"><div class="settings-section-header"><div><h2>Проверка каналов</h2><p>Тайминги проверки эфира. Авторизация EventSub и чата находится в разделе «Аккаунт Twitch».</p></div><button class="quiet-link" type="button" data-settings-jump="settings-twitch">Перейти к подключению →</button></div>
+                <div class="field-grid"><div class="field"><label for="pollInterval">Проверять каждые (сек.)</label><input id="pollInterval" type="number" min="5" max="300" required></div><div class="field"><label for="endGrace">Ожидание завершения эфира (сек.)</label><input id="endGrace" type="number" min="10" max="1800" required></div><div class="field"><label for="stallTimeout">Ожидание видео (сек.)</label><input id="stallTimeout" type="number" min="15" max="1800" required></div><div class="field"><label for="maxUncertain">Нет данных до остановки (сек.)</label><input id="maxUncertain" type="number" min="30" max="7200" required></div></div>
+              </section>
+              <section class="settings-section" id="settings-automation"><div class="settings-section-header"><div><h2>Автоматизация захвата</h2><p>Общий лимит относится только к одновременному скачиванию эфиров; FFmpeg и мониторинг работают отдельно.</p></div></div>
+                <div class="field-grid"><div class="field"><label for="maxConcurrentCaptures">Максимум одновременных записей</label><input id="maxConcurrentCaptures" type="number" min="0" max="32" value="0"><p class="field-note">0 — без ограничений. При уменьшении лимита действующие записи не прерываются; новые ожидают свободного слота.</p></div>
+                <div class="field"><label>Сейчас</label><div class="automation-live" id="captureLimitStatus" aria-live="polite">Нет активных захватов</div><p class="field-note">Приоритеты и недельное расписание задаются в окне редактирования каждого канала.</p></div></div>
+                <p class="field-note">Отключение канала вручную всегда имеет приоритет. Расписание проверяется по указанному часовому поясу (IANA), а при его отсутствии — по времени компьютера.</p>
+              </section>
+              <section class="settings-section" id="settings-telegram"><div class="settings-section-header"><div><h2>Уведомления в Telegram</h2></div><span class="inline-status" id="telegramState">Не настроен</span></div>
+                <div class="field"><label for="telegramToken">Токен бота</label><input id="telegramToken" type="password" autocomplete="off" placeholder="Токен BotFather"><p class="field-note">Оставьте поле пустым, чтобы сохранить текущий токен.</p></div>
+                <div class="field"><label for="telegramChat">ID чата</label><input id="telegramChat" type="text" autocomplete="off" placeholder="123456789 или -100…"></div>
+                <div class="action-inline"><button class="quiet-link" id="testTelegram" type="button">Отправить тестовое сообщение</button><button class="quiet-link danger-text" id="clearTelegram" type="button">Удалить токен</button></div>
+                <div class="section-topline spaced"><h3>Правила уведомлений</h3><span class="toolbar-note">Отправка через существующую очередь Telegram</span></div>
+                <div class="alerts-rules-grid" role="group" aria-label="Правила уведомлений">
+                  <label class="checkbox-label"><input id="notifyStart" type="checkbox"><span>Начало записи</span></label>
+                  <label class="checkbox-label"><input id="notifyEnd" type="checkbox"><span>Завершение записи</span></label>
+                  <label class="checkbox-label"><input id="notifyReconnect" type="checkbox"><span>Обрыв и переподключение</span></label>
+                  <label class="checkbox-label"><input id="notifyRecovery" type="checkbox"><span>Успешное восстановление</span></label>
+                  <label class="checkbox-label"><input id="notifyMissing" type="checkbox"><span>Пропущенные HLS-сегменты</span></label>
+                  <label class="checkbox-label"><input id="notifyDisk" type="checkbox"><span>Нехватка свободного места</span></label>
+                  <label class="checkbox-label"><input id="notifyProcessing" type="checkbox"><span>Результат обработки видео</span></label>
+                  <label class="checkbox-label"><input id="notifyProbe" type="checkbox"><span>Три ошибки проверки эфира подряд</span></label>
+                </div>
+                <div class="field-grid">
+                  <div class="field"><label for="notifyCooldown">Пауза между одинаковыми событиями (мин.)</label><input id="notifyCooldown" type="number" min="1" max="1440" value="15"><p class="field-note">Ограничение действует отдельно для каждого типа события и записи, сохраняется при перезапуске.</p></div>
+                  <div class="field"><label for="notifyDiskGB">Предупреждать о диске при (ГиБ)</label><input id="notifyDiskGB" type="number" min="0" max="1024" value="5"><p class="field-note">Ноль отключает проверку. Повторное предупреждение — только после освобождения места ещё на 1 ГиБ сверх порога.</p></div>
+                </div>
+                <p class="field-note">По умолчанию новые типы оповещений выключены, кроме контроля диска; уведомления о начале и конце записи сохранены. Настройка Telegram каждого канала имеет приоритет. Уведомления не останавливают захват видео.</p>
+                <div class="section-topline spaced"><h3>Последние уведомления</h3><div class="ux-alert-toolbar"><button type="button" class="quiet-link" data-goto="activity">Журнал событий</button><button type="button" class="quiet-link" id="refreshAlerts">Обновить</button></div></div>
+                <div class="surface"><div class="table-scroll"><table class="data-table compact-table"><thead><tr><th>Событие</th><th>Канал</th><th>Дата</th><th>Доставка</th></tr></thead><tbody id="alertHistoryRows"><tr><td class="empty" colspan="4">Нет событий</td></tr></tbody></table></div></div>
+                <div class="ux-alert-foot"><p class="field-note" id="alertHistoryStatus" role="status" aria-live="polite"></p><button type="button" class="button secondary" id="alertShowMore" aria-controls="alertHistoryRows" hidden>Показать ещё</button></div>
+              </section>
+              <section class="settings-section" id="settings-backups" aria-labelledby="backupHeading">
+                <div class="settings-section-header"><div><h2 id="backupHeading">Резервные копии</h2><p>Перенос каналов и истории между установками Jeyvo</p></div></div>
+                <div class="surface backup-surface" aria-label="Автоматические резервные копии">
+                  <div class="section-topline"><h3>Автоматическое резервирование</h3><button id="backupRunNow" class="button secondary" type="button">Создать сейчас</button></div>
+                  <p class="field-note">Копии сохраняются в <code>data-dir/backups</code> на этом компьютере, пока приложение запущено. Расписание использует местное время сервера: <span id="backupTimezone">—</span>. По умолчанию выключено.</p>
+                  <label class="checkbox-label"><input id="backupAutoEnabled" type="checkbox"><span>Включить копирование по расписанию</span></label>
+                  <div class="field-grid backup-auto-grid">
+                    <div class="field"><label for="backupFrequency">Частота</label><select id="backupFrequency"><option value="daily">Ежедневно</option><option value="weekly">Еженедельно</option></select></div>
+                    <div class="field" id="backupWeeklyField" hidden><label for="backupWeekday">День недели</label><select id="backupWeekday"><option value="1">Понедельник</option><option value="2">Вторник</option><option value="3">Среда</option><option value="4">Четверг</option><option value="5">Пятница</option><option value="6">Суббота</option><option value="0">Воскресенье</option></select></div>
+                    <div class="field"><label for="backupHour">Часы</label><input id="backupHour" type="number" min="0" max="23" value="3"></div>
+                    <div class="field"><label for="backupMinute">Минуты</label><input id="backupMinute" type="number" min="0" max="59" value="0"></div>
+                    <div class="field"><label for="backupKeep">Автоматических поколений</label><input id="backupKeep" type="number" min="2" max="30" value="7"></div>
+                  </div>
+                  <div class="section-topline spaced"><h3>Шифрование и вторая копия</h3></div>
+                  <label class="checkbox-label"><input id="backupEncrypt" type="checkbox"><span>Шифровать новые архивы (AES-256-GCM; формат .jvbak)</span></label>
+                  <p class="field-note" id="backupKeyStatus">Проверка наличия ключа…</p>
+                  <p class="field-note">Ключ вводится только на самом сервере: переменная <code>JEYVO_BACKUP_PASSPHRASE</code> или путь <code>JEYVO_BACKUP_PASSPHRASE_FILE</code> (защищённый файл 0600). Он не хранится в настройках и не передаётся из браузера. При потере ключа восстановить .jvbak невозможно.</p>
+                  <div class="field-grid backup-auto-grid">
+                    <div class="field"><label for="backupMirrorDirectory">Копия на другой диск (полный путь)</label><input id="backupMirrorDirectory" type="text" maxlength="4096" placeholder="/mnt/backup/jeyvo или D:\Backups" autocomplete="off"><p class="field-note">Каталог должен быть вне папки данных. Копия публикуется без перезаписи и сверяется по SHA-256.</p></div>
+                    <div class="field"><label for="backupWebDAVURL">WebDAV — URL существующей папки</label><input id="backupWebDAVURL" type="url" maxlength="2048" placeholder="https://cloud.example/remote.php/dav/files/user/Jeyvo/" autocomplete="off" spellcheck="false"><p class="field-note">Только HTTPS и только зашифрованные копии. Требуются переменные <code>JEYVO_BACKUP_WEBDAV_USER</code> и <code>JEYVO_BACKUP_WEBDAV_PASSWORD</code>.</p></div>
+                  </div>
+                  <p class="field-note" id="backupWebDAVStatus" role="status"></p>
+                  <label class="checkbox-label"><input id="backupNotifyFailure" type="checkbox" checked><span>Уведомлять в Telegram об ошибке автоматического копирования (если Telegram настроен)</span></label>
+                  <div class="action-inline"><button id="backupAutoSave" class="button primary" type="button">Сохранить расписание</button><button id="backupAutoRefresh" class="button secondary" type="button">Обновить состояние</button></div>
+                  <p id="backupAutomationStatus" class="field-note" role="status" aria-live="polite">Загрузка расписания…</p>
+                  <p class="field-note">После создания ZIP или зашифрованного .jvbak выполняется проверка SHA-256 и пробное восстановление истории в отдельную временную папку. Удаляются только старые локальные автоматические архивы сверх лимита после успешной проверки вторых копий. Удалённые копии автоматически не удаляются; ручные копии не удаляются.</p>
+                </div>
+                <div class="surface backup-surface">
+                  <div class="section-topline"><h3>Локальные архивы</h3><span class="field-note" id="backupArchiveCount"></span></div>
+                  <div class="table-scroll"><table class="data-table compact-table"><thead><tr><th>Архив</th><th>Создан</th><th>Размер</th><th class="right">Действия</th></tr></thead><tbody id="backupArchiveRows"><tr><td colspan="4" class="empty">Загрузка…</td></tr></tbody></table></div>
+                  <div class="section-topline spaced"><h3>Последние операции</h3></div>
+                  <div class="table-scroll"><table class="data-table compact-table"><thead><tr><th>Когда</th><th>Действие</th><th>Результат</th></tr></thead><tbody id="backupAttemptRows"><tr><td colspan="3" class="empty">Нет операций</td></tr></tbody></table></div>
+                </div>
+                <div class="surface backup-surface" aria-label="Резервирование медиатеки">
+                  <div class="section-topline"><h3>Медиатека · инкрементальные копии</h3><button type="button" class="button secondary" id="mediaBackupRefresh">Обновить</button></div>
+                  <p class="field-note">Видео, H.265-версии, чат и маркеры записей. Файлы делятся на блоки по 4 МиБ; неизменившиеся блоки используются повторно. Активные записи не включаются.</p>
+                  <div class="field"><label for="mediaBackupRepository">Отдельный каталог для медиакопий (полный путь на сервере)</label><input id="mediaBackupRepository" type="text" maxlength="4096" autocomplete="off" placeholder="/mnt/other-drive/jeyvo-media или D:\Archive\Jeyvo"><p class="field-note">Каталог должен находиться вне папки данных и вне всех папок записей. Желательно другой физический диск.</p></div>
+                  <div class="section-topline spaced"><h3>Автоматизация и защита</h3></div>
+                  <div class="form-grid compact-form-grid">
+                    <label class="checkbox-label"><input id="mediaBackupEnabled" type="checkbox"><span>Создавать снимки по расписанию</span></label>
+                    <label class="checkbox-label"><input id="mediaBackupEncrypt" type="checkbox"><span>Шифровать блоки и манифесты (новый репозиторий)</span></label>
+                    <div class="field"><label for="mediaBackupFrequency">Частота</label><select id="mediaBackupFrequency"><option value="daily">Каждый день</option><option value="weekly">Раз в неделю</option></select></div>
+                    <div class="field"><label for="mediaBackupWeekday">День недели</label><select id="mediaBackupWeekday"><option value="1">Пн</option><option value="2">Вт</option><option value="3">Ср</option><option value="4">Чт</option><option value="5">Пт</option><option value="6">Сб</option><option value="0">Вс</option></select></div>
+                    <div class="field"><label for="mediaBackupHour">Час (время сервера)</label><input id="mediaBackupHour" type="number" min="0" max="23" value="3"></div>
+                    <div class="field"><label for="mediaBackupMinute">Минута</label><input id="mediaBackupMinute" type="number" min="0" max="59" value="0"></div>
+                    <div class="field"><label for="mediaBackupKeep">Автоматических поколений (2–30)</label><input id="mediaBackupKeep" type="number" min="2" max="30" value="7"></div>
+                  </div>
+                  <p class="field-note" id="mediaBackupKeyStatus">Проверка доступности ключа…</p>
+                  <div class="field"><label for="mediaBackupWebDAV">WebDAV, HTTPS (необязательно)</label><input id="mediaBackupWebDAV" type="url" maxlength="2048" placeholder="https://cloud.example/remote.php/dav/files/user/JeyvoMedia"><p class="field-note">Используется только с шифрованием. Логин, пароль и ключ задаются на машине сервера в переменных окружения, не в браузере.</p></div>
+                  <div class="action-inline"><button type="button" id="mediaBackupSave" class="button secondary">Сохранить параметры</button><button type="button" id="mediaBackupRun" class="button primary">Создать снимок</button></div>
+                  <p class="field-note"><strong>Важно:</strong> старые репозитории 4.18 НЕ зашифрованы. Чтобы включить AES-GCM, создайте новый пустой каталог и отдельно сохраните ключ восстановления. Ротация затрагивает только снимки автоматического планировщика.</p>
+                  <p class="field-note" id="mediaBackupStatus" role="status" aria-live="polite">Получение состояния…</p>
+                  <div class="table-scroll"><table class="data-table compact-table"><thead><tr><th>Создан</th><th>Записей</th><th>Файлов / объём</th><th class="right">Действие</th></tr></thead><tbody id="mediaBackupRows"><tr><td colspan="4" class="empty">Нет снимков</td></tr></tbody></table></div>
+                  <div class="section-topline spaced"><h3>Очистка неиспользуемых блоков</h3></div>
+                  <div class="action-inline"><button type="button" id="mediaBackupGCPreview" class="button secondary">Рассчитать очистку</button><button type="button" id="mediaBackupGCApply" class="button danger" disabled>Подтвердить удаление блоков</button></div>
+                  <p class="field-note" id="mediaBackupGCInfo">Оригиналы и сами снимки не удаляются. После расчёта подтверждение действует 2 минуты.</p>
+                  <p class="field-note">Полное восстановление выполняется только при остановленном сервере, в новые пустые каталоги. После проверки снимка запустите команду:</p>
+                  <pre class="backup-command">jeyvo --data-dir /path/to/new-data --media-restore /path/to/repository --media-snapshot media-YYYYMMDDTHHMMSSZ-xxxxxxxxxxxxxxxx.json --media-output /path/to/new-recordings</pre>
+                </div>
+                <div class="surface backup-surface">
+                  <h3>Создать копию</h3>
+                  <p class="field-note">В ZIP войдут все каналы, папки, сохранённые представления, расписания, настройки и полная история записей. Видео, чат, маркеры, очередь, Telegram-токен и авторизация Twitch в ZIP <strong>не входят</strong>.</p>
+                  <div class="action-inline"><a href="/api/backups/export" class="button secondary" id="backupDownload" download="jeyvo-metadata-backup.zip">Скачать обычный ZIP</a><a href="/api/backups/export?encrypted=1" class="button secondary" id="backupDownloadSealed" download="jeyvo-metadata-backup.jvbak">Скачать зашифрованный .jvbak</a></div>
+                  <p class="field-note">Архив может содержать адреса источников с приватными параметрами, имена каналов и пути к файлам. Храните его как личные данные.</p>
+                </div>
+                <div class="surface backup-surface">
+                  <h3>Импорт настроек из ZIP</h3>
+                  <label for="backupFile" class="field-note">Выберите ZIP или зашифрованный .jvbak (не более 80 МиБ)</label>
+                  <input id="backupFile" type="file" accept=".zip,.jvbak,application/zip,application/octet-stream" aria-label="Резервная копия Jeyvo">
+                  <div class="action-inline"><button id="backupPreview" class="button secondary" type="button">Проверить архив</button></div>
+                  <p id="backupStatus" class="field-note" role="status" aria-live="polite">Архив пока не выбран</p>
+                  <div id="backupConfirm" class="backup-confirm" hidden>
+                    <div class="section-topline"><h3>Предварительный просмотр</h3></div>
+                    <p id="backupSummary" class="field-note"></p>
+                    <p class="field-note">При применении заменятся каналы, папки, виды, расписания и общие настройки. История записей, медиа, текущая папка записей и сохранённые токены не изменятся.</p>
+                    <label class="checkbox-label"><input type="checkbox" id="backupAcknowledged"><span>Подтверждаю замену текущих каналов и настроек</span></label>
+                    <button id="backupApply" class="button primary" type="button" disabled>Импортировать настройки</button>
+                  </div>
+                </div>
+                <div class="surface backup-surface">
+                  <h3>Восстановление всей истории после переустановки</h3>
+                  <p class="field-note">Для полного восстановления завершите работу приложения и выполните команду в терминале с <strong>новой пустой папкой данных</strong>. Веб-панель не перезаписывает историю работающего сервера.</p>
+                  <pre class="backup-command">jeyvo --data-dir /path/to/new-data --backup-restore /path/to/backup.zip</pre>
+                  <p class="field-note">На Windows используйте <code>Jeyvo.exe</code> и абсолютные пути Windows. После переноса на другой компьютер проверьте папку записей. Видеофайлы переносятся отдельно.</p>
+                </div>
+              </section>
+              <div class="settings-actions" id="settingsSaveBar"><button class="button primary" type="submit" id="saveSettings">Сохранить изменения</button><span id="settingsSaveHint" role="status">Параметры этого раздела применяются после сохранения.</span></div>
+            </div>
+          </form>
+        </section>
+
+        <section id="view-watch" class="view jv-player-page" aria-label="Просмотр записи и чата" hidden>
+          <div id="videoDialog" class="jv-player-screen">
+    <header class="jv-player-header" aria-label="Навигация просмотра">
+      <div class="jv-player-breadcrumb"><button id="closeVideo" type="button" class="quiet-link jv-player-back" aria-label="Вернуться к медиатеке">← Записи</button><span aria-hidden="true">/</span><span>Просмотр</span></div>
+      <div class="video-dialog-actions"><select id="videoMarkers" aria-label="Перейти к маркеру" hidden><option value="">Перейти к маркеру…</option></select><button type="button" id="playerTheater" class="button secondary" aria-pressed="false" title="Широкий режим просмотра">Широкий экран</button><button type="button" id="playerChatToggle" class="button secondary" aria-pressed="true" title="Показать или скрыть панель чата">Скрыть чат</button><button type="button" id="playerCopyLink" class="button secondary" title="Скопировать прямую ссылку на запись">Ссылка</button></div>
+    </header>
+    <p id="playerPageStatus" class="jv-player-page-status" role="status" hidden></p>
+    <div id="playerDVRPanel" class="jv-next-dvr" hidden><span class="jv-next-live-dot" aria-hidden="true"></span><span id="playerDVRState" role="status">Подготовка DVR…</span><button class="button secondary" type="button" id="playerDVRRefresh">Обновить запись</button><button class="button primary" type="button" id="playerDVRLive">К последним кадрам</button></div>
+    <div class="jv-player-layout">
+      <div class="jv-player-main">
+        <section class="jv-player-video-wrap" aria-label="Видеоплеер">
+          <div id="playerStage" class="jv-player-stage" tabindex="-1" aria-label="Видео: клик — пауза, двойной клик — полный экран">
+            <video id="videoPlayer" preload="metadata" playsinline aria-label="Видео записи"></video>
+            <button id="playerBigPlay" type="button" class="jv-player-center-play" aria-label="Воспроизвести запись"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+            <p id="playerVideoError" class="jv-player-video-error" role="alert" hidden></p>
+            <div class="jv-player-controls">
+            <label class="jv-player-progress-label" for="playerSeek"><span class="sr-only">Перемотка видео</span></label>
+            <div class="jv-player-seek-track"><input id="playerSeek" type="range" min="0" max="100000" value="0" step="1" aria-label="Перемотка видео"><div id="playerGapTicks" class="jv-player-gap-ticks" aria-label="Разрывы записи" hidden></div><output id="playerSeekPreview" class="jv-player-seek-preview" for="playerSeek" hidden><div id="playerSeekSprite" class="jv-player-seek-sprite" role="img" aria-label="Предпросмотр кадра" hidden></div><img id="playerSeekThumb" alt="Приблизительный кадр записи" width="208" height="117" hidden><span id="playerSeekPreviewTime">00:00</span></output></div>
+            <div class="jv-player-control-row">
+              <div class="jv-player-control-group jv-player-control-group-primary">
+                <button type="button" id="playerPlay" class="jv-player-icon" aria-label="Воспроизвести" title="Воспроизвести / пауза (Пробел / K)" data-playing="false"><svg class="jv-player-svg jv-player-svg-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="jv-player-svg jv-player-svg-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+                <button type="button" id="playerMute" class="jv-player-icon" aria-label="Выключить звук" title="Звук (M)" data-muted="false"><svg class="jv-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path class="jv-player-svg-unmuted" d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path class="jv-player-svg-muted" d="m16 9 5 6m0-6-5 6"/></svg></button>
+                <input id="playerVolume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Громкость">
+                <span id="playerClock" class="jv-player-clock">00:00 / 00:00</span>
+              </div>
+              <div class="jv-player-control-group jv-player-control-group-secondary">
+                <label for="playerQuality" class="sr-only">Качество видео</label><select id="playerQuality" aria-label="Качество"><option value="original">Исходное</option></select>
+                <label for="playerSpeed" class="sr-only">Скорость воспроизведения</label><select id="playerSpeed" aria-label="Скорость"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option></select>
+                <button type="button" id="playerPiP" class="jv-player-icon" title="Картинка в картинке" aria-label="Картинка в картинке"><svg class="jv-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="11" y="11" width="8" height="6" rx="1"/></svg></button>
+                <button type="button" id="playerFullscreen" class="jv-player-icon" title="Полный экран (F)" aria-label="Полный экран"><svg class="jv-player-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+              </div>
+            </div>
+            </div>
+          </div>
+        </section>
+        <section class="jv-player-stream-info" aria-label="Название и информация о стриме">
+          <h1 id="videoDialogTitle">Запись</h1>
+          <div id="playerRecordMeta" class="jv-player-subtitle"></div>
+        </section>
+        <details id="playerDiagnostics" class="jv-player-diagnostics" hidden>
+          <summary><span id="playerDiagnosticSummary">Сведения о файле и захвате</span><span class="jv-player-diagnostics-hint">Техническая информация</span></summary>
+          <div class="jv-player-meta-line" id="playerMediaLengths" role="status">Ожидаем метаданные файла…</div>
+          <div class="jv-player-timeline-warning" id="playerTimelineWarning" role="status" hidden><span id="playerTimelineWarningText"></span><button id="playerRepairCopy" type="button" class="button secondary" hidden>Открыть диагностику записи</button></div>
+          <section class="jv-player-section jv-player-gaps" id="playerGapPanel" aria-label="Карта целостности записи" hidden>
+            <div class="jv-player-section-heading"><h3>Карта записи HLS</h3><span id="playerGapSummary" class="jv-player-secondary"></span></div><p id="playerIntegrityStatus" class="jv-next-note" aria-live="polite"></p>
+            <p class="jv-player-gap-note" id="playerGapNote">Метки указывают на первый сохранившийся кадр после разрыва. Они не восстанавливают потерянное видео.</p>
+            <div id="playerGapList" class="jv-player-gap-list" aria-label="Перейти к разрыву"></div>
+          </section>
+        </details>
+        <section class="jv-player-section jv-player-activity" aria-label="Активность чата">
+          <div class="jv-player-section-heading"><div><h3>Активность чата</h3><span id="playerActivityNote">Сообщения по времени, не количество зрителей</span></div><span id="playerActivityTotal" class="jv-player-secondary">—</span></div>
+          <div class="jv-player-activity-chart"><canvas id="playerActivityChart" role="img" aria-label="Сообщения чата по времени; нажмите на график для перемотки"></canvas></div>
+          <div id="playerActivityPeaks" class="jv-player-peaks" aria-label="Пики сообщений"></div>
+        </section>
+        <section id="playerLibraryMeta" class="jv-player-section jv-next-player-meta" aria-label="Организация записи">
+          <div class="jv-player-section-heading"><h3>Медиатека</h3><span id="playerMetaStatus" class="jv-next-note"></span></div>
+          <div class="jv-next-toolbar jv-next-player-meta-controls">
+            <label class="jv-next-consent"><input id="playerMetaFavorite" type="checkbox"> В избранном</label>
+            <label>Папка<input id="playerMetaFolder" type="text" maxlength="60" placeholder="Например: Турниры"></label>
+            <label>Метки через запятую<input id="playerMetaTags" type="text" maxlength="300" placeholder="рейд, лучшие моменты"></label>
+            <button id="playerMetaSave" type="button" class="button secondary">Сохранить</button>
+          </div>
+        </section>
+        <section class="jv-player-section jv-player-markers" aria-label="Маркеры и главы записи"><div class="jv-player-section-heading"><h3>Маркеры</h3><span id="playerMarkersStatus" class="jv-player-secondary"></span></div><div class="jv-next-toolbar"><button id="playerBookmark" class="button secondary" type="button">+ Закладка на текущем времени</button><button id="playerClip" class="button secondary" type="button">Создать клип ±30 сек</button><span id="playerResumeStatus" class="jv-next-note"></span></div><div id="playerMarkerList" class="jv-player-marker-list"></div></section>
+        <section class="jv-player-section jv-next-moments" aria-label="Автоматически найденные моменты"><div class="jv-player-section-heading"><h3>Интересные моменты</h3><span>По всплескам сообщений чата</span></div><div id="playerClipList" class="jv-next-moment-list" aria-label="Готовые клипы"></div><div id="playerMomentList" class="jv-next-moment-list"><p class="jv-next-note">Анализируем активность чата…</p></div></section>
+      </div>
+      <aside class="jv-player-chat" aria-label="Чат записи">
+        <div class="jv-player-chat-top">
+          <h3>Чат записи</h3>
+          <span id="playerChatMode" class="sr-only">Синхронизация с видео</span>
+          <div class="jv-player-chat-head-actions">
+            <button type="button" id="playerChatSearchToggle" class="jv-player-chat-icon" aria-label="Поиск сообщений" title="Поиск по чату" aria-expanded="false" aria-controls="playerChatSearchPanel">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+            </button>
+            <button type="button" id="playerChatFollow" class="jv-player-chat-icon jv-player-chat-toggle" aria-label="Автопрокрутка включена" aria-pressed="true" title="Следовать за воспроизведением">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v15m-6-6 6 6 6-6M5 21h14"/></svg>
+            </button>
+            <button type="button" id="playerChatSettingsToggle" class="jv-player-chat-icon" aria-label="Настройки чата" title="Настройки чата" aria-expanded="false" aria-controls="playerChatSettingsMenu">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.092 4.979 L10.027 2.554 L13.973 2.554 L14.908 4.979 L17.284 3.925 L20.075 6.716 L19.021 9.092 L21.446 10.027 L21.446 13.973 L19.021 14.908 L20.075 17.284 L17.284 20.075 L14.908 19.021 L13.973 21.446 L10.027 21.446 L9.092 19.021 L6.716 20.075 L3.925 17.284 L4.979 14.908 L2.554 13.973 L2.554 10.027 L4.979 9.092 L3.925 6.716 L6.716 3.925 Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="playerChatSettingsMenu" class="jv-player-chat-settings-menu" role="dialog" aria-label="Настройки чата" hidden>
+          <div class="jv-player-chat-settings-head"><strong>Настройки чата</strong><button type="button" id="playerChatSettingsClose" class="jv-player-chat-icon" aria-label="Закрыть настройки">×</button></div>
+          <div class="jv-player-chat-settings-scroll">
+            <section class="jv-player-chat-settings-section" aria-labelledby="playerChatDisplayHeading">
+              <h4 id="playerChatDisplayHeading">Отображение</h4>
+              <label class="jv-player-chat-option"><input id="playerChatShowBadges" type="checkbox" checked><span>Бейджи Twitch</span></label><p id="playerChatBadgeStatus" class="jv-player-chat-badge-status" role="status">Загружаем официальные значки Twitch…</p>
+              <label class="jv-player-chat-option"><input id="playerChatShowColors" type="checkbox" checked><span>Цвета ников</span></label>
+              <label class="jv-player-chat-option"><input id="playerChatShowTimestamps" type="checkbox" checked><span>Время сообщений</span></label>
+              <label class="jv-player-chat-select-label" for="playerChatTimeMode"><span>Показывать время</span><select id="playerChatTimeMode"><option value="wall">Время трансляции</option><option value="video">Время в записи</option></select></label>
+              <label class="jv-player-chat-select-label" for="playerChatFontSize"><span>Размер текста</span><select id="playerChatFontSize"><option value="12">Компактный · 12</option><option value="13" selected>Обычный · 13</option><option value="14">Крупный · 14</option><option value="15">Очень крупный · 15</option></select></label>
+            </section>
+            <section class="jv-player-emote-settings jv-player-chat-settings-section" aria-labelledby="playerChatEmoteHeading">
+              <h4 id="playerChatEmoteHeading">Смайлики</h4>
+              <div class="jv-player-emote-strip" role="group" aria-label="Источники смайликов"><label><input type="checkbox" id="playerEmote7TV" checked> 7TV</label><label><input type="checkbox" id="playerEmoteBTTV" checked> BTTV</label><label><input type="checkbox" id="playerEmoteFFZ" checked> FFZ</label><button id="playerEmoteReload" type="button" class="jv-player-emote-reload" title="Обновить смайлики этого Twitch-канала" aria-label="Обновить наборы смайликов"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.6"/><path d="M20 4v7h-7"/></svg></button><span id="playerEmoteStatus" class="jv-player-secondary" role="status">Загрузка…</span></div>
+            </section>
+            <details id="playerChatSync" class="jv-player-sync jv-player-chat-settings-section"><summary><span>Синхронизация видео и чата</span><strong id="playerSyncOffsetLabel">0 сек</strong></summary>
+              <div class="jv-player-sync-details">
+                <label class="jv-player-auto-sync"><input id="playerAutoSync" type="checkbox" checked disabled> Автосинхронизация по меткам HLS</label>
+                <span id="playerAutoSyncStatus" class="jv-player-secondary">Проверяем карту HLS…</span>
+                <p>Поправка сохраняется для записи на сервере. Положительное значение сдвигает сообщения позднее.</p>
+                <div class="jv-player-sync-controls" role="group" aria-label="Смещение чата относительно видео">
+                  <button type="button" id="playerSyncMinus10" title="Чат на 10 секунд раньше">−10 с</button><button type="button" id="playerSyncMinus1" title="Чат на секунду раньше">−1 с</button>
+                  <label for="playerSyncOffset" class="sr-only">Смещение чата в секундах</label><input id="playerSyncOffset" type="number" min="-21600" max="21600" step="1" value="0" aria-label="Смещение чата в секундах">
+                  <button type="button" id="playerSyncPlus1" title="Чат на секунду позже">+1 с</button><button type="button" id="playerSyncPlus10" title="Чат на 10 секунд позже">+10 с</button><button type="button" id="playerSyncReset" title="Сбросить поправку">Сброс</button>
+                </div>
+                <button type="button" id="playerAlignChat" class="jv-player-sync-align" disabled>Совместить первое сообщение с текущим кадром</button>
+                <span id="playerSyncSaveStatus" class="jv-player-secondary" role="status">Исходные таймкоды захвата</span>
+                <p class="jv-player-sync-note" id="playerSyncNotice">Архив чата привязан ко времени начала захвата.</p>
+              </div>
+            </details>
+            <div class="jv-player-chat-settings-actions"><button type="button" id="playerChatExport" class="jv-player-chat-export">Экспорт JSONL</button><span id="playerChatCount" class="jv-player-secondary">—</span></div>
+          </div>
+        </div>
+        <div id="playerChatSearchPanel" class="jv-player-chat-search" hidden><input id="playerChatSearch" type="search" placeholder="Поиск по чату…" maxlength="100" aria-label="Поиск сообщений по архиву"><button id="playerChatSearchClear" type="button" title="Очистить поиск" aria-label="Очистить поиск" hidden>×</button><button type="button" id="playerChatSearchMore" class="jv-player-chat-search-more" hidden>Ещё</button></div>
+        <p id="playerChatCoverage" class="jv-player-chat-coverage" role="status" hidden></p>
+        <div id="playerChatMessages" class="jv-player-chat-messages" role="log" aria-live="off" tabindex="0" aria-label="История сообщений"></div>
+      </aside>
+    </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <dialog id="channelGroupDialog" class="channel-dialog" aria-labelledby="channelGroupDialogTitle">
+    <form id="channelGroupForm" class="dialog-body">
+      <div class="dialog-heading"><h2 id="channelGroupDialogTitle">Новая папка</h2><button type="button" id="channelGroupClose" class="icon-button" aria-label="Закрыть">×</button></div>
+      <input type="hidden" id="channelGroupID">
+      <div class="field"><label for="channelGroupName">Название</label><input id="channelGroupName" maxlength="64" required autocomplete="off"></div>
+      <div class="field"><label for="channelGroupParent">Родительская папка</label><select id="channelGroupParent"><option value="">Корень</option></select></div>
+      <p class="field-note">Папки группируют источники только в панели. Для удаления папка должна быть пустой и без подпапок.</p>
+      <div class="dialog-actions"><button type="button" id="channelGroupDelete" class="button danger-button" hidden>Удалить папку</button><button type="submit" class="button primary">Сохранить папку</button></div>
+    </form>
+  </dialog>
+  <dialog id="channelDialog" class="channel-dialog">
+    <form id="channelForm" class="dialog-body">
+      <div class="dialog-heading"><div><h2 id="dialogTitle">Добавить канал</h2></div><button class="icon-button" type="button" id="closeDialog" aria-label="Закрыть">×</button></div>
+      <input id="channelId" type="hidden">
+      <div class="field"><label for="channelUrl">Ссылка на канал <span class="required">*</span></label><input id="channelUrl" type="url" required placeholder="https://www.twitch.tv/channel" autocomplete="off"><p class="field-note">Twitch, Kick или прямая ссылка HLS. Для YouTube нужен доступный HLS-поток.</p></div>
+      <div class="field"><label for="channelName">Название</label><input id="channelName" type="text" maxlength="100" placeholder="Необязательно"></div>
+      <div class="field"><label for="channelGroup">Папка</label><select id="channelGroup"><option value="">Без папки</option></select><p class="field-note">Виртуальная папка: видеозаписи не перемещаются.</p></div>
+      <div class="field"><label for="channelQuality">Качество</label><select id="channelQuality"><option value="best">Максимальное доступное</option><option value="1080p60,1080p,720p60,720p,best">До 1080p</option><option value="720p60,720p,480p,best">До 720p</option><option value="480p,360p,best">До 480p</option><option value="worst">Минимальное</option></select></div>
+      <details class="channel-profile">
+        <summary>Настройки записи для этого канала</summary>
+        <p class="field-note">Пустые значения наследуются из общих настроек Jeyvo.</p>
+        <div class="field"><label for="channelRecordingsDir">Корневая папка канала (необязательно)</label><input id="channelRecordingsDir" type="text" placeholder="По умолчанию — общая папка"></div>
+        <div class="field-row">
+          <div class="field"><label for="channelOutputContainer">Контейнер</label><select id="channelOutputContainer"><option value="">Как в общих настройках</option><option value="mp4">MP4</option><option value="mov">MOV</option><option value="ts">TS</option></select></div>
+          <div class="field"><label for="channelVideoMode">После эфира</label><select id="channelVideoMode"><option value="">Как в общих настройках</option><option value="copy">Без перекодирования</option><option value="h264">H.264</option><option value="hevc">H.265</option></select></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label for="channelGPUBackend">GPU</label><select id="channelGPUBackend"><option value="">Как в общих настройках</option><option value="auto">Автоматически</option><option value="nvenc">NVIDIA NVENC</option><option value="videotoolbox">Apple VideoToolbox</option></select></div>
+          <div class="field"><label for="channelTelegramEnabled">Telegram</label><select id="channelTelegramEnabled"><option value="inherit">Как в общих настройках</option><option value="on">Уведомлять</option><option value="off">Не уведомлять</option></select></div>
+        </div>
+        <label class="checkbox-label"><input type="checkbox" id="channelChatEnabled"><span>Сохранять чат Twitch в JSONL</span></label>
+        <p class="field-note">Чат включается или выключается сразу, даже посреди записи — без остановки видео. Сохраняются только сообщения после включения; предыдущие сообщения Twitch автоматически не восстановит. Требуется действующий EventSub OAuth с разрешением chat:read.</p>
+        <p class="field-note">Изменения имени, папки, качества, URL и обработки не делят текущий эфир на части: настройки захвата применятся со следующей записью. Отключение канала вручную по-прежнему останавливает запись.</p>
+      </details>
+      <details class="channel-profile" id="channelAutomationDetails">
+        <summary>Расписание и действия при ошибках</summary>
+        <div class="field"><label for="channelScheduleMode">Когда записывать</label><select id="channelScheduleMode"><option value="always">Всегда, когда идёт эфир</option><option value="window">Только в выбранные дни и часы</option></select></div>
+        <div id="channelScheduleFields" hidden>
+          <div class="field"><label for="channelTimeZone">Часовой пояс IANA</label><input type="text" id="channelTimeZone" maxlength="100" placeholder="Europe/Riga (пусто = время компьютера)" autocomplete="off" spellcheck="false"></div>
+          <div id="channelScheduleWindows" class="schedule-windows"></div>
+          <button type="button" class="button secondary" id="channelAddWindow">+ Добавить окно</button>
+          <p class="field-note">Дни — дни начала записи (Пн=1). Например, 22:00–02:00 завершится на следующие сутки. По окончании окна захват останавливается, сохраняя части.</p>
+        </div>
+        <div class="field-row"><div class="field"><label for="channelPriority">Приоритет канала</label><input id="channelPriority" type="number" min="0" max="10" value="0"><p class="field-note">0–10, выше — раньше среди ожидающих слота.</p></div><div class="field"><label for="channelPauseAfterErrors">Пауза после ошибок проверки</label><select id="channelPauseAfterErrors"><option value="0">Выключено</option><option value="3">После 3 подряд</option><option value="5">После 5 подряд</option><option value="10">После 10 подряд</option></select></div></div>
+        <div class="field"><label for="channelPauseMinutes">Продолжительность паузы (минут)</label><input id="channelPauseMinutes" type="number" min="1" max="1440" value="15"><p class="field-note">Только ошибки проверки доступности канала; ошибки уже начатой записи обрабатывает восстановление HLS. Команда «Проверить сейчас» прерывает паузу.</p></div>
+      </details>
+      <label class="checkbox-label"><input type="checkbox" id="channelEnabled" checked><span>Отслеживать канал</span></label>
+      <div class="dialog-actions"><button class="button secondary" type="button" id="cancelDialog">Отмена</button><button class="button primary" type="submit" id="channelSubmit">Добавить</button></div>
+    </form>
+  </dialog>
+  <dialog id="deleteRecordDialog" class="channel-dialog delete-dialog" aria-labelledby="deleteRecordHeading">
+    <form id="deleteRecordForm" class="dialog-body">
+      <div class="dialog-heading"><div><h2 id="deleteRecordHeading">Удалить запись</h2><p id="deleteRecordTitle">Выбранная трансляция</p></div><button class="icon-button" type="button" id="closeDeleteRecord" aria-label="Закрыть">×</button></div>
+      <fieldset class="delete-options" aria-label="Способ удаления">
+        <label class="delete-option"><input type="radio" name="deleteMode" value="history" checked><span><strong>Только из списка</strong><small>Скрыть запись из медиатеки. Видеофайлы останутся на компьютере.</small></span></label>
+        <label class="delete-option"><input type="radio" name="deleteMode" value="trash"><span><strong>В корзину</strong><small>Убрать из списка и переместить файлы в корзину Jeyvo. Запись можно восстановить.</small></span></label>
+        <label class="delete-option"><input type="radio" name="deleteMode" value="disk"><span><strong>Безвозвратно</strong><small>Удалить файлы без корзины. Используйте только при необходимости.</small></span></label>
+      </fieldset>
+      <label id="deleteDiskConfirmRow" class="checkbox-label delete-disk-confirm" hidden><input type="checkbox" id="deleteDiskConfirmed"><span>Понимаю, что файлы нельзя будет восстановить из Jeyvo</span></label>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="cancelDeleteRecord">Отмена</button><button class="button danger-button" type="submit" id="confirmDeleteRecord">Убрать из списка</button></div>
+    </form>
+  </dialog>
+  <dialog id="recordDetailDialog" class="record-detail-dialog" aria-labelledby="recordDetailTitle" aria-modal="true">
+    <div class="record-detail-head"><div><span class="detail-eyebrow">Медиатека / Информация о записи</span><h2 id="recordDetailTitle">Запись</h2><p id="recordDetailSubtitle" class="field-note"></p></div><div class="sw24-record-head-actions"><button type="button" class="button secondary" id="closeRecordDetail">← Назад</button></div></div>
+    <div class="record-detail-content">
+      <div class="record-detail-main"><img id="recordDetailPoster" alt="Кадр из записи" loading="lazy"><dl class="record-detail-stats" id="recordDetailSummary"></dl></div>
+      <div class="record-detail-actions">
+        <button class="button primary" type="button" id="recordRepairPrimary" hidden>Пересобрать запись</button>
+        <button class="button primary" type="button" id="recordDetailPreview">Смотреть</button>
+        <details class="jv-record-action-menu" id="recordDetailMore"><summary>Дополнительные действия</summary><div class="jv-record-action-menu-items">
+          <button class="button secondary" type="button" id="recordVerifyFast">Быстрая проверка</button>
+          <button class="button secondary" type="button" id="recordVerifyFull">Полная проверка</button>
+          <button type="button" class="button secondary" id="sw24RecordLog">Журнал записи</button>
+        </div></details>
+      </div>
+      <div class="record-detail-sections" aria-label="Подробные сведения о записи">
+        <details class="record-fold" id="recordFilesFold" open><summary>Файлы <span class="record-fold-hint">Пути и исходные части</span></summary><div class="record-fold-body"><div class="record-fold-actions"><button type="button" class="button secondary" id="recordRevealFolder" title="Показать расположение файлов и способы открытия">Папка записи</button></div><div id="recordDetailFiles" class="record-detail-files"></div><div id="recordRawSources" class="jv-source-list" aria-live="polite"></div></div></details>
+        <details class="record-fold" id="recordDiagnosticFold"><summary>Диагностика <span class="record-fold-hint">Сегменты, обрывы и FFprobe</span></summary><div class="record-fold-body"><div class="record-fold-actions"><a class="quiet-link" id="recordDiagnosticExport" href="#" download="jeyvo-record-diagnostics.zip">Скачать диагностику ZIP</a></div><dl id="recordDetailDiagnostic" class="record-detail-diagnostic"></dl>
+<details class="record-fold record-mac-advanced" id="recordMacFold" hidden><summary>Дополнительная совместимость с macOS</summary>
+          <div class="record-fold-body">
+            <p class="field-note">Windows и VLC могут воспроизводить MP4, который QuickTime показывает с зелёными блоками. Анализ формата не подтверждает отсутствие ошибок аппаратного декодера Apple.</p>
+            <div class="record-mac-actions"><button type="button" class="button secondary" id="recordMacInspect">Проверить параметры MP4</button></div>
+            <div id="recordMacReport" role="status" aria-live="polite" class="record-mac-report">Проверка ещё не запускалась.</div>
+            <div class="record-mac-actions"><button id="recordMacCopy" type="button" class="button secondary">Перепаковать без потерь</button><button id="recordMacRecode" type="button" class="button primary">Создать H.264 для Mac</button></div>
+            <details class="record-mac-explanation"><summary>Что изменится при подготовке для macOS</summary><p class="field-note">Перепаковка копирует дорожки и не исправит потерянные кадры. Вариант для Mac перекодируется CPU (H.264 High, yuv420p, AAC, CRF 18) с сохранением исходных временных меток. Это долго и может потребовать место размером с исходный файл. Оригинал остаётся в списке исходных файлов; после успешной проверки новый MP4 становится основным для просмотра. Совместимость с настоящим QuickTime нужно проверить на Mac.</p></details>
+          </div>
+        </details>
+</div></details>
+        <details class="record-fold" id="recordEncodingFold" open>
+          <summary>H.265 · версии качества <span class="record-fold-hint">FFmpeg + FFprobe</span></summary>
+          <div class="record-fold-body">
+            <div class="encode-panel" id="recordEncodingPanel" hidden>
+              <div class="encode-options">
+                <label>Энкодер<select id="recordEncodingEncoder"><option value="libx265">H.265 · CPU (x265)</option><option value="hevc_nvenc">H.265 · NVIDIA NVENC</option><option value="hevc_videotoolbox">H.265 · Apple VideoToolbox</option></select></label>
+                <label>Качество<select id="recordEncodingCRF"><option value="23">23 · высокое</option><option value="27" selected>27 · сбалансированное</option><option value="30">30 · меньший файл</option></select></label>
+                <label>Потоки CPU<select id="recordEncodingThreads"><option value="1">1</option><option value="2" selected>2</option><option value="4">4</option><option value="8">8</option></select></label>
+              </div>
+              <fieldset class="encode-qualities"><legend>Подготовить версии</legend><label><input type="checkbox" name="encodeQuality" value="source" checked> Исходное</label><label><input type="checkbox" name="encodeQuality" value="1080"> 1080p</label><label><input type="checkbox" name="encodeQuality" value="720" checked> 720p</label><label><input type="checkbox" name="encodeQuality" value="480" checked> 480p</label><label><input type="checkbox" name="encodeQuality" value="360"> 360p</label></fieldset>
+              <div class="encode-action"><button type="button" id="recordStartEncoding" class="button primary">В очередь H.265</button><span class="field-note">Без повышения разрешения. Оригинал сохраняется. Кодирование с потерями — размер не гарантирован.</span></div>
+              <div class="record-variants"><strong>Готовые варианты</strong><div id="recordEncodingVariants" aria-live="polite" class="variant-list">Пока нет готовых вариантов</div></div>
+            </div>
+          </div>
+        </details>
+        <div class="record-annotations">
+          <details class="record-fold" id="recordMarkersFold"><summary>Маркеры <span class="record-fold-hint" id="recordMarkerCount"></span></summary>
+            <div class="record-fold-body"><div class="record-fold-actions"><a class="quiet-link" id="recordMarkersExport" href="#" download="jeyvo-markers.json">Экспорт JSON</a></div>
+              <div id="recordMarkers" class="record-annotation-list">Загрузка…</div>
+              <div class="record-marker-form"><input id="recordMarkerLabel" type="text" maxlength="160" placeholder="Название момента" aria-label="Название маркера"><input id="recordMarkerTime" type="text" inputmode="decimal" placeholder="01:23 / сек" aria-label="Время записи в секундах или ЧЧ:ММ:СС"><button type="button" class="button secondary" id="recordAddMarker">Добавить</button><button type="button" class="button secondary" id="recordCancelMarkerEdit" hidden>Отмена</button></div>
+            </div>
+          </details>
+          <details class="record-fold" id="recordChatFold"><summary>Чат Twitch <span class="record-fold-hint">Сообщения и поиск</span></summary>
+            <div class="record-fold-body"><div class="record-fold-actions"><button type="button" class="quiet-link" id="recordChatOpenPlayer">Открыть чат в плеере ↗</button><a class="quiet-link" id="recordChatDownload" href="#" download="jeyvo-chat.jsonl">Экспорт JSONL</a></div>
+              <div class="record-chat-toolbar"><input class="search" type="search" id="recordChatSearch" maxlength="100" placeholder="Поиск по всему архиву чата" aria-label="Поиск сообщений чата"><span id="recordChatStatus" class="field-note" aria-live="polite"></span></div>
+              <div id="recordChat" class="record-annotation-list jv-record-chat-history">Загрузка…</div>
+              <button type="button" class="quiet-link" id="recordChatMore" hidden>Следующие сообщения</button>
+            </div>
+          </details>
+        </div>
+        <details class="record-fold" id="recordRecoveryFold" hidden><summary>Исправление и восстановление <span class="record-fold-hint">Оригиналы сохраняются</span></summary><div class="record-fold-body"><p class="record-recovery-message" id="recordRecoveryHelp">Восстановление создаёт новый файл без замены оригинала.</p><div id="recordRecoveryRow" class="record-recovery-row" hidden><label for="recordRecoveryEncoder">Способ восстановления</label><select id="recordRecoveryEncoder"><option value="auto">Автоматически · сначала copy, затем GPU при необходимости</option><option value="copy">Без перекодирования · сначала попробовать</option><option value="libx264">H.264 CPU · спасение кадров (с потерями)</option><option value="h264_nvenc">NVIDIA H.264 (NVENC) · GPU</option><option value="hevc_nvenc">NVIDIA H.265 (NVENC)</option><option value="h264_videotoolbox">Apple H.264 (VideoToolbox) · GPU</option><option value="hevc_videotoolbox">Apple H.265 (VideoToolbox)</option></select><label for="recordRepairProfile">Режим кодирования</label><select id="recordRepairProfile"><option value="fast">Быстро</option><option value="balanced" selected>Сбалансированно</option><option value="quality">Максимальное качество</option></select><label class="record-repair-hw"><input id="recordRepairHWDecode" type="checkbox"> Аппаратное декодирование (если поддерживается)</label><button id="recordRepair" type="button" class="button primary">Начать исправление</button></div><p class="field-note" id="recordRecoveryGPUInfo" hidden></p><p class="field-note">Нужен FFmpeg и место для второго видеофайла. Исходный MP4 и сохранённые части никогда не перезаписываются. После сборки проверяются метаданные и контрольные перемотки. При исправлении одиночного MP4 дополнительно проводится полное декодирование. Полную проверку всех кадров для остальных записей можно запустить отдельно.</p></div></details>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="recordFolderDialog" class="channel-dialog record-folder-dialog" aria-labelledby="recordFolderTitle" aria-describedby="recordFolderDescription">
+    <div class="record-folder-content">
+      <h2 id="recordFolderTitle">Папка записи</h2>
+      <p id="recordFolderDescription" class="field-note">Файлы находятся на компьютере, где запущен Jeyvo. Браузер на другом устройстве не может открыть его Проводник.</p>
+      <label for="recordFolderPath">Расположение на компьютере с Jeyvo</label>
+      <div class="record-folder-location"><input id="recordFolderPath" type="text" readonly spellcheck="false" autocomplete="off"><button type="button" class="button secondary" id="recordFolderCopy">Копировать</button></div>
+      <p id="recordFolderStatus" class="field-note" role="status" aria-live="polite">Вы можете скопировать путь и открыть его в файловом менеджере на компьютере с Jeyvo.</p>
+      <div class="dialog-actions"><button type="button" class="button primary" id="recordFolderOpenHost">Попробовать открыть на ПК с Jeyvo</button><button type="button" class="button secondary" id="recordFolderClose">Закрыть</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="themePickerDialog" class="jv-theme-dialog" aria-labelledby="themePickerTitle" aria-describedby="themePickerDescription">
+    <div class="jv-theme-dialog-head">
+      <div><h2 id="themePickerTitle">Выбор оформления</h2><p id="themePickerDescription">Нажми на вариант — оформление изменится сразу.</p></div>
+      <button type="button" id="themePickerClose" class="jv-theme-dialog-close" aria-label="Закрыть выбор оформления">×</button>
+    </div>
+    <div class="jv-theme-dialog-filter" role="group" aria-label="Фильтр тем">
+      <button type="button" data-theme-filter="all" aria-pressed="true">Все</button>
+      <button type="button" data-theme-filter="dark" aria-pressed="false">Тёмные</button>
+      <button type="button" data-theme-filter="light" aria-pressed="false">Светлые</button>
+    </div>
+    <div id="themePickerGrid" class="jv-theme-dialog-list" aria-label="Доступные цветовые темы"></div>
+    <div class="jv-theme-dialog-foot"><span id="themePickerStatus" role="status" aria-live="polite">Тема применяется автоматически.</span><button type="button" class="button secondary" id="themePickerDone">Готово</button></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

@@ -1,0 +1,73 @@
+'use strict';
+// Navigation discovery, keyboard flow and progressive disclosure.
+// No new dependency, no additional API calls, and no changes to source files.
+(() => {
+  const el = id => document.getElementById(id);
+  const sidebarMore = el('sidebarMore');
+  if (sidebarMore) {
+    const sync = () => {
+      // When a user opens a deep page from a URL or Ctrl+K, its navigation
+      // item must not disappear inside a collapsed menu.
+      if (sidebarMore.querySelector('.nav-link.active') && !sidebarMore.open) sidebarMore.open = true;
+    };
+    const nav = el('appSidebar');
+    if (nav) new MutationObserver(sync).observe(nav, {attributes:true,attributeFilter:['class'],subtree:true});
+    sync();
+    sidebarMore.addEventListener('click',event => {
+      if (event.target.closest('.nav-link')) sidebarMore.open = true;
+    });
+  }
+
+  const advanced = el('libraryAdvancedFilters');
+  const counter = el('libraryAdvancedCount');
+  const advancedFields = el('libraryAdvancedFields');
+  if (advanced && advancedFields) {
+    const syncDisclosure = () => {
+      advancedFields.hidden = !advanced.open;
+      advanced.querySelector('summary')?.setAttribute('aria-expanded', String(advanced.open));
+    };
+    advanced.addEventListener('toggle', syncDisclosure);
+    syncDisclosure();
+  }
+
+  if (advanced && counter) {
+    const keys = ['recordingChannelFilter','recordingVerifyFilter','libraryFolderFilter','libraryTagFilter'];
+    const all = [...keys, 'recordingStatusFilter', 'libraryOnlyFavorites'];
+    const controls = all.map(el).filter(Boolean);
+    const hasValue = control => control.type === 'checkbox' ? control.checked : !!control.value.trim();
+    const sync = () => {
+      const count = keys.filter(key => {const field = el(key);return field && hasValue(field);}).length;
+      counter.textContent = String(count);
+      counter.hidden = !count;
+      if (count && !advanced.open) advanced.open = true;
+    };
+    for(const control of controls){control.addEventListener('input',sync);control.addEventListener('change',sync);}
+    el('libraryResetFilters')?.addEventListener('click', () => {
+      for (const control of controls) {
+        if (control.type === 'checkbox') control.checked = false;
+        else control.value = '';
+        control.dispatchEvent(new Event(control.tagName === 'SELECT' || control.type === 'checkbox' ? 'change' : 'input', {bubbles:true}));
+      }
+      advanced.open = false;
+      el('recordingSearch')?.focus();
+    });
+    sync();
+    // Fetching saved folders or restoring filters may update controls later.
+    const library = el('view-library');
+    if(library){const observer=new MutationObserver(sync);observer.observe(library,{attributes:true,subtree:false,attributeFilter:['class','hidden']});}
+  }
+
+  // Quick keyboard access when reviewing a large archive. Do not steal '/'
+  // while editing a field, playing video, or using a modal.
+  document.addEventListener('keydown', event => {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const focused = document.activeElement;
+    if (focused?.matches('input,textarea,select,[contenteditable="true"]') || document.querySelector('dialog[open]')) return;
+    const view = document.querySelector('.view.active');
+    if (view?.id === 'view-library' && !el('libraryRecordsPanel')?.hidden) {
+      event.preventDefault();el('recordingSearch')?.focus();
+    } else if (view?.id === 'view-channels') {
+      event.preventDefault();el('channelSearch')?.focus();
+    }
+  });
+})();

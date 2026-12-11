@@ -1,0 +1,23 @@
+/* Jeyvo 4.64.0 — operator workbench; neutral chrome, evidence in the data. */
+.jv-recovery-workbench{padding:20px;margin:16px 0;min-width:0}
+.jv-recovery-toolbar,.jv-recovery-pager{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
+.jv-recovery-toolbar label{font-size:13px;color:var(--muted)}
+.jv-recovery-toolbar select{background:var(--input-bg);color:var(--text);border:1px solid var(--input-border);border-radius:8px;padding:9px;min-width:160px}
+.jv-recovery-pager{justify-content:center}
+.jv-recovery-rows{display:grid;gap:0;border-top:1px solid var(--line)}
+.jv-recovery-row{padding:15px 0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,2fr) auto;gap:20px;align-items:start;border-bottom:1px solid var(--line)}
+.jv-recovery-row-main{min-width:0;display:grid;gap:5px}
+.jv-recovery-row-main strong{font-weight:500;overflow-wrap:anywhere}
+.jv-recovery-row-main small,.jv-recovery-row-state small{color:var(--muted);font-size:12px;line-height:1.5}
+.jv-recovery-row-state{display:grid;gap:6px;min-width:0}
+.jv-recovery-row-state strong{font-weight:500;font-size:13px}
+.jv-recovery-row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.jv-recovery-passport{border-top:1px solid var(--line);padding-top:20px;margin-top:20px}
+.jv-recovery-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+.jv-recovery-stats>div{padding:12px;border-radius:10px;border:1px solid var(--line);min-width:0}
+.jv-recovery-stats small{display:block;font-size:12px;color:var(--muted);margin-bottom:7px}
+.jv-recovery-stats strong{font-variant-numeric:tabular-nums;font-size:20px;font-weight:500}
+.jv-recovery-gaps{display:grid;gap:6px;margin:12px 0}
+.jv-recovery-gaps .button{text-align:left;width:100%;white-space:normal;min-height:36px}
+@media(max-width:880px){.jv-recovery-row{grid-template-columns:minmax(0,1fr);gap:9px}.jv-recovery-row-actions{justify-content:flex-start}.jv-recovery-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.jv-recovery-workbench{padding:12px}.jv-recovery-toolbar select{flex:1}.jv-recovery-stats{gap:8px}.jv-recovery-stats strong{font-size:17px}}

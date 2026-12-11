@@ -1,0 +1,101 @@
+package mediaverify
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/0xDive/jeyvo/internal/ffmpeg"
+	"github.com/0xDive/jeyvo/internal/mediadiag"
+)
+
+// VerifyDeep must decode every audio/video packet. Never use a successful
+// FFprobe metadata/seek check as proof that the whole movie is playable.
+func VerifyDeep(ctx context.Context, path string) error { return verifyDeep(ctx, path, nil) }
+
+func VerifyDeepWithProgress(ctx context.Context, path string, onTime func(float64)) error {
+	return verifyDeep(ctx, path, onTime)
+}
+
+func verifyDeep(ctx context.Context, path string, onTime func(float64)) error {
+	binary, err := ffmpeg.Find()
+	if err != nil {
+		return errors.New("для полной проверки требуется FFmpeg")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 18*time.Hour)
+	defer cancel()
+	args := []string{"-hide_banner", "-nostdin", "-v", "error", "-xerror", "-err_detect", "explode"}
+	if onTime != nil {
+		args = append(args, "-progress", "pipe:1", "-nostats")
+	}
+	args = append(args, "-i", path, "-map", "0:v:0", "-map", "0:a?", "-f", "null", "-")
+	cmd := exec.CommandContext(ctx, binary, args...)
+	hideCommandWindow(cmd)
+	var output string
+	if onTime == nil {
+		output, err = mediadiag.RunCombined(ctx, cmd)
+	} else {
+		output, err = runDecodeWithProgress(ctx, cmd, onTime)
+	}
+	if err != nil {
+		msg := strings.TrimSpace(output)
+		if len(msg) > 400 {
+			msg = msg[len(msg)-400:]
+		}
+		return fmt.Errorf("ошибка декодирования: %w: %s", err, msg)
+	}
+	if msg := strings.TrimSpace(output); msg != "" {
+		if len(msg) > 400 {
+			msg = msg[len(msg)-400:]
+		}
+		return fmt.Errorf("FFmpeg сообщил ошибки декодирования: %s", msg)
+	}
+	return nil
+}
+
+func runDecodeWithProgress(ctx context.Context, cmd *exec.Cmd, onTime func(float64)) (string, error) {
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return "", err
+	}
+	var stderr mediadiag.Tail
+	cmd.Stderr = &stderr
+	cmd.WaitDelay = 4 * time.Second
+	start := mediadiag.Start(ctx, cmd.Path, cmd.Args[1:])
+	if err := cmd.Start(); err != nil {
+		mediadiag.FinishWithArgs(ctx, cmd.Path, cmd.Args[1:], start, "", false, err)
+		return "", err
+	}
+	var last float64
+	var lastEmit time.Time
+	scanner := bufio.NewScanner(stdout)
+	scanner.Buffer(make([]byte, 1024), 64*1024)
+	for scanner.Scan() {
+		key, value, ok := strings.Cut(scanner.Text(), "=")
+		if !ok || (key != "out_time_us" && key != "out_time_ms") {
+			continue
+		}
+		micros, e := strconv.ParseInt(value, 10, 64)
+		if e != nil || micros <= 0 {
+			continue
+		}
+		seconds := float64(micros) / 1e6
+		if seconds <= last || (time.Since(lastEmit) < 500*time.Millisecond && last > 0) {
+			continue
+		}
+		last, lastEmit = seconds, time.Now()
+		onTime(seconds)
+	}
+	readErr := scanner.Err()
+	waitErr := cmd.Wait()
+	if waitErr == nil && readErr != nil {
+		waitErr = readErr
+	}
+	mediadiag.FinishWithArgs(ctx, cmd.Path, cmd.Args[1:], start, stderr.String(), stderr.Truncated(), waitErr)
+	return stderr.String(), waitErr
+}

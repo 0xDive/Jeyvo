@@ -1,0 +1,9 @@
+{
+  "manifest_version": 2,
+  "name": "Jeyvo Twitch Login",
+  "version": "4.1.0",
+  "description": "Подключает текущую сессию Twitch к локальному Jeyvo после ввода одноразового кода.",
+  "permissions": ["cookies", "https://*.twitch.tv/*", "https://twitch.tv/*", "http://127.0.0.1:8765/*"],
+  "browser_action": {"default_title": "Войти в Jeyvo через Twitch", "default_popup": "popup.html"},
+  "browser_specific_settings": {"gecko": {"id": "jeyvo-twitch@local", "strict_min_version": "115.0"}}
+}

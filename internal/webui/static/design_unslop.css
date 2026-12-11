@@ -1,0 +1,365 @@
+/*
+ * Jeyvo / Studio Control — interface craft pass.
+ * Adapted from the Unslop skill by Damir Sokolovsky (@heydamir), CC BY 4.0:
+ * https://github.com/heydamir/unslop
+ *
+ * The signal is the product: a recording indicator, a video thumbnail or a
+ * measured timeline. The chrome is deliberately quiet. Keep themes, data,
+ * interactions and all existing view IDs intact.
+ */
+
+/* 01 · Palette. Jeyvo already has a real amber logomark; use it as the only
+   editorial accent rather than the former lavender dashboard chrome. */
+:root[data-theme="graphite"],
+:root[data-theme="dark"],
+:root[data-theme="system"] {
+  color-scheme: dark;
+  --bg: #131415;
+  --shell: #171819;
+  --sidebar: #111213;
+  --panel: #1c1e20;
+  --panel2: #242628;
+  --hover: #292b2d;
+  --line: #303235;
+  --line2: #292b2d;
+  --text: #f0efeb;
+  --muted: #b5b3ad;
+  --dim: #969791;
+  --accent: #e7b852;
+  --accent-hover: #f1c76b;
+  --warn: #dcb174;
+  --danger: #ed827c;
+  --good: #82c7a4;
+  --brand-border: #b38d41;
+  --nav-active-bg: #252729;
+  --nav-icon: #a3a39f;
+  --count-border: #404246;
+  --primary-ink: #22201b;
+  --button-bg: #252729;
+  --table-header: #202224;
+  --input-bg: #242628;
+  --input-border: #46484b;
+  --dialog-bg: #202224;
+  --notice-bg: #302920;
+  --notice-border: #68543b;
+  --toast-bg: #26362e;
+  --toast-text: #e1f1e7;
+  --toast-danger-bg: #392728;
+}
+:root[data-theme="graphite-light"],
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f4f0;
+  --shell: #faf9f6;
+  --sidebar: #efeee9;
+  --panel: #ffffff;
+  --panel2: #f3f2ee;
+  --hover: #eeece7;
+  --line: #dbdad3;
+  --line2: #e8e7e1;
+  --text: #262724;
+  --muted: #565852;
+  --dim: #686b65;
+  --accent: #885919;
+  --accent-hover: #714811;
+  --warn: #9c6228;
+  --danger: #b3423e;
+  --good: #286c4a;
+  --brand-border: #a9762d;
+  --nav-active-bg: #e6e3dc;
+  --nav-icon: #62645e;
+  --count-border: #cfcdc5;
+  --primary-ink: #fff;
+  --button-bg: #f1efeb;
+  --table-header: #f6f5f1;
+  --input-bg: #fff;
+  --input-border: #c8c8c1;
+  --dialog-bg: #fff;
+  --notice-bg: #faf0e1;
+  --notice-border: #dec09b;
+  --toast-bg: #e3f2e8;
+  --toast-text: #235739;
+  --toast-danger-bg: #f8e9e7;
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+  color-scheme: light;
+  --bg: #f5f4f0;
+  --shell: #faf9f6;
+  --sidebar: #efeee9;
+  --panel: #ffffff;
+  --panel2: #f3f2ee;
+  --hover: #eeece7;
+  --line: #dbdad3;
+  --line2: #e8e7e1;
+  --text: #262724;
+  --muted: #565852;
+  --dim: #686b65;
+  --accent: #885919;
+  --accent-hover: #714811;
+  --warn: #9c6228;
+  --danger: #b3423e;
+  --good: #286c4a;
+  --brand-border: #a9762d;
+  --nav-active-bg: #e6e3dc;
+  --nav-icon: #62645e;
+  --count-border: #cfcdc5;
+  --primary-ink: #fff;
+  --button-bg: #f1efeb;
+  --table-header: #f6f5f1;
+  --input-bg: #fff;
+  --input-border: #c8c8c1;
+  --dialog-bg: #fff;
+  --notice-bg: #faf0e1;
+  --notice-border: #dec09b;
+  --toast-bg: #e3f2e8;
+  --toast-text: #235739;
+  --toast-danger-bg: #f8e9e7;
+
+  }
+}
+
+/* 02 · Rhythm and typography. All four-pixel steps, one UI family. */
+:root { --sidebar-width: 252px; }
+html { scroll-behavior: smooth; }
+body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.5; }
+button, input, select, textarea { font-family: inherit; }
+.app-shell { min-height: 100dvh; }
+.sidebar { padding: 20px 12px 16px; }
+.brand { padding: 0 10px 28px; min-height: 52px; gap: 12px; }
+.brand img.brand-symbol { width: 34px; height: 34px; flex-basis: 34px; border-radius: 9px; }
+.brand-name { font-size: 17px; font-weight: 600; letter-spacing: -.3px; }
+.sidebar-toggle { width: 32px; height: 32px; font-size: 22px; border-radius: 8px; }
+.nav-group-label { padding: 16px 12px 8px; color: var(--dim); font-size: 11px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.nav-group-divider { margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+.nav-list { gap: 3px; }
+.sidebar .nav-link { height: 36px; min-height: 36px; padding: 0 12px; gap: 10px; border-radius: 8px; font-size: 13px; font-weight: 400; }
+.sidebar .nav-link.active { color: var(--text); background: var(--nav-active-bg); font-weight: 500; }
+.sidebar .nav-link.active::before { top: 9px; bottom: 9px; left: 0; width: 2px; border-radius: 2px; }
+.sidebar .nav-link svg.nav-glyph { flex-basis: 18px; width: 18px; height: 18px; stroke-width: 1.5; color: var(--nav-icon); }
+.sidebar .nav-link.active svg.nav-glyph { color: var(--text); }
+.nav-count { padding: 0 6px; height: 20px; line-height: 18px; font-size: 11px; font-variant-numeric: tabular-nums; border-color: var(--line); color: var(--dim); }
+.sidebar-foot { padding: 0 10px; }
+.server-mini { padding: 16px 0; gap: 10px; }
+.server-mini strong { font-size: 12px; font-weight: 500; }
+.server-mini small { font-size: 11px; line-height: 1.6; }
+.version-text { padding-top: 12px; font-size: 11px; }
+.content-shell { min-width: 0; }
+.workspace-topbar { min-height: 60px; padding: 8px clamp(24px, 2.3vw, 36px); gap: 20px; }
+.workspace-path { gap: 10px; font-size: 13px; color: var(--dim); }
+.workspace-path strong { font-weight: 500; }
+.workspace-path-sep { font-size: 16px; color: var(--dim); opacity: .6; }
+.workspace-topbar-actions { gap: 12px; }
+.workspace-search-trigger { min-height: 36px; width: 264px; gap: 10px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: var(--muted); }
+.workspace-search-trigger kbd { border-color: var(--line); color: var(--dim); font-size: 11px; border-radius: 5px; }
+.chrome-icon { flex: none; display: block; height: 18px; width: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.workspace-search-icon.chrome-icon { height: 17px; width: 17px; color: var(--muted); }
+.workspace-topbar-status { gap: 8px; font-size: 12px; color: var(--muted); }
+.workspace-icon-btn { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; font-size: 16px; }
+.workspace-icon-btn .chrome-icon { width: 17px; height: 17px; }
+.content { width: 100%; max-width: 1600px; margin: 0 auto; padding: 32px clamp(24px, 2.3vw, 36px) 80px; }
+.page-heading { margin-bottom: 28px; align-items: center; }
+.page-heading h1, .overview-heading h1 { font-size: 30px; font-weight: 500; letter-spacing: -.7px; line-height: 1.15; }
+.page-heading p { margin-top: 8px; max-width: 760px; font-size: 13px; line-height: 1.55; color: var(--muted); }
+h2 { font-size: 17px; font-weight: 500; letter-spacing: -.2px; }
+h3 { font-weight: 500; }
+.section-topline { gap: 16px; margin-bottom: 16px; }
+.section-topline.spaced { margin-top: 36px; }
+.section-topline h2 { font-weight: 500; }
+.section-topline p { font-size: 12px; }
+.quiet-link { color: var(--muted); font-size: 12px; font-weight: 500; }
+.quiet-link:hover { color: var(--text); text-decoration: none; }
+
+/* 03 · Controls: quiet secondary actions; one real primary action per view. */
+.button { min-height: 36px; gap: 8px; padding: 0 14px; border-radius: 9px; font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.button.primary { box-shadow: none; }
+.button.secondary { border-color: var(--line); }
+.button:focus-visible, .quiet-link:focus-visible, .nav-link:focus-visible,
+.workspace-icon-btn:focus-visible, .workspace-search-trigger:focus-visible,
+.sw24-home-channel:focus-visible, .sw24-home-record:focus-visible,
+.sw24-home-issue:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.button, .nav-link, .workspace-icon-btn, .quiet-link, .workspace-search-trigger,
+.sw24-home-channel, .sw24-home-record { transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
+input:not([type="checkbox"]):not([type="hidden"]), select, textarea,
+.search { border-radius: 9px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px;
+}
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--accent); }
+.workspace-command { border-radius: 16px; border-color: var(--line); }
+.workspace-command-header { padding: 16px; }
+.workspace-command-results { padding: 8px; }
+.workspace-command-item { border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.workspace-command-hint { font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+/* 04 · Surfaces and tables — data first, no stack of bright borders. */
+.surface, .stats-strip, .storage-volume, .monitor-stats, .monitor-plot,
+.encode-panel { border-radius: 12px; border-color: var(--line); }
+.data-table { font-size: 13px; }
+.data-table th { font-weight: 500; font-size: 12px; letter-spacing: 0; padding: 12px 16px; color: var(--muted); }
+.data-table td { padding: 13px 16px; }
+.cell-primary { font-size: 13px; font-weight: 500; }
+.cell-secondary { font-size: 12px; }
+.stats-strip { background: var(--panel); border-radius: 12px; margin-bottom: 28px; }
+.stat { padding: 18px 20px; }
+.stat-label { font-size: 12px; }
+.stat strong { font-size: 28px; line-height: 1.15; font-weight: 500; letter-spacing: -.7px; font-variant-numeric: tabular-nums; }
+.stat small { font-size: 12px; }
+.state-badge.recording::before { box-shadow: none; }
+.sw24-controls, .sw24-journal-controls { padding: 12px 16px; border-radius: 12px; }
+.sw24-tab { font-weight: 500; font-size: 13px; }
+.sw24-tab.active { font-weight: 500; }
+.sw24-job-text strong { font-size: 13px; font-weight: 500; }
+.sw24-job-row { padding: 16px 18px; }
+.sw24-pill { border-color: var(--line); border-radius: 6px; font-weight: 400; }
+.sw24-journal-controls select { border-radius: 8px; }
+.sw24-event-row { font-size: 12px; }
+.sw24-level { font-size: 11px; font-weight: 500; }
+
+/* 05 · The overview is an operator's workbench. Actual channels and files
+   carry the attention; we do not insert decorative stats or fake graphs. */
+.sw24-home .page-heading { margin-bottom: 16px; }
+.sw24-home-status { gap: 12px; min-height: 40px; margin: 0 0 24px; padding: 0 0 20px; font-size: 12px; line-height: 1.5; border-bottom: 1px solid var(--line); }
+.sw24-home-status .quiet-link { font-size: 12px; }
+.sw24-home-status .sw24-home-system { margin-left: auto; color: var(--muted); }
+.sw24-home-grid { grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.sw24-home-panel { min-width: 0; border-radius: 12px; }
+.sw24-home-head { padding: 16px 20px; min-height: 56px; gap: 12px; }
+.sw24-home-head h2 { font-size: 15px; font-weight: 500; }
+.sw24-home-head h2 span { margin-left: 8px; font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--dim); }
+.sw24-home-head .quiet-link { font-size: 12px; }
+.sw24-home-channel { min-height: 68px; padding: 12px 20px; gap: 12px; border-bottom-color: var(--line2); }
+.sw24-home-avatar { width: 40px; height: 40px; border: 1px solid var(--line); background: var(--panel2); font-size: 12px; }
+.sw24-home-channel-name, .sw24-home-record-name { gap: 4px; }
+.sw24-home-channel-name strong, .sw24-home-record-name strong { font-size: 13px; font-weight: 500; }
+.sw24-home-channel-name small, .sw24-home-record-name small { color: var(--dim); font-size: 12px; }
+.sw24-home-state { font-size: 12px; gap: 8px; }
+.sw24-home-state:before { width: 6px; height: 6px; flex-basis: 6px; }
+.sw24-home-state.recording { color: var(--text); }
+.sw24-home-state.recording::before { background: var(--danger); }
+.sw24-home-arrow { color: var(--dim); font-size: 14px; }
+.sw24-home-ok { display: flex; align-items: center; gap: 12px; min-height: 80px; padding: 20px; font-size: 13px; color: var(--muted); }
+.sw24-home-ok span { display: none; }
+.sw24-home-ok::before { content: ''; display: block; flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.sw24-home-issue { padding: 16px 20px; gap: 8px; }
+.sw24-home-issue strong { font-size: 13px; font-weight: 500; }
+.sw24-home-issue small { font-size: 12px; }
+.sw24-home-issue b { color: var(--muted); font-size: 12px; font-weight: 500; }
+.sw24-home-library { margin-top: 16px; }
+.sw24-home-record { min-height: 80px; padding: 12px 20px; gap: 12px; border-bottom-color: var(--line2); }
+.sw24-home-thumb { width: 88px; height: 50px; border-radius: 7px; background: var(--panel2); }
+.sw24-home-result { color: var(--dim); font-size: 12px; }
+.sw24-home .empty { padding: 28px 20px; font-size: 13px; line-height: 1.6; }
+
+/* 06 · Management panels: consistent density across channels, recordings,
+   processing, monitoring and settings. Avoid injecting new functionality. */
+.hub-heading .page-heading, .channel-page .hub-heading { margin-bottom: 24px; }
+.channel-page .hub-unified-filters, .channel-filter-row { gap: 8px 12px; }
+.hub-list-meta { color: var(--muted); font-size: 12px; }
+#view-library .jv-next-organizer { border-color: var(--line); }
+#view-library .jv-next-organizer .jv-next-section-title h2 { font-weight: 500; font-size: 14px; }
+#libraryGrid.library-grid { gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 284px), 1fr)); }
+.library-card { border-radius: 12px; border-color: var(--line); }
+.library-card-content strong { font-weight: 500; font-size: 13px; }
+.library-card-actions { border-color: var(--line); }
+.jeyvo-monitor-job, .jv-next-vod-card { border-color: var(--line); border-radius: 10px; }
+.jeyvo-monitor-job-heading strong, .jv-next-vod-meta strong { font-weight: 500; font-size: 13px; }
+.jeyvo-monitor-job-stage { font-weight: 500; }
+.jeyvo-monitor-jobs { padding: 20px; border-radius: 12px; }
+.jv-next-stats strong { font-weight: 500; font-variant-numeric: tabular-nums; }
+#view-settings .jv-settings-page-heading { max-width: 1360px; margin: 0 0 28px; padding-bottom: 20px; }
+#view-settings .jv-settings-page-heading h1 { font-size: 30px; font-weight: 500; letter-spacing: -.7px; }
+#view-settings .settings-layout { max-width: 1360px; margin: 0; grid-template-columns: 208px minmax(0, 1fr); gap: 32px; }
+#view-settings .settings-index { top: 76px; }
+#view-settings .settings-index-group { font-size: 12px; letter-spacing: 0; font-weight: 500; }
+#view-settings .settings-index button { min-height: 36px; font-weight: 400; font-size: 13px; border-radius: 8px; }
+#view-settings .settings-index button.active { font-weight: 500; }
+#view-settings .settings-section-header h2 { font-size: 20px; font-weight: 500; }
+#view-settings .settings-section .field label { font-size: 13px; font-weight: 500; }
+#view-settings .jv-settings-preference-description h3 { font-weight: 500; font-size: 14px; }
+#view-settings .jv-theme-current, #view-settings .jv-density-choices button { border-color: var(--line); border-radius: 10px; }
+#view-settings .jv-theme-current-label strong, .jv-density-choices strong { font-weight: 500; }
+.jv-theme-dialog { border-color: var(--line); border-radius: 16px; }
+.jv-theme-dialog-head h2 { font-weight: 500; }
+#view-watch .jv-player-titleline h1 { font-weight: 500; }
+.jv-player-video-wrap { border-radius: 10px; }
+.jv-player-chat { border-color: var(--line); border-radius: 10px; }
+.jv-player-chat-user { font-weight: 500; }
+.jv-player-chat-row { font-size: 12px; }
+
+/* 07 · Responsive. Keep the existing mobile drawer and saved sidebar width;
+   never force a fixed desktop sidebar on narrow screens. */
+@media (max-width: 940px) {
+  .workspace-topbar { padding-left: 24px; padding-right: 24px; }
+  .workspace-search-trigger { width: 36px; min-width: 36px; min-height: 36px; padding: 0; justify-content: center; }
+  .workspace-search-trigger > span, .workspace-search-trigger kbd { display: none; }
+  .content { padding-left: 24px; padding-right: 24px; }
+  .sw24-home-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .sidebar { padding: 18px 12px 12px; }
+  .sidebar .brand { min-height: 44px; padding-bottom: 20px; }
+  .sidebar .nav-link { min-height: 40px; height: 40px; font-size: 14px; }
+  .workspace-topbar { min-height: 56px; padding: 8px 16px; gap: 8px; }
+  .workspace-topbar-actions { gap: 6px; }
+  .workspace-search-trigger { width: 36px; min-height: 36px; padding: 0; }
+  .content { padding: 24px 16px 60px; }
+  .page-heading { margin-bottom: 24px; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+  .page-heading h1, .overview-heading h1 { font-size: 26px; }
+  .page-heading .button.primary { min-height: 36px; }
+  .sw24-home-status { flex-wrap: wrap; gap: 8px 12px; }
+  .sw24-home-status .sw24-home-system { margin-left: 0; }
+  .sw24-home-head { padding: 14px 16px; }
+  .sw24-home-channel, .sw24-home-record { padding: 12px 16px; }
+  .sw24-home-record .sw24-home-result { max-width: 110px; }
+  #view-settings .settings-layout { display: block; }
+  #view-settings .settings-index { position: static; }
+  #view-settings .jv-settings-page-heading h1 { font-size: 26px; }
+}
+@media (max-width: 390px) {
+  .workspace-topbar-actions { gap: 4px; }
+  .workspace-icon-btn { min-width: 32px; width: 32px; }
+  .sw24-home-channel, .sw24-home-record { gap: 8px; }
+  .sw24-home-channel-name small, .sw24-home-record-name small { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .button, .nav-link, .workspace-icon-btn, .quiet-link,
+  .workspace-search-trigger, .sw24-home-channel, .sw24-home-record { transition: none; }
+}
+/* The icon-button base must not accidentally reveal the mobile drawer toggle
+   on desktop (the drawer still owns its responsive visibility). */
+.mobile-nav-toggle { display: none; }
+@media (max-width: 650px) {
+  .mobile-nav-toggle { display: inline-flex; }
+}
+
+/* The appearance chooser is part of the design system: previews must match
+   the actual new neutrals and Jeyvo's real amber accent, not old violet. */
+.jv-theme-option[data-theme-choice="system"],
+.jv-theme-option[data-theme-choice="graphite"],
+.jv-theme-option[data-theme-choice="dark"] {
+  --tp-bg: #131415; --tp-sidebar: #111213; --tp-panel: #1c1e20;
+  --tp-text: #f0efeb; --tp-accent: #e7b852;
+}
+.jv-theme-option[data-theme-choice="graphite-light"],
+.jv-theme-option[data-theme-choice="light"] {
+  --tp-bg: #f5f4f0; --tp-sidebar: #efeee9; --tp-panel: #ffffff;
+  --tp-text: #262724; --tp-accent: #885919;
+}
+/* On laptop and tablet widths, the global sidebar already consumes 252px.
+   Treat the settings navigation as a horizontal tabstrip to leave real space
+   for actual controls; keeping the desktop two-column layout causes overflow. */
+@media (min-width: 651px) and (max-width: 960px) {
+  #view-settings .settings-layout { display: flex; flex-direction: column; gap: 24px; }
+  #view-settings .settings-index {
+    position: static; top: auto; width: 100%; max-height: none;
+    flex-direction: row; align-items: center; gap: 4px;
+    overflow-x: auto; padding: 0 0 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  #view-settings .settings-index-group { display: none; }
+  #view-settings .settings-index button { flex: none; width: auto; white-space: nowrap; }
+  #view-settings .settings-main { width: 100%; min-width: 0; }
+}

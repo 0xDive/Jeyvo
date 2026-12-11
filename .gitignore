@@ -1,0 +1,37 @@
+# Build artifacts (never commit executable releases or generated checksums).
+/dist/
+*.exe
+*.test
+*.out
+*.log
+*.prof
+coverage.*
+
+# Runtime state, recordings, secrets, and temporary downloads.
+/jeyvo-data/
+/recordings/
+/data/
+/.env
+/.env.*
+!/.env.example
+**/state.json
+**/twitch_session.json
+**/twitch_integrity.json
+**/twitch-login-*/
+**/twitch-ci-*/
+*.part
+*.recovery
+
+# Local Python/Playwright visual-test output and caches.
+/design-previews/
+/__pycache__/
+**/__pycache__/
+.pytest_cache/
+.venv/
+
+# Operating systems and editors.
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*~

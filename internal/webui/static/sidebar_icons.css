@@ -1,0 +1,27 @@
+/* Unified sidebar iconography — local SVG, no CDN, theme-aware.
+   All 13 symbols use the same stroke/canvas and identical optical sizing. */
+.sidebar .nav-link svg.nav-glyph {
+  display: block;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  position: static;
+  overflow: visible;
+  transform: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--muted);
+  transition: color 130ms ease;
+}
+/* The accent is for the current section, not for every menu item. */
+.sidebar .nav-link.active svg.nav-glyph { color: var(--accent); }
+.sidebar .nav-link:hover:not(.active) svg.nav-glyph,
+.sidebar .nav-link:focus-visible:not(.active) svg.nav-glyph { color: var(--text); }
+/* Respect the existing theme variables and reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .nav-link svg.nav-glyph { transition: none; }
+}

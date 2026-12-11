@@ -1,0 +1,20 @@
+# Labels used by GitHub's release-notes API. Unlabelled PRs go to Other Changes.
+changelog:
+  exclude:
+    labels:
+      - skip-changelog
+  categories:
+    - title: Security
+      labels: [security]
+    - title: Features
+      labels: [feature, enhancement]
+    - title: Bug fixes
+      labels: [bug, fix]
+    - title: Performance
+      labels: [performance]
+    - title: Documentation
+      labels: [documentation, docs]
+    - title: Maintenance and dependencies
+      labels: [dependencies, maintenance, build, ci, refactor]
+    - title: Other changes
+      labels: ['*']
