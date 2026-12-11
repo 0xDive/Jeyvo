@@ -11,10 +11,10 @@ ROOT=Path(__file__).resolve().parents[2]/'internal'/'webui'/'static'
 OUT=output_dir()
 
 def markup():
-    source=(ROOT/'index.html').read_text()
+    source=(ROOT/'index.html').read_text(encoding="utf-8")
     source=re.sub(r'<script\b[^>]*>.*?</script>','',source,flags=re.S|re.I)
     for css in ['styles.css','recording_pages.css','vod_import_ui.css','integrity_history_ui.css','player_ui.css','one_shot_ui.css']:
-        source=source.replace(f'<link rel="stylesheet" href="/{css}">',f'<style>{(ROOT/css).read_text()}</style>')
+        source=source.replace(f'<link rel="stylesheet" href="/{css}">',f'<style>{(ROOT/css).read_text(encoding="utf-8")}</style>')
     return source
 
 STUB=r'''() => {
@@ -54,7 +54,7 @@ def run():
             page.on('pageerror',lambda error:errors.append(str(error)))
             page.set_content(markup())
             page.evaluate(STUB)
-            page.add_script_tag(content=(ROOT/'one_shot_ui.js').read_text())
+            page.add_script_tag(content=(ROOT/'one_shot_ui.js').read_text(encoding="utf-8"))
             page.locator('#vodImportURL').fill('stintik')
             page.evaluate('window.JeyvoCatalogUI.find()')
             page.wait_for_function("document.querySelectorAll('#vodCatalogList article').length===2")
