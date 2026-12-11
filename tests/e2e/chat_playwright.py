@@ -67,6 +67,9 @@ def run():
                 page.wait_for_function("document.querySelector('#videoPlayer').readyState >= 1",timeout=16000)
                 page.evaluate('window.JeyvoPlayerUI.seek(8)')
                 page.wait_for_function("document.querySelectorAll('.jv-player-chat-row').length >= 8",timeout=12000)
+                gap=page.locator('#playerChatMessages').evaluate(
+                    'el => el.getBoundingClientRect().bottom - el.lastElementChild.getBoundingClientRect().bottom')
+                assert 0 <= gap <= 12, f'{width}: last message is {gap}px above the bottom after seek'
                 assert page.locator('.jv-player-chat-footer').count()==0
                 buttons=page.locator('.jv-player-chat-head-actions button')
                 centers=[]
@@ -109,6 +112,9 @@ def run():
                 page.locator('#playerChatSearch').fill('Kappa')
                 page.wait_for_timeout(400)
                 assert page.locator('.jv-player-chat-row').count()>=8
+                gap=page.locator('#playerChatMessages').evaluate(
+                    'el => el.firstElementChild.getBoundingClientRect().top - el.getBoundingClientRect().top')
+                assert gap <= 12, f'{width}: search results should start at the top'
                 page.keyboard.press('Escape')
                 assert page.locator('#playerChatSearchPanel').is_hidden()
                 assert not errors, f'{width}: JS page errors: {errors}'

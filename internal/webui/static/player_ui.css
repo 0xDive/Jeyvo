@@ -368,7 +368,9 @@ body:has(#view-watch.active.jv-player-theater) .jv-player-chat{height:calc(100dv
 .jv-player-chat-export:hover:not(:disabled),.jv-player-chat-export:focus-visible{border-color:var(--accent);background:var(--hover)}
 .jv-player-chat-settings-actions .jv-player-secondary{color:var(--muted);font-size:10px}
 .jv-player-chat-messages{font-size:var(--jv-chat-font-size);line-height:1.44;padding:6px 7px 8px;gap:0;scrollbar-width:thin}
-.jv-player-chat-row{font-size:inherit;line-height:1.45;padding:2.5px 3px;gap:5px;align-items:baseline;word-break:normal;border-radius:3px}
+.jv-player-chat-row{flex:none;font-size:inherit;line-height:1.45;padding:2.5px 3px;gap:5px;align-items:baseline;word-break:normal;border-radius:3px}
+/* Replay rows have message keys. Leave search results and placeholders at the top. */
+.jv-player-chat-messages > .jv-player-chat-row[data-message-key]:first-child{margin-top:auto}
 .jv-player-chat-timestamp{min-width:48px;line-height:1.5;font-size:10px;color:var(--dim);text-align:left;flex:none}
 .jv-player-chat-row.no-timestamp{gap:0}
 .jv-player-chat-row.no-timestamp .jv-player-chat-timestamp{display:none}
