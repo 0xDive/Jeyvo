@@ -1192,17 +1192,25 @@
       localStorage.setItem('jeyvo.resume.'+currentRecord.id,JSON.stringify({at:seconds,saved:Date.now()}));
     }catch(_){}
   }
-  function storedResume(id){
-    try{
-      const saved=JSON.parse(localStorage.getItem('jeyvo.resume.'+id)||'null');
-      if(saved && Number.isFinite(saved.at) && saved.at>10 && Date.now()-saved.saved<365*86400000)return saved.at;
-    }catch(_){}
-    return 0;
+  function playbackProgress(record) {
+    if (record.status === 'recording') return null;
+    try {
+      const saved = JSON.parse(localStorage.getItem('jeyvo.resume.' + record.id) || 'null');
+      if (saved && Number.isFinite(saved.at) && saved.at > 10 && record.duration_seconds > saved.at + 15 &&
+          Number.isFinite(saved.saved) && Date.now() - saved.saved < 365 * 86400000) return saved;
+    } catch (_) {}
+    return null;
   }
   function resumePosition(record) {
-    if (record.status === 'recording') return 0;
-    const saved = storedResume(record.id);
-    return record.duration_seconds > saved + 15 ? saved : 0;
+    return playbackProgress(record)?.at || 0;
+  }
+  function lastWatchedIndex(records) {
+    let latest = 0, index = -1;
+    records.forEach((record, i) => {
+      const saved = playbackProgress(record)?.saved;
+      if (saved > latest) { latest = saved; index = i; }
+    });
+    return index;
   }
   async function loadClips(id,run){
     const root=el('playerClipList');root.replaceChildren();
@@ -1796,7 +1804,7 @@
     try {await navigator.clipboard.writeText(url.href);toast('Ссылка на запись скопирована');}
     catch (_) {window.prompt('Скопируйте ссылку на запись',url.href);}
   });
-  window.JeyvoPlayerUI={open,openById,back,close,seek,setMarkers,drawActivity,resumePosition};
+  window.JeyvoPlayerUI={open,openById,back,close,seek,setMarkers,drawActivity,resumePosition,lastWatchedIndex};
   // A refresh or pasted URL must load the recording without opening any dialog.
   const initial = typeof readWatchRoute === 'function' ? readWatchRoute() : null;
   if (initial) void openById(initial.id,initial.seconds);

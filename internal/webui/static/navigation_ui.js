@@ -5,16 +5,26 @@
   const el = id => document.getElementById(id);
   const sidebarMore = el('sidebarMore');
   if (sidebarMore) {
+    const horizontal = () => window.matchMedia('(min-width: 901px)').matches &&
+      document.documentElement.dataset.sidebarCollapsed === 'true';
     const sync = () => {
-      // When a user opens a deep page from a URL or Ctrl+K, its navigation
-      // item must not disappear inside a collapsed menu.
-      if (sidebarMore.querySelector('.nav-link.active') && !sidebarMore.open) sidebarMore.open = true;
+      if (horizontal()) sidebarMore.open = false;
+      else if (sidebarMore.querySelector('.nav-link.active')) sidebarMore.open = true;
     };
     const nav = el('appSidebar');
-    if (nav) new MutationObserver(sync).observe(nav, {attributes:true,attributeFilter:['class'],subtree:true});
+    const observer = new MutationObserver(sync);
+    observer.observe(nav, {attributes:true, attributeFilter:['class'], subtree:true});
+    observer.observe(document.documentElement, {attributes:true, attributeFilter:['data-sidebar-collapsed']});
+    window.matchMedia('(min-width: 901px)').addEventListener?.('change', sync);
     sync();
-    sidebarMore.addEventListener('click',event => {
-      if (event.target.closest('.nav-link')) sidebarMore.open = true;
+    document.addEventListener('click', event => {
+      if (horizontal() && (!sidebarMore.contains(event.target) || event.target.closest('.nav-link'))) sidebarMore.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && horizontal() && sidebarMore.open) {
+        sidebarMore.open = false;
+        sidebarMore.querySelector('summary').focus();
+      }
     });
   }
 

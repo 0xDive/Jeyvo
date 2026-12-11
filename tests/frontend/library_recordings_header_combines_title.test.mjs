@@ -18,7 +18,7 @@ test('recordings header combines title, count, navigation and refresh above sear
 });
 
 test('every library filter remains present exactly once, favorites are collapsed if empty',()=>{
-  const controls=library.slice(library.indexOf('<div class="library-filters"'),library.indexOf('<p id="libraryMetaStatus"'));
+  const controls=library.slice(library.indexOf('<div class="library-filters"'),library.indexOf('<div id="archiveEmpty"'));
   assert.ok(controls,'unified filter row exists');
   for(const id of ['recordingSearch','libraryGridView','recordingChannelFilter','recordingStatusFilter','recordingVerifyFilter',
                    'libraryFolderFilter','libraryTagFilter','libraryOnlyFavorites','libraryViewToggle']){

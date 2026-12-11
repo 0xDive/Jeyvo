@@ -14,9 +14,10 @@ test('all fourteen routed views are retained; the overview has one repair destin
   assert.equal((overview.match(/data-goto="integrity"/g)||[]).length,1);
 });
 test('advanced archive filters are a sibling panel and never change toggle row position',()=>{
-  const fragment=html.split('id="libraryRecordsPanel"')[1].split('id="libraryMetaStatus"')[0];
+  const fragment=html.split('id="libraryToplineActions"')[1].split('id="libraryMetaStatus"')[0];
+  assert.ok(fragment.includes('id="libraryAdvancedFilters"'));
   assert.ok(fragment.indexOf('id="libraryAdvancedFilters"') < fragment.indexOf('id="libraryAdvancedFields"'));
-  assert.match(fragment,/<\/details>\s*<div class="archive-views"[\s\S]*?<\/div>\s*<\/div>\s*<div id="libraryAdvancedFields"/);
+  assert.match(fragment,/<\/details>[\s\S]*?<\/header>\s*<div id="libraryRecordsPanel">\s*<div id="libraryAdvancedFields"/);
   assert.match(html,/aria-controls="libraryAdvancedFields"/);
   assert.match(filters,/#view-library \.ux-library-extra\[open\]\{flex:0 0 auto\}/);
   assert.doesNotMatch(filters,/#view-library \.ux-library-extra\[open\]\{flex:0 0 100%\}/);

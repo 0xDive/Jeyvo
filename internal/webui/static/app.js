@@ -4,6 +4,8 @@ const $ = (id) => document.getElementById(id);
 let appState = null;
 let archivePage = null;
 let archiveOffset = 0;
+let featuredRecords = [];
+let featureIndex = 0;
 let archiveScroll = 0;
 let lastArchiveCount;
 let archiveSearchTimer;
@@ -11,8 +13,8 @@ let archivePageSize = 15;
 function archiveDesiredPageSize() {
   const parent = $('libraryRecordsPanel');
   const width = (parent && parent.getBoundingClientRect().width) || Math.max(320, window.innerWidth - 280);
-  // Match the 250px minimum poster width and 20px gutter in library_compact.css.
-  const columns = Math.max(1, Math.floor((width + 20) / 270));
+  // Match the 316px minimum poster width and 22px gutter in library_compact.css.
+  const columns = Math.max(1, Math.floor((width + 22) / 338));
   return columns >= 4 ? columns * 3 : columns >= 2 ? columns * 4 : 8;
 }
 function syncArchivePageSize() {
@@ -172,13 +174,13 @@ async function refresh() {
     if (currentView === 'processing') loadJobs();
     if (currentView === 'settings' && Date.now() - lastAlertFetch > 10000) loadAlerts();
     $('lastUpdate').textContent = 'Обновлено в ' + new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
-    $('sidebarStatus').textContent = 'Сервер работает';
+    $('sidebarStatusDot').title = $('sidebarStatus').textContent = 'Сервер работает';
     $('sidebarStatusDot').classList.remove('disconnected', 'pending');
     $('workspaceConnectionStatus').classList.remove('disconnected', 'pending');
     $('workspaceConnectionText').textContent = ['localhost','127.0.0.1','::1'].includes(window.location.hostname) ? 'Локальная панель' : 'Удалённая панель';
   } catch (err) {
     $('lastUpdate').textContent = 'Соединение потеряно';
-    $('sidebarStatus').textContent = 'Нет соединения';
+    $('sidebarStatusDot').title = $('sidebarStatus').textContent = 'Нет соединения';
     $('sidebarStatusDot').classList.remove('pending');
     $('sidebarStatusDot').classList.add('disconnected');
     $('workspaceConnectionStatus').classList.remove('pending');
@@ -368,6 +370,54 @@ function watchProgress(record, position) {
   return position ? `<progress value="${position}" max="${Number(record.duration_seconds)}" aria-label="Просмотрено"></progress>` : '';
 }
 
+// Keep the full archive below the featured player shortcut, in its server order.
+function prepareFeature(records) {
+  const panel = $('archiveFeature');
+  panel.hidden = true;
+  featuredRecords = [];
+  if (libraryView !== 'grid' || archiveOffset || archiveHasFilters()) return;
+  const previous = panel.dataset.recordId;
+  featuredRecords = records.map(({r}) => r).filter(r => recordMainAction(r).action === 'preview');
+  if (!featuredRecords.length) return;
+  const last = featuredRecords.findIndex(r => r.id === previous);
+  const recent = globalThis.JeyvoPlayerUI?.lastWatchedIndex(featuredRecords) ?? -1;
+  showFeature(recent >= 0 ? recent : Math.max(0, last));
+}
+
+function showFeature(index) {
+  const count = featuredRecords.length;
+  if (!count) return;
+  featureIndex = (index + count) % count;
+  const record = featuredRecords[featureIndex];
+  const resume = globalThis.JeyvoPlayerUI?.resumePosition(record);
+  const panel = $('archiveFeature');
+  const poster = $('featurePoster');
+  const title = record.title || record.name || 'Без названия';
+  const live = record.status === 'recording';
+  panel.dataset.recordId = record.id;
+  const src = '/api/recordings/' + encodeURIComponent(record.id) + '/poster?size=wide';
+  if (poster.getAttribute('src') !== src) {
+    poster.hidden = true;
+    poster.src = src;
+  }
+  const platform = {twitch: 'Twitch', kick: 'Kick', youtube: 'YouTube'}[record.platform];
+  $('featureHint').textContent = resume ? 'Продолжить просмотр' : live ? 'Сейчас в эфире' : platform || 'Из архива';
+  $('featureTitle').textContent = title;
+  $('featureTitle').title = title;
+  $('featureMeta').textContent = [record.title && record.name, dateTime(record.started_at)[0],
+    live ? age(record.started_at) : duration(record.duration_seconds)].filter(Boolean).join('   ·   ');
+  $('featurePlayLabel').textContent = resume ? 'С ' + duration(resume) : live ? 'Смотреть эфир' : 'Смотреть';
+  $('featureNav').hidden = count < 2;
+  $('featureIndex').textContent = (featureIndex + 1) + ' / ' + count;
+  panel.hidden = false;
+}
+
+function coverTone(channel) {
+  let hash = 0;
+  for (const char of channel) hash = (Math.imul(hash, 31) + char.codePointAt(0)) >>> 0;
+  return hash % 6;
+}
+
 function archiveCard(r, index) {
   const main = recordMainAction(r);
   const title = r.title || r.name || 'Без названия';
@@ -389,11 +439,8 @@ function archiveCard(r, index) {
       title="${escapeHtml(title)}" aria-label="${escapeHtml(label + ' — ' + title + ', ' + channel)}">
       <span class="library-card-poster">
         <img loading="lazy" decoding="async" src="/api/recordings/${encodeURIComponent(r.id)}/poster" alt="">
-        <span class="library-card-poster-fallback" aria-hidden="true">
-          <svg width="44" height="36" viewBox="0 0 44 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-            <path d="M12 3h20M8 8h28"/><rect x="3" y="13" width="38" height="21" rx="5"/>
-            <path d="m19 19 8 4.5-8 4.5z" fill="currentColor" stroke="none"/>
-          </svg>
+        <span class="library-card-poster-fallback" data-tone="${coverTone(channel)}" aria-hidden="true">
+          <span>${escapeHtml(Array.from(channel.trim())[0]?.toLocaleUpperCase('ru') || 'J')}</span>
         </span>
         ${badge}<span class="archive-duration">${escapeHtml(length)}</span>
         <span class="archive-action">${escapeHtml(label)}</span>
@@ -422,6 +469,8 @@ function showArchiveMessage(mode) {
     filtered: ['Ничего не найдено', 'Измените запрос или сбросьте фильтры.', 'Сбросить поиск и фильтры'],
     empty: ['Здесь будут ваши записи', 'Добавьте канал для записи эфиров или скачайте готовое видео.', 'Добавить канал']
   }[mode];
+  $('archiveFeature').hidden = true;
+  $('collectionHeading').hidden = true;
   $('archiveEmptyTitle').textContent = title;
   $('archiveEmptyHint').textContent = hint;
   $('archiveEmptyAction').textContent = action;
@@ -457,6 +506,10 @@ function renderHistory() {
   $('libraryGridView').setAttribute?.('aria-pressed', String(libraryView === 'grid'));
   $('libraryViewToggle').setAttribute?.('aria-pressed', String(libraryView === 'table'));
   $('archiveEmpty').hidden = true;
+  $('collectionHeading').hidden = false;
+  $('collectionTitle').textContent = archiveHasFilters(false) ? 'Результаты поиска'
+    : $('libraryOnlyFavorites').checked ? 'Избранное' : 'Все записи';
+  prepareFeature(records);
   $('archivePager').hidden = !fromArchive || total <= archivePageSize;
   $('libraryGrid').innerHTML = libraryView === 'grid' ? records.map(({r,index}) => archiveCard(r,index)).join('') : '';
   if (!records.length) {
@@ -1031,6 +1084,22 @@ $('historyRows').addEventListener('click', async event => {
 
 // Library views and filters. Every filter is applied server-side to the full
 // history; pagination never filters only the currently loaded 50 entries.
+$('featurePoster').addEventListener('load', event => { event.target.hidden = false; });
+$('featurePoster').addEventListener('error', event => {
+  const img = event.target;
+  if (img.src.endsWith('?size=wide')) img.src = img.src.split('?')[0];
+  else img.hidden = true;
+});
+$('featurePrev').addEventListener('click', () => showFeature(featureIndex - 1));
+$('featureNext').addEventListener('click', () => showFeature(featureIndex + 1));
+$('featurePlay').addEventListener('click', () => {
+  const record = featuredRecords[featureIndex];
+  if (record) openRecordingVideo(0, record);
+});
+$('featureInfo').addEventListener('click', () => {
+  const record = featuredRecords[featureIndex];
+  if (record) openRecordDetail(record.id);
+});
 $('libraryShowRecords').addEventListener('click',()=>setLibraryTab('records'));
 $('libraryShowTrash').addEventListener('click',()=>setLibraryTab('trash'));
 $('libraryShowHistory').addEventListener('click',()=>setLibraryTab('streamers'));
@@ -1988,7 +2057,7 @@ $('sysCheckGPU').addEventListener('click', async () => {
     toggle.setAttribute('aria-expanded',String(!value));
     toggle.setAttribute('aria-label', value ? 'Развернуть боковое меню':'Свернуть боковое меню');
     toggle.title=value?'Развернуть меню':'Свернуть меню';
-    toggle.textContent=value?'›':'‹';
+    if (persist) window.dispatchEvent(new Event('resize'));
     if (persist) save(keyCollapsed, value?'true':'false');
   }
   function setTheme(value) {

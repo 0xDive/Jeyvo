@@ -35,13 +35,20 @@ func (a *API) poster(w http.ResponseWriter, r *http.Request, id string) {
 	}
 	sum := sha256.Sum256([]byte(id))
 	cacheDir := filepath.Join(filepath.Dir(a.store.file), "posters")
-	path := filepath.Join(cacheDir, hex.EncodeToString(sum[:])+".jpg")
+	// Keep the small grid cache intact. Only the featured recording needs a larger frame.
+	key := hex.EncodeToString(sum[:])
+	scale, quality := "scale=320:-2", "6"
+	if r.URL.Query().Get("size") == "wide" {
+		key += "-wide"
+		scale, quality = "scale='min(1280,iw)':-2", "3"
+	}
+	path := filepath.Join(cacheDir, key+".jpg")
 	if info, e := os.Stat(path); e == nil && info.Size() > 0 && !info.ModTime().Before(stat.ModTime()) {
 		w.Header().Set("Content-Type", "image/jpeg")
 		http.ServeFile(w, r, path)
 		return
 	}
-	lockAny, _ := posterLocks.LoadOrStore(id, &sync.Mutex{})
+	lockAny, _ := posterLocks.LoadOrStore(key, &sync.Mutex{})
 	lock := lockAny.(*sync.Mutex)
 	lock.Lock()
 	defer lock.Unlock()
@@ -74,7 +81,7 @@ func (a *API) poster(w http.ResponseWriter, r *http.Request, id string) {
 	// Try a representative frame, then fall back to the first available one.
 	created := false
 	for _, seek := range []string{"00:00:01", "00:00:00"} {
-		cmd := backgroundCommandContext(ctx, ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-ss", seek, "-i", media, "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "6", "-y", temp)
+		cmd := backgroundCommandContext(ctx, ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-ss", seek, "-i", media, "-frames:v", "1", "-vf", scale, "-q:v", quality, "-y", temp)
 		if err := cmd.Run(); err == nil {
 			created = true
 			break

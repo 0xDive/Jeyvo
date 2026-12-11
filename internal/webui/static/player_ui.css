@@ -456,7 +456,7 @@ body:has(#view-watch.active.jv-player-theater) .jv-player-chat{height:calc(100dv
 /* Keep the seek bar within the window on wide screens without cropping the frame. */
 @media (min-width: 801px) {
   #videoDialog {
-    --frame-width: calc((100dvh - 106px) * var(--jv-player-ratio, 16 / 9));
+    --frame-width: calc((100dvh - 106px - var(--watch-nav-height, 0px)) * var(--jv-player-ratio, 16 / 9));
     max-width: max(900px, calc(var(--frame-width) + clamp(300px, 23vw, 420px) + 20px));
     margin-inline: auto;
   }
@@ -555,4 +555,8 @@ body:has(#view-watch.active.jv-player-theater) .jv-player-chat{height:calc(100dv
   .jv-player-controls .jv-player-icon { width: 34px; min-width: 34px; height: 34px; }
   .jv-player-controls #playerQuality { max-width: 36%; }
   .jv-player-controls #playerSpeed { width: 70px; }
+}
+@media (min-width: 901px) {
+  :root[data-sidebar-collapsed="true"] #view-watch:not(.jv-player-theater) { --watch-nav-height: 68px; }
+  :root[data-sidebar-collapsed="true"] #view-watch:not(.jv-player-theater) .jv-player-chat { height: calc(100dvh - 158px); }
 }
