@@ -53,9 +53,19 @@ def check_archive(page):
         "duration_seconds": 180, "files": [{"path": "demo.mp4"}],
     }
 
+    long_recording = {
+        **recording, "id": "second", "name": "long_channel_name" * 4,
+        "title": "Длинное название трансляции " * 5 + "(часть 2)",
+        "bytes": 282171392, "status": "incomplete",
+    }
+    page.route("**/api/recordings/sample/poster", lambda route: route.fulfill(
+        path=Path(__file__).resolve().parents[2] / "internal/webui/static/favicon.svg"
+    ))
+    page.route("**/api/recordings/second/poster", lambda route: route.fulfill(status=404))
+
     def browse(route):
         query = parse_qs(urlsplit(route.request.url).query)
-        rows = [recording] if query.get("q", [""])[0] in recording["title"] else []
+        rows = [row for row in (recording, long_recording) if query.get("q", [""])[0] in row["title"]]
         route.fulfill(json={"total": len(rows), "records": rows})
 
     page.route("**/api/recordings?*", browse)
@@ -69,9 +79,27 @@ def check_archive(page):
     page.locator('#archiveEmptyAction[value="filtered"]').wait_for()
     page.locator("#archiveEmptyAction").click()
     page.locator(".archive-play progress").wait_for()
+    page.locator(".library-card-poster.is-missing").wait_for()
+    cards = page.locator(".library-card")
+    assert cards.count() == 2
+    assert cards.last.locator("strong span").last.inner_text() == "(часть 2)"
+    assert cards.last.locator("button.archive-play").get_attribute("title") == long_recording["title"]
+    for selector in ("strong", "summary", ".library-card-meta", ".library-card-meta span:nth-child(2)"):
+        boxes = cards.locator(selector).evaluate_all("""els => els.map(el => {
+            const rect = el.getBoundingClientRect();
+            const parent = el.closest('article').getBoundingClientRect();
+            return [rect.x - parent.x, rect.y, rect.height];
+        })""")
+        assert all(abs(a - b) < 1 for a, b in zip(*boxes)), (selector, boxes)
+    assert cards.last.evaluate("card => card.scrollWidth <= card.clientWidth")
+    cards.last.locator("summary").click()
+    cards.last.locator(".jv-record-menu-items").wait_for()
+    page.keyboard.press("Escape")
+    assert not cards.last.locator(".jv-record-menu-items").is_visible()
     assert page.locator("#recordingSearch").input_value() == ""
     with page.expect_response(lambda r: "q=%" in r.url and "/api/recordings?" in r.url):
         page.locator("#recordingSearch").fill("эфир")
+    cards.last.locator(".library-card-state").wait_for(state="hidden")
     page.locator('.archive-play[data-action="preview"]').click()
     page.locator("#view-watch").wait_for()
     assert page.url.endswith("#watch/sample?t=42")
@@ -88,11 +116,11 @@ def check_archive(page):
     page.locator("#libraryResetFilters").click()
     assert page.locator("#recordingSearch").input_value() == ""
     page.locator("#libraryGridView").click()
-    page.locator(".archive-play").wait_for()
+    page.locator(".archive-play").first.wait_for()
     page.locator("#libraryOnlyFavorites").check()
     page.locator('#archiveEmptyAction[value="favorites"]').wait_for()
     page.locator("#archiveEmptyAction").click()
-    page.locator(".archive-play").wait_for()
+    page.locator(".archive-play").first.wait_for()
     assert not page.locator("#libraryOnlyFavorites").is_checked()
     page.locator("#mobileNavToggle").click()
     page.locator('[data-view="channels"]').click()

@@ -3,7 +3,7 @@
 // horizontal scrolling, their contents float at viewport coordinates to avoid
 // clipping by a scroll container. No injected HTML, no inline style attribute.
 (() => {
-  const menus='.jv-record-menu,.jv-recovery-more';
+  const menus=':is(.jv-record-menu,.jv-recovery-more)';
   const position=menu=>{
     if(!menu.open)return;
     const trigger=menu.querySelector('summary');
@@ -12,7 +12,9 @@
     const rect=trigger.getBoundingClientRect();
     const panelWidth=Math.min(220,window.innerWidth-16);
     panel.style.left=Math.max(8,Math.min(window.innerWidth-panelWidth-8,rect.right-panelWidth))+'px';
-    panel.style.top=Math.max(8,Math.min(window.innerHeight-panel.offsetHeight-8,rect.bottom+4))+'px';
+    const height=panel.offsetHeight;
+    const top=rect.bottom+4+height<=window.innerHeight-8 ? rect.bottom+4 : rect.top-height-4;
+    panel.style.top=Math.max(8,top)+'px';
   };
   document.addEventListener('click',event=>{
     const summary=event.target.closest(`${menus} > summary`);

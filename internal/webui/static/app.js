@@ -362,7 +362,7 @@ function recordMoreMenu(record,index) {
   if((record.files||[]).length||(record.source_files||[]).length)actions.push(`<button type="button" data-action="reveal" data-id="${id}" title="Показать расположение файлов записи">Папка записи</button>`);
   if(count)actions.push(`<button type="button" data-action="copy" data-record="${index}">Копировать ${count>1?'пути':'путь'}</button>`);
   if(!['recording','finalizing'].includes(record.status))actions.push(`<button type="button" class="record-menu-danger" data-action="delete" data-id="${id}">Удалить запись…</button>`);
-  return `<details class="jv-record-menu"><summary aria-label="Действия с записью ${escapeHtml(record.name || 'Без названия')}" title="Дополнительные действия">···</summary><div class="jv-record-menu-items">${actions.join('')}</div></details>`;
+  return `<details class="jv-record-menu"><summary aria-label="Действия с записью ${escapeHtml(record.title || record.name || 'Без названия')}" title="Дополнительные действия"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></summary><div class="jv-record-menu-items">${actions.join('')}</div></details>`;
 }
 function watchProgress(record, position) {
   return position ? `<progress value="${position}" max="${Number(record.duration_seconds)}" aria-label="Просмотрено"></progress>` : '';
@@ -371,32 +371,42 @@ function watchProgress(record, position) {
 function archiveCard(r, index) {
   const main = recordMainAction(r);
   const title = r.title || r.name || 'Без названия';
+  // Keep the part number visible even when the shared stream title is truncated.
+  const part = title.match(/\s+(\((?:часть|part)\s+\d+\))$/iu);
+  const titleText = part ? title.slice(0, part.index) : title;
   const channel = r.name || 'Запись';
   const [day, time] = dateTime(r.started_at);
   const resume = main.action === 'preview' ? globalThis.JeyvoPlayerUI?.resumePosition(r) : 0;
   const label = resume ? 'Продолжить с ' + duration(resume) : main.label;
-  const state = recordStates[r.status] || r.status;
   const tone = recordNeedsAction(r) ? 'attention' : r.status === 'recording' ? 'live' : 'normal';
+  const state = r.status === 'incomplete' ? 'Неполная' : tone === 'attention' && r.status === 'done'
+    ? 'Нужна проверка' : recordStates[r.status] || r.status;
   const badge = tone === 'normal' && r.status === 'done' ? '' :
     `<span class="library-card-state" data-tone="${tone}">${escapeHtml(state)}</span>`;
   const length = r.status === 'recording' ? age(r.started_at) : duration(r.duration_seconds);
   return `<article class="library-card">
     <button class="archive-play" type="button" data-action="${main.action}" data-id="${escapeHtml(r.id)}"
-      title="${escapeHtml(label)}" aria-label="${escapeHtml(label + ' — ' + title + ', ' + channel)}">
+      title="${escapeHtml(title)}" aria-label="${escapeHtml(label + ' — ' + title + ', ' + channel)}">
       <span class="library-card-poster">
         <img loading="lazy" decoding="async" src="/api/recordings/${encodeURIComponent(r.id)}/poster" alt="">
         <span class="library-card-poster-fallback" aria-hidden="true">
-          <svg viewBox="0 0 24 24" class="chrome-icon"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
-          ${escapeHtml(channel)}
+          <svg width="44" height="36" viewBox="0 0 44 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M12 3h20M8 8h28"/><rect x="3" y="13" width="38" height="21" rx="5"/>
+            <path d="m19 19 8 4.5-8 4.5z" fill="currentColor" stroke="none"/>
+          </svg>
         </span>
         ${badge}<span class="archive-duration">${escapeHtml(length)}</span>
         <span class="archive-action">${escapeHtml(label)}</span>
         ${watchProgress(r, resume)}
       </span>
-      <strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong>
+      <strong><span dir="auto">${escapeHtml(titleText)}</span>${part ? ` <span>${escapeHtml(part[1])}</span>` : ''}</strong>
     </button>
-    <div class="library-card-meta"><span>${escapeHtml(channel)}</span><span title="${escapeHtml(day + ' ' + time)}">${escapeHtml(day)}</span><span>${bytes(r.bytes)}</span></div>
     ${recordMoreMenu(r,index)}
+    <div class="library-card-meta">
+      <span dir="auto" title="${escapeHtml(channel)}">${escapeHtml(channel)}</span>
+      <span title="${escapeHtml(day + ' ' + time)}">${escapeHtml(day)}</span>
+      <span>${bytes(r.bytes)}</span>
+    </div>
   </article>`;
 }
 
@@ -432,10 +442,11 @@ function renderHistory() {
   );
   const shown = source.length;
   const total = fromArchive ? archivePage.total : appState.totals.count;
-  $('recordingsCount').textContent = fromArchive
-    ? countLabel(total,'запись','записи','записей')
-    : search ? `Найдено в списке: ${records.length}`
-    : total > shown ? `Последние ${shown} из ${total}` : countLabel(total, 'запись', 'записи', 'записей');
+  const count = fromArchive || !search ? total : records.length;
+  $('recordingsCount').textContent = String(count);
+  $('recordingsCount').title = !fromArchive && search ? `Найдено в списке: ${records.length}`
+    : !fromArchive && total > shown ? `Последние ${shown} из ${total}`
+    : countLabel(count, 'запись', 'записи', 'записей');
   const pageText = $('archivePageInfo');
   if (pageText) pageText.textContent = total ? `${archiveOffset + 1}–${Math.min(total, archiveOffset + shown)} из ${total}` : 'Записей нет';
   const previous = $('archivePrev'), next = $('archiveNext');

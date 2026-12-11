@@ -1,12 +1,6 @@
-/* Task-first navigation and interface refinement.
- * Audit method: Redesign Existing Projects — Elaya Design
- * https://github.com/elayadesign/redesign-skill
- * Existing theme variables and Jeyvo amber identity intentionally remain.
- * No image, font or icon CDN: offline operation stays supported.
- */
 :root{--ux-motion:cubic-bezier(0.22,1,0.36,1)}
 .content{max-width:1600px}
-.page-heading h1,#view-library .library-title h1{font-weight:600;letter-spacing:-.025em;text-wrap:balance}
+.page-heading h1{font-weight:600;letter-spacing:-.025em;text-wrap:balance}
 .page-heading p,.jv-next-section-title p{max-width:65ch;text-wrap:pretty}
 :where(.view) :where(.empty){line-height:1.6}
 :where(button,select,input,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}

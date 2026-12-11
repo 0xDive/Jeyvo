@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const ui = new URL('../../internal/webui/static/', import.meta.url);
 const html = readFileSync(new URL('index.html', ui), 'utf8');
-const css = readFileSync(new URL('design_unslop.css', ui), 'utf8');
+const css = readFileSync(new URL('interface.css', ui), 'utf8');
 const app = readFileSync(new URL('app.js', ui), 'utf8');
 const prefs = readFileSync(new URL('prefs.js', ui), 'utf8');
 function cssBlock(selector) {
@@ -24,9 +24,9 @@ function contrast(a, b) {
   return (l1 + 0.05) / (l2 + 0.05);
 }
 
-test('new design sheet is last, with no extra CDN scripts, and keeps app IDs', () => {
-  assert.match(html, /<link rel="stylesheet" href="\/design_unslop\.css">/);
-  assert.ok(html.indexOf('/design_unslop.css') > html.indexOf('/sidebar_icons.css'));
+test('interface styles load after icons, with no extra CDN scripts, and keeps app IDs', () => {
+  assert.match(html, /<link rel="stylesheet" href="\/interface\.css">/);
+  assert.ok(html.indexOf('/interface.css') > html.indexOf('/sidebar_icons.css'));
   for (const id of ['appSidebar', 'workspaceThemeToggle', 'workspaceDensityToggle',
       'view-overview', 'view-channels', 'view-library', 'view-processing', 'view-monitor',
       'view-settings', 'liveRows', 'recentRecords', 'newChannel']) {
@@ -36,10 +36,10 @@ test('new design sheet is last, with no extra CDN scripts, and keeps app IDs', (
 });
 
 test('graphite and light accents meet accessible contrast', () => {
-  assert.ok(contrast('#ffc45c', '#22201b') >= 4.5, 'amber primary on graphite');
-  assert.ok(contrast('#875309', '#ffffff') >= 4.5, 'amber on light surface');
-  assert.ok(contrast('#969eac', '#101114') >= 4.5, 'muted text on graphite');
-  assert.ok(contrast('#626c7c', '#fafbfc') >= 4.5, 'muted text on light surface');
+  assert.ok(contrast('#ffbf52', '#241a0b') >= 4.5, 'amber primary on graphite');
+  assert.ok(contrast('#8d5100', '#ffffff') >= 4.5, 'amber on light surface');
+  assert.ok(contrast('#9da8ba', '#101216') >= 4.5, 'muted text on graphite');
+  assert.ok(contrast('#5c697d', '#f6f7fa') >= 4.5, 'muted text on light surface');
 });
 
 test('theme choices, mobile drawer and reduced-motion remain supported', () => {
@@ -74,11 +74,11 @@ test('header controls use unified inline SVG, not unrelated unicode glyphs', () 
 test('tablet settings and theme thumbnails use the new visual system', () => {
   assert.match(css, /@media \(min-width: 651px\) and \(max-width: 960px\)/);
   assert.match(css, /#view-settings \.settings-layout \{ display: flex; flex-direction: column/);
-  assert.match(css, /\.workspace-search-trigger > span, \.workspace-search-trigger kbd \{ display: none; \}/);
+  assert.match(css, /\.workspace-search-trigger \{ display: flex;/);
   for (const part of ['.jv-theme-option[data-theme-choice="graphite"]',
       '.jv-theme-option[data-theme-choice="graphite-light"]']) {
     assert.ok(css.includes(part), part);
   }
-  assert.match(css, /--tp-accent: #ffc45c/);
-  assert.match(css, /--tp-accent: #875309/);
+  assert.match(css, /--tp-accent: #ffbf52/);
+  assert.match(css, /--tp-accent: #8d5100/);
 });

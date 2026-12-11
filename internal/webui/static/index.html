@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#101114">
+  <meta name="theme-color" content="#101216">
   <title>Jeyvo — запись трансляций</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <script src="/layout.js"></script>
@@ -18,13 +18,13 @@
   <link rel="stylesheet" href="/integrity_history_ui.css">
   <link rel="stylesheet" href="/player_ui.css">
   <link rel="stylesheet" href="/one_shot_ui.css">
-  <link rel="stylesheet" href="/library_compact.css">
   <link rel="stylesheet" href="/sidebar_icons.css">
-  <link rel="stylesheet" href="/design_unslop.css">
+  <link rel="stylesheet" href="/interface.css">
   <link rel="stylesheet" href="/recovery_ui.css">
   <link rel="stylesheet" href="/streamer_history_ui.css">
   <link rel="stylesheet" href="/navigation_ui.css">
   <link rel="stylesheet" href="/recordings_layout.css">
+  <link rel="stylesheet" href="/library_compact.css">
   <script defer src="/app.js"></script>
   <script defer src="/workspace.js"></script>
   <script defer src="/channel_hub_ui.js"></script>
@@ -175,28 +175,28 @@
         </section>
         <section id="view-library" class="view active" aria-label="Записи">
           <header class="library-topline" aria-label="Записи и поиск">
-            <div class="library-title"><h1>Записи</h1><span class="library-count" id="recordingsCount" aria-live="polite"></span></div>
-            <div class="library-tabs" role="group" aria-label="Разделы медиатеки">
-              <button id="libraryShowRecords" type="button" class="library-tab active" aria-pressed="true">Все записи</button>
-              <button id="libraryShowHistory" type="button" class="library-tab" aria-pressed="false">История стримеров</button>
-              <button id="libraryShowTrash" type="button" class="library-tab" aria-pressed="false">Корзина</button>
-            </div>
+            <h1>Записи</h1>
             <div class="library-topline-actions" id="libraryToplineActions">
               <button id="libraryMetaRefresh" class="archive-tool" type="button" aria-label="Обновить записи и папки" title="Обновить записи и папки"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M4 19v-6h6M4.6 9a8 8 0 0 1 14.8-1L20 11M4 13l.6 3a8 8 0 0 0 14.8-1"/></svg></button>
               <button class="button primary archive-import" type="button" data-goto="import"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Скачать VOD</button>
+            </div>
+            <div class="library-tabs" role="group" aria-label="Разделы медиатеки">
+              <button id="libraryShowRecords" type="button" class="library-tab active" aria-pressed="true">Архив <span id="recordingsCount" aria-live="polite"></span></button>
+              <button id="libraryShowHistory" type="button" class="library-tab" aria-pressed="false">История стримеров</button>
+              <button id="libraryShowTrash" type="button" class="library-tab" aria-pressed="false">Корзина</button>
             </div>
           </header>
           <div id="libraryRecordsPanel">
             <div class="library-filters" aria-label="Фильтры медиатеки">
               <label class="archive-search"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" id="recordingSearch" placeholder="Поиск по названию или каналу" aria-label="Поиск записей" aria-keyshortcuts="/"><kbd>/</kbd></label>
               <label class="library-favorite-toggle" title="Только избранные записи"><input id="libraryOnlyFavorites" type="checkbox" aria-label="Избранное"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5.5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7L12 21l8-8.5a5 5 0 0 0 0-7Z"/></svg><span>Избранное</span></label>
+              <details class="ux-library-extra" id="libraryAdvancedFilters">
+                <summary aria-controls="libraryAdvancedFields" aria-expanded="false"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 4v6h4V4zM14 14v6h4v-6z"/></svg>Фильтры <span id="libraryAdvancedCount" class="ux-filter-count" hidden>0</span></summary>
+              </details>
               <div class="archive-views" role="group" aria-label="Вид записей">
                 <button type="button" class="archive-tool" id="libraryGridView" title="Плитка" aria-label="Плитка" aria-pressed="true"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
                 <button type="button" class="archive-tool" id="libraryViewToggle" title="Список" aria-label="Список" aria-pressed="false"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button>
               </div>
-              <details class="ux-library-extra" id="libraryAdvancedFilters">
-                <summary aria-controls="libraryAdvancedFields" aria-expanded="false"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 4v6h4V4zM14 14v6h4v-6z"/></svg>Фильтры <span id="libraryAdvancedCount" class="ux-filter-count" hidden>0</span></summary>
-              </details>
             </div>
             <div id="libraryAdvancedFields" class="ux-library-extra-fields" hidden>
               <label class="library-filter-field library-filter-select"><span class="sr-only">Состояние записи</span><select id="recordingStatusFilter" aria-label="Состояние записи"><option value="">Все состояния</option><option value="done">Готово</option><option value="incomplete">Неполная</option><option value="interrupted">Прервана</option><option value="stopped">Остановлена</option></select></label>

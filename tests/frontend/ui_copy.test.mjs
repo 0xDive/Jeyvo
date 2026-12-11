@@ -60,10 +60,12 @@ test('Поиск не ломает копирование путей к запи
   const {ui,get,copied} = isolatedUI();
   ui.setState(state());
   ui.renderHistory();
-  assert.equal(get('recordingsCount').textContent,'3 записи');
+  assert.equal(get('recordingsCount').textContent,'3');
+  assert.equal(get('recordingsCount').title,'3 записи');
   get('recordingSearch').value='Архивные';
   ui.renderHistory();
-  assert.equal(get('recordingsCount').textContent,'Найдено в списке: 1');
+  assert.equal(get('recordingsCount').textContent,'1');
+  assert.equal(get('recordingsCount').title,'Найдено в списке: 1');
   assert.match(get('historyRows').innerHTML,/data-record="1"/); // original index, not filtered index
   assert.match(get('historyRows').innerHTML,/Копировать пути/);
   await ui.copyPaths(1);
@@ -79,7 +81,8 @@ test('Количество записей соответствует данны�
   s.totals.count=43;
   ui.setState(s);
   ui.renderHistory();
-  assert.equal(get('recordingsCount').textContent,'Последние 3 из 43');
+  assert.equal(get('recordingsCount').textContent,'43');
+  assert.equal(get('recordingsCount').title,'Последние 3 из 43');
   assert.equal(ui.countLabel(1,'запись','записи','записей'),'1 запись');
   assert.equal(ui.countLabel(2,'запись','записи','записей'),'2 записи');
   assert.equal(ui.countLabel(5,'запись','записи','записей'),'5 записей');
