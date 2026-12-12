@@ -12,8 +12,6 @@ runs:
         case "$RUNNER_OS/$RUNNER_ARCH" in
           Linux/X64) target=linux/amd64 ;;
           Windows/X64) target=windows/amd64 ;;
-          macOS/ARM64) target=darwin/arm64 ;;
-          macOS/X64) target=darwin/amd64 ;;
           *) echo "Unsupported runner $RUNNER_OS/$RUNNER_ARCH" >&2; exit 1 ;;
         esac
         python=python3

@@ -24,7 +24,7 @@ concurrency:
 
 # Measured split of the slow app suite. Both halves use the same expression.
 env:
-  GO_TEST_GROUP: '^Test[A-DF-HNS]'
+  GO_TEST_GROUP: '^Test[A-DFGNS]'
   # Key derivation is substantially more expensive under the race detector.
   GO_RACE_GROUP: '^Test([A-DF-HNS]|EncryptedBackupOffline|EncryptedAutomation)'
 
@@ -59,7 +59,10 @@ jobs:
         run: node --test tests/frontend/*.test.mjs
       - name: Check shell scripts
         shell: bash
-        run: bash -n scripts/*.sh scripts/*.command packaging/linux/*.sh packaging/macos/*.sh tests/release/*.sh
+        run: |
+          for file in scripts/*.sh scripts/*.command packaging/linux/*.sh packaging/macos/*.sh tests/release/*.sh; do
+            bash -n "$file"
+          done
       - name: Release, installer and repository checks
         run: python -m unittest discover -v -s tests/release -p 'test_*.py'
 
@@ -112,13 +115,13 @@ jobs:
         run: go test -race -count=1 -timeout 25m "${{ matrix.filter }}=$GO_RACE_GROUP" ./...
 
   browser-e2e:
-    name: Real browser E2E / ${{ matrix.os }}${{ matrix.os == 'macos-15' && ' + Go integration' || '' }}
+    name: Real browser E2E / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
+        os: [ubuntu-24.04, windows-2025]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -135,18 +138,11 @@ jobs:
       - name: Install Playwright
         run: python -m pip install --disable-pip-version-check -r tests/e2e/requirements.txt
       - name: Select preinstalled Chrome with H.264 playback
-        shell: bash
-        run: |
-          case "$RUNNER_OS" in
-            Linux) chrome="$(command -v google-chrome)" ;;
-            macOS) chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ;;
-            Windows) chrome="C:/Program Files/Google/Chrome/Application/chrome.exe" ;;
-          esac
-          if [[ -f "$chrome" ]]; then
-            echo "JEYVO_TEST_BROWSER=$chrome" >> "$GITHUB_ENV"
-          else
-            python -m playwright install chromium
-          fi
+        if: runner.os == 'Linux'
+        run: echo "JEYVO_TEST_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Install Chromium headless shell
+        if: runner.os == 'Windows'
+        run: python -m playwright install --only-shell chromium
       - name: Build native Jeyvo for real server E2E
         shell: bash
         run: |
@@ -158,26 +154,14 @@ jobs:
             go build -trimpath -buildvcs=false -o dist/e2e/jeyvo ./cmd/jeyvo
             echo "JEYVO_BINARY=$GITHUB_WORKSPACE/dist/e2e/jeyvo" >> "$GITHUB_ENV"
           fi
-      - uses: ./.github/actions/test-media
-        if: runner.os != 'Windows'
-      - name: Native browser tests and parallel macOS Go suite
+      - name: Native server, history and navigation
         shell: bash
         run: |
-          # Share one Mac checkout and toolchain. Wait for both suites even
-          # when either fails, and propagate failures from either process.
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            tmp="$(cd "$TMPDIR" && pwd -P)"
-            TMPDIR="$tmp" go test -count=1 -timeout 20m ./... &
-            go_pid=$!
-          fi
-          status=0
-          python tests/e2e/native_smoke.py || status=1
-          python tests/e2e/history_playwright.py || status=1
-          python tests/e2e/oneshot_playwright.py || status=1
-          if [[ "$RUNNER_OS" == macOS ]]; then
-            wait "$go_pid" || status=1
-          fi
-          exit "$status"
+          python tests/e2e/native_smoke.py
+          python tests/e2e/history_playwright.py
+          python tests/e2e/oneshot_playwright.py
+      - uses: ./.github/actions/test-media
+        if: runner.os == 'Linux'
       - name: Full Chromium UI and media regression / Linux
         if: runner.os == 'Linux'
         shell: bash
@@ -365,7 +349,7 @@ jobs:
           retention-days: 7
 
   release-macos:
-    name: Native macOS .apps (system + bundled)
+    name: macOS / Go integration, browser E2E and both native editions
     runs-on: macos-15
     timeout-minutes: 55
     steps:
@@ -379,6 +363,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/e2e/requirements.txt
       - name: Prepare CI-only local tag for native installer tests
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         shell: bash
@@ -386,50 +372,82 @@ jobs:
       - name: Validate Git tag before native release build
         shell: bash
         run: python scripts/version.py --release
-      - name: Build and test macOS universal system edition
+      - name: Build both architectures and prepare browser and FFmpeg
         shell: bash
         run: |
           ./scripts/build_target.sh darwin amd64 &
           intel=$!
-          ./scripts/build_target.sh darwin arm64
+          ./scripts/build_target.sh darwin arm64 &
+          apple=$!
+          python3 scripts/fetch_ffmpeg.py --target darwin/amd64 &
+          intel_media=$!
+          python3 scripts/fetch_ffmpeg.py --target darwin/arm64 &
+          apple_media=$!
+          python -m pip install --disable-pip-version-check -r tests/e2e/requirements.txt
+          python -m playwright install --only-shell chromium
           wait "$intel"
-          EDITION=system ./scripts/build_macos_app.sh
-          EDITION=system ./scripts/package_macos_app.sh
-          EDITION=system ./scripts/package_macos_pkg.sh
-          python3 scripts/package_release.py --target darwin/amd64 --edition system
-          python3 scripts/package_release.py --target darwin/arm64 --edition system
-          ./tests/release/macos_app.sh system
-      - name: Obtain verified FFmpeg / FFprobe for both macOS architectures
+          wait "$apple"
+          wait "$intel_media"
+          wait "$apple_media"
+          arch="$(uname -m)"
+          [[ "$arch" == arm64 ]] || arch=amd64
+          echo "$PWD/dist/vendor/darwin-$arch" >> "$GITHUB_PATH"
+          echo "MAC_ARCH=$arch" >> "$GITHUB_ENV"
+      - name: Run macOS integration, browser and package checks concurrently
         shell: bash
         run: |
+          # Keep native tests and signing on macOS, with a single runner slot.
+          # The browser exercises the same binary that ships in the app.
+          TMPDIR="$(cd "$TMPDIR" && pwd -P)"
+          export TMPDIR
+          arch="$MAC_ARCH"
+
+          browser_tests() {
+            export JEYVO_BINARY="$PWD/dist/bin/jeyvo-darwin-$arch"
+            python tests/e2e/native_smoke.py
+            python tests/e2e/history_playwright.py
+            python tests/e2e/oneshot_playwright.py
+          }
+
           package_arch() {
-            local arch="$1"
-            python3 scripts/fetch_ffmpeg.py --target "darwin/$arch"
-            source_url="$(python3 scripts/fetch_ffmpeg.py --target "darwin/$arch" --print-source-url)"
-            python3 scripts/package_release.py --target "darwin/$arch" --edition bundled \
-              --ffmpeg-dir "dist/vendor/darwin-$arch" \
-              --ffmpeg-license "dist/vendor/darwin-$arch/THIRD_PARTY_FFMPEG_LICENSE.txt" \
+            local target="darwin/$1" dir="dist/vendor/darwin-$1" source_url
+            python3 scripts/package_release.py --target "$target" --edition system
+            source_url="$(python3 scripts/fetch_ffmpeg.py --target "$target" --print-source-url)"
+            python3 scripts/package_release.py --target "$target" --edition bundled \
+              --ffmpeg-dir "$dir" --ffmpeg-license "$dir/THIRD_PARTY_FFMPEG_LICENSE.txt" \
               --ffmpeg-source-url "$source_url"
           }
-          package_arch amd64 &
-          intel=$!
-          package_arch arm64
-          wait "$intel"
-          arch="$(uname -m)"
-          [[ "$arch" == arm64 ]] && arch=arm64 || arch=amd64
-          "dist/vendor/darwin-$arch/ffmpeg" -hide_banner -version
-          "dist/vendor/darwin-$arch/ffprobe" -hide_banner -version
-          "dist/vendor/darwin-$arch/ffmpeg" -hide_banner -encoders | grep libx265
-      - name: Build and test macOS universal bundled edition
-        shell: bash
-        run: |
-          EDITION=bundled ./scripts/build_macos_app.sh
-          EDITION=bundled ./scripts/package_macos_app.sh
-          EDITION=bundled ./scripts/package_macos_pkg.sh
-          ./tests/release/macos_app.sh bundled
-      - name: Test actual PKG installation and edition switch
-        shell: bash
-        run: ./tests/release/macos_pkg.sh
+
+          package_tests() {
+            EDITION=system ./scripts/build_macos_app.sh
+            EDITION=system ./scripts/package_macos_app.sh
+            EDITION=system ./scripts/package_macos_pkg.sh
+            ./tests/release/macos_app.sh system
+            package_arch amd64 &
+            intel=$!
+            package_arch arm64
+            wait "$intel"
+            "dist/vendor/darwin-$arch/ffmpeg" -hide_banner -version
+            "dist/vendor/darwin-$arch/ffprobe" -hide_banner -version
+            "dist/vendor/darwin-$arch/ffmpeg" -hide_banner -encoders | grep libx265
+            EDITION=bundled ./scripts/build_macos_app.sh
+            EDITION=bundled ./scripts/package_macos_app.sh
+            EDITION=bundled ./scripts/package_macos_pkg.sh
+            ./tests/release/macos_app.sh bundled
+            ./tests/release/macos_pkg.sh
+          }
+
+          go test -count=1 -timeout 20m ./... &
+          native=$!
+          browser_tests &
+          browser=$!
+          package_tests &
+          packages=$!
+          status=0
+          wait "$native" || { echo "::error::macOS Go tests failed"; status=1; }
+          wait "$browser" || { echo "::error::macOS browser tests failed"; status=1; }
+          wait "$packages" || { echo "::error::macOS packaging failed"; status=1; }
+          exit "$status"
       - uses: actions/upload-artifact@v7
         if: startsWith(github.ref, 'refs/tags/v')
         with:
