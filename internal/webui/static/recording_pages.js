@@ -76,12 +76,16 @@
   const jobsUI = {view:'active',group:'operation',offset:0,q:'',serial:0,expanded:new Map(),timer:null};
   const journal = {scope:{type:'',id:'',label:''},channel:{id:'',label:''},suggestSerial:0,activeEvent:null,lastEvents:[]};
   const btn = (label, action, props='')=>`<button type="button" class="button secondary sw24-action" data-jv-action="${action}" ${props}>${label}</button>`;
+  function removeJobButton(j) {
+    if (j.record_exists !== false || !j.record_id || !['failed','done','cancelled','resolved'].includes(j.state)) return '';
+    return btn('Удалить задачу', 'remove-job', `data-job-id="${html(j.id)}"`);
+  }
   function jobActions(j) {
     const result=[];
     if (j.record_exists && j.record_id) result.push(btn('Запись','record',`data-record-id="${html(j.record_id)}"`));
     result.push(btn('Лог операции','job-log',`data-job-id="${html(j.id)}" data-record-id="${html(j.record_id||'')}"`));
     if (j.state==='failed') {
-      result.push(`<button type="button" class="button secondary sw24-action" data-job="${html(j.id)}" data-op="retry" data-job-state="failed">Повторить</button>`);
+      if (j.record_exists || j.kind === 'import_vod') result.push(`<button type="button" class="button secondary sw24-action" data-job="${html(j.id)}" data-op="retry" data-job-state="failed">Повторить</button>`);
       result.push(btn('Отметить решённым','resolve',`data-job-id="${html(j.id)}"`));
     }
     if (j.state==='pending') result.push(`<button type="button" class="button secondary sw24-action" data-job="${html(j.id)}" data-op="pause" data-job-state="pending">Пауза</button>`);
@@ -89,7 +93,7 @@
     if (j.state==='pending'||j.state==='paused'||j.state==='running') {
       result.push(`<button type="button" class="button secondary sw24-action" data-job="${html(j.id)}" data-job-state="${html(j.state)}" data-op="cancel">${j.state==='pending'||j.state==='paused'?'Отменить':'Остановить'}</button>`);
     }
-    return result.join('');
+    return result.join('') + removeJobButton(j);
   }
   function playbackClock(seconds) {
     const n = Math.max(0, Math.floor(Number(seconds)||0));
@@ -145,13 +149,13 @@
     const desc=(count>1?`${count} операций · `:'') + (kinds[j.kind]||j.kind) + ' · ' + time(j.updated_at);
     const state=isTroubled(j)?'Проблема записи':(states[j.state]||j.state);
     const record=j.record_id&&j.record_exists?btn('Запись','record',`data-record-id="${html(j.record_id)}"`):'';
-    const journalBtn=j.record_id?btn('Журнал','record-log',`data-record-id="${html(j.record_id)}"`):btn('Лог','job-log',`data-job-id="${html(j.id)}"`);
+    const journalBtn=j.record_id && (j.record_exists || count > 1) ? btn('Журнал','record-log',`data-record-id="${html(j.record_id)}"`):btn('Лог','job-log',`data-job-id="${html(j.id)}"`);
     const expand=count>1?btn(expanded?'Свернуть':`Операции: ${count}`,'expand',`data-key="${html(key)}" data-record-id="${html(j.record_id)}" aria-expanded="${!!expanded}"`):'';
     const resolve=jobsUI.view==='failed'?btn('Отметить решённым','resolve',j.record_id?`data-record-id="${html(j.record_id)}"`:`data-job-id="${html(j.id)}"`):'';
     return `<div class="sw24-group"><div class="sw24-job-row ${isTroubled(j)?'sw24-problem':''}">
       <div class="sw24-job-text"><strong>${rowLabel(j)}</strong><small>${html(desc)}</small>${j.last_error?`<small class="sw24-error-detail">${html(String(j.last_error).slice(0,260))}</small>`:''}</div>
       <span class="sw24-pill ${isTroubled(j)?'bad':j.state==='done'?'good':''}">${html(state)}</span>
-      <div class="sw24-job-actions">${record}${journalBtn}${resolve}${expand}</div></div>
+      <div class="sw24-job-actions">${record}${journalBtn}${resolve}${count===1 ? removeJobButton(j) : expand}</div></div>
       ${expanded?`<div class="sw24-operations" data-operation-group="${html(key)}">${expanded.loading?'<p class="empty">Загрузка операций…</p>':expanded.jobs.map(item=>renderJob(item,true)).join('')}${expanded.total>expanded.jobs.length?btn(`Далее (${expanded.jobs.length} из ${expanded.total})`,'more',`data-key="${html(key)}" data-record-id="${html(j.record_id)}"`):''}</div>`:''}</div>`;
   }
   async function loadJobs(){
@@ -165,6 +169,10 @@
       const failures=Number(counts.failed)||0;
       el('navFailedJobs').textContent=failures;el('navFailedJobs').hidden=failures===0;
       const entries=Array.isArray(data.items)?data.items:[];
+      if (!entries.length && jobsUI.offset > 0 && data.total <= jobsUI.offset) {
+        jobsUI.offset = Math.max(0, Math.ceil(data.total / 20) - 1) * 20;
+        return loadJobs();
+      }
       el('processingJobs').innerHTML=entries.map(j=>jobsUI.group==='record'?renderGroup(j):renderJob(j)).join('')||'<div class="empty">Нет задач с такими параметрами</div>';
       const total=Number(data.total)||0;
       el('sw24JobsPager').hidden=total<=20;
@@ -206,7 +214,23 @@
   el('sw24JobsNext').addEventListener('click',()=>{jobsUI.offset+=20;jobsUI.expanded.clear();loadJobs();});
   el('processingJobs').addEventListener('click',async event=>{
     const b=event.target.closest('[data-jv-action]');if(!b)return;
-    const action=b.dataset.swAction;
+    const action=b.dataset.jvAction;
+    if (action === 'remove-job') {
+      const label = b.closest('.sw24-job-row').querySelector('.sw24-job-text strong').textContent;
+      if (!confirm('Удалить задачу «' + label + '» из базы? Связанной записи в медиатеке нет. Файлы останутся на диске.')) return;
+      b.disabled = true;
+      try {
+        await api('/api/jobs/' + safeId(b.dataset.jobId), 'DELETE', {});
+        toast('Задача удалена');
+      } catch (error) {
+        toast(error.status === 404 ? 'Задача уже удалена' : error.message, error.status !== 404);
+      } finally {
+        jobsUI.expanded.clear();
+        await loadJobs();
+        if (typeof loadSystemStats === 'function') void loadSystemStats(true);
+      }
+      return;
+    }
     if(action==='resolve'){
       if(!confirm('Убрать старую ошибку из списка проблем? Видео не будет изменено. События сохранятся в журнале и истории.'))return;
       b.disabled=true;
@@ -220,7 +244,13 @@
       }catch(err){toast(err.message,true);b.disabled=false;}
       return;
     }
-    if(action==='record' && b.dataset.recordId)openRecordDetail(b.dataset.recordId);
+    if (action === 'record' && b.dataset.recordId) {
+      openRecordDetail(b.dataset.recordId, () => {
+        jobsUI.expanded.clear();
+        void loadJobs();
+        toast('Записи уже нет в медиатеке. Список задач обновлён.');
+      });
+    }
     if(action==='record-log')openJournal({type:'record',id:b.dataset.recordId,label:'Запись · '+b.closest('.sw24-group,.sw24-job-row')?.querySelector('.sw24-job-text strong')?.textContent});
     if(action==='job-log')openJournal({type:'job',id:b.dataset.jobId,label:'Операция · '+(b.dataset.jobId||'')});
     if(action==='expand'){
@@ -342,12 +372,12 @@
   }
   el('sw24LiveFFmpeg')?.addEventListener('click',e=>{
     const b=e.target.closest('[data-jv-live-job]');if(!b)return;
-    openJournal({type:'job',id:b.dataset.swLiveJob,label:'Лог операции · '+b.dataset.swLiveJob});
+    openJournal({type:'job',id:b.dataset.jvLiveJob,label:'Лог операции · '+b.dataset.jvLiveJob});
   });
-  el('eventList').addEventListener('click',e=>{const b=e.target.closest('[data-jv-event]');if(b)selectEvent(Number(b.dataset.swEvent));});
+  el('eventList').addEventListener('click',e=>{const b=e.target.closest('[data-jv-event]');if(b)selectEvent(Number(b.dataset.jvEvent));});
   function selectEvent(i){
     const ev=journal.lastEvents[i];if(!ev)return;journal.activeEvent=ev;
-    el('eventList').querySelectorAll('[data-jv-event]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.swEvent)===i));
+    el('eventList').querySelectorAll('[data-jv-event]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.jvEvent)===i));
     const rows=[['Время',time(ev.at)],['Уровень',ev.level],['Источник',ev.kind],['Код',ev.code],['Всего одинаковых',Number(ev.repeat_count)>1?String(ev.repeat_count):''],['Начало серии',ev.first_at?time(ev.first_at):''],['ID записи',ev.record_id],['ID операции',ev.job_id],['Канал',ev.channel_id]].filter(([,value])=>value);
     el('sw24EventDetails').innerHTML=`<dl class="sw24-event-properties sw24-event-basic">${rows.map(([key,value])=>`<div><dt>${html(key)}</dt><dd>${html(value)}</dd></div>`).join('')}</dl>${eventDetailsHTML(ev)}<strong>Сообщение</strong><pre class="sw24-raw">${html(ev.message)}</pre>`;
     el('sw24EventRecord').hidden=!ev.record_id;

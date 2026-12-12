@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the real Jeyvo server and browser on the runner's native OS.
 
-Only a temporary, empty data directory is used. This test intentionally does
+Only a temporary data directory is used. This test intentionally does
 not connect accounts, open real recording folders, or require Twitch access.
 """
 
@@ -107,6 +107,31 @@ def check_record_details(page, card, recording):
         {"filename": "source.ts", "path": "F:\\Архив\\source.ts", "index": 1,
          "available": True, "committed_bytes": 43000000}
     ]}))
+    requests = []
+    artwork = []
+
+    def load_artwork(route):
+        artwork.append(route.request.url)
+        route.fulfill(json={})
+
+    page.route("**/api/recordings/sample/badges", load_artwork)
+    page.route("**/api/recordings/sample/emotes", load_artwork)
+
+    def chat_page(route):
+        params = parse_qs(urlsplit(route.request.url).query)
+        requests.append(params)
+        offset, limit = int(params["offset"][0]), int(params["limit"][0])
+        assert limit <= 50
+        rows = []
+        while offset < 427 and len(rows) < limit:
+            user = "viewer" + str(offset % 3)
+            text = f"Сообщение {offset} " + ("текст " * (offset % 5) * 10)
+            if params.get("author", [user])[0] == user and params.get("q", [""])[0] in text:
+                rows.append(dict(user=user, text=text, at_seconds=offset))
+            offset += 1
+        route.fulfill(json=dict(messages=rows, next_offset=offset, has_more=offset < 427))
+
+    page.route("**/api/recordings/sample/chat?*", chat_page)
     card.locator("summary").click()
     card.locator('[data-action="details"]').click()
     dialog = page.locator("#recordDetailDialog")
@@ -115,22 +140,57 @@ def check_record_details(page, card, recording):
     assert not card.locator(".jv-record-menu").evaluate("el => el.open")
     folder = dialog.locator("#recordRevealFolder")
     tabs = dialog.locator('[role="tablist"]')
+
+    def check_center():
+        assert dialog.evaluate("""d => {
+            const r = d.getBoundingClientRect();
+            return Math.abs(r.top + r.bottom - innerHeight) <= 2 && Math.abs(r.left + r.right - innerWidth) <= 2;
+        }""")
+
     dialog.locator("#recordDetailFiles summary").click()
     assert dialog.locator("#recordDetailFiles details > div").inner_text() == path
     for width, height in [(1366, 850), (768, 720), (390, 844), (320, 620)]:
         page.set_viewport_size({"width": width, "height": height})
         dialog.evaluate("d => d.scrollTop = 0")
+        check_center()
         bounds = folder.bounding_box()
         assert bounds["y"] + bounds["height"] + 8 <= tabs.bounding_box()["y"]
         assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth + 1")
         assert dialog.locator("#recordFilesFold").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
         assert dialog.locator(".record-file").first.bounding_box()["y"] >= tabs.bounding_box()["y"] + tabs.bounding_box()["height"] - 1
         tabs.get_by_role("tab", name="Файлы").press("ArrowRight")
+        check_center()
         assert dialog.locator("#recordVerifyFast").is_visible()
         assert dialog.locator("#recordDetailFiles").is_hidden()
         assert dialog.locator('[role="tabpanel"]:visible').count() == 1
         tabs.get_by_role("tab", name="Диагностика").press("Home")
         assert dialog.locator("#recordDetailFiles").is_visible()
+    page.set_viewport_size({"width": 1366, "height": 850})
+    assert not requests and not artwork
+    tabs.get_by_role("tab", name="Чат").click()
+    chat = dialog.locator("#recordChat")
+    chat.locator('[data-seek="49"]').wait_for()
+    check_center()
+    for forward, targets in [(True, [99, 149, 199, 249, 299, 349, 399, 426]), (False, [250, 200, 150, 100, 50, 0])]:
+        for target in targets:
+            anchor, top = chat.evaluate("""(el, forward) => {
+                el.scrollTop = forward ? el.scrollHeight : 0;
+                const button = [...el.querySelectorAll('[data-seek]')].at(forward ? -1 : 0);
+                return [button.dataset.seek, button.getBoundingClientRect().top];
+            }""", forward)
+            chat.locator(f'[data-seek="{target}"]').wait_for()
+            assert chat.locator(".jv-record-chat-row").count() <= 150
+            assert abs(chat.locator(f'[data-seek="{anchor}"]').bounding_box()["y"] - top) < 2
+    chat.locator('[data-seek="55"]').locator("..").locator("[data-chat-author]").click()
+    chat.locator('[data-seek="148"]').wait_for()
+    assert requests[-1]["author"] == ["viewer1"]
+    dialog.locator("#recordChatSearch").fill("Сообщение 421 ")
+    chat.locator('[data-seek="421"]').wait_for()
+    assert chat.locator(".jv-record-chat-row").count() == 1
+    chat.locator("[data-chat-marker]").click()
+    assert dialog.locator("#recordMarkerTime").input_value() == "421"
+    assert "Сообщение 421" in dialog.locator("#recordMarkerLabel").input_value()
+    assert len(artwork) == 2
     page.keyboard.press("Escape")
     dialog.wait_for(state="hidden")
     page.set_viewport_size({"width": 1366, "height": 850})
@@ -259,6 +319,29 @@ def check_archive(page):
     assert page.url.endswith("#library")
 
 
+def check_orphan_job(page, job_file):
+    page.locator('#appSidebar [data-view="processing"]').click()
+    page.locator('#view-processing [data-processing-view="failed"]').click()
+    jobs = page.locator("#processingJobs")
+    remove = jobs.get_by_role("button", name="Удалить задачу")
+    remove.wait_for(timeout=5000)
+    assert jobs.locator('[data-jv-action="record"]').count() == 0
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    remove.click()
+    assert job_file.exists()
+    page.once("dialog", lambda dialog: dialog.accept())
+    jobs.get_by_role("button", name="Отметить решённым").click()
+    jobs.locator(".empty").wait_for(timeout=5000)
+    assert job_file.exists()
+    page.locator('#view-processing [data-processing-view="history"]').click()
+    page.locator('#view-processing [data-processing-group="operation"]').click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    remove.click(timeout=5000)
+    jobs.locator(".empty").wait_for(timeout=5000)
+    assert not job_file.exists()
+    assert page.locator("#sw24CountHistory").inner_text() == "0"
+
+
 def main():
     binary = os.environ.get("JEYVO_BINARY")
     if not binary:
@@ -266,6 +349,12 @@ def main():
     binary = Path(binary).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="jeyvo-e2e-") as temporary:
         data_dir = Path(temporary) / "state"
+        job_file = data_dir / "jobs" / "orphan.json"
+        job_file.parent.mkdir(parents=True)
+        job_file.write_text(json.dumps({
+            "id": "orphan", "kind": "import_vod", "state": "failed",
+            "record_id": "vod_missing", "last_error": "Ошибка импорта",
+        }), encoding="utf-8")
         port = free_port()
         address = f"http://127.0.0.1:{port}"
         process = subprocess.Popen(
@@ -304,6 +393,7 @@ def main():
                     page.locator("#sidebarToggle").click()
                     check_archive(page)
                     page.set_viewport_size({"width": 1366, "height": 850})
+                    check_orphan_job(page, job_file)
                     page.locator('button[data-view="library"].nav-link').click()
                     assert page.locator("#view-library").is_visible()
                     page.locator('button[data-view="settings"].nav-link').click()

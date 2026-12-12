@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -142,5 +144,65 @@ func TestSuccessfulVerifiedRepairClearsOldFailuresNotNewFailures(t *testing.T) {
 	failed.UpdatedAt = before
 	if !openProcessingFailure(failed, records) {
 		t.Fatal("failed verification is not evidence of repair")
+	}
+}
+
+func TestProcessingDeleteOrphanOnly(t *testing.T) {
+	st, m, server, root := deleteFixture(t)
+	files := createRecording(t, st, root, "indexed", "done", "offline.mp4")
+	if err := os.Remove(files[0]); err != nil {
+		t.Fatal(err)
+	}
+	remove := func(id string, want int) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodDelete, server.URL+"/api/jobs/"+id, strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("%s: status %d, want %d", id, resp.StatusCode, want)
+		}
+	}
+	for _, job := range []jobs.Job{
+		{ID: "vod", Kind: jobs.ImportVOD, RecordID: "absent"},
+		{ID: "keep", Kind: jobs.Verify, RecordID: "indexed"},
+		{ID: "other", Kind: jobs.Verify, RecordID: "absent"},
+	} {
+		if _, err := m.queue.Enqueue(job); err != nil {
+			t.Fatal(err)
+		}
+		remove(job.ID, 409)
+		claimed, ok, err := m.queue.ClaimMedia(time.Minute)
+		if err != nil || !ok {
+			t.Fatalf("claim: %v", err)
+		}
+		remove(job.ID, 409)
+		if err := m.queue.Retry(claimed.ID, errors.New("failed"), 0, claimed.Attempts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remove("keep", 409)
+	remove("vod", 200)
+	remove("vod", 404)
+	if _, err := m.queue.Get("vod"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("deleted job still in memory")
+	}
+	reopened, err := jobs.Open(filepath.Dir(st.file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reopened.Get("vod"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("job returned after restart")
+	}
+	for _, id := range []string{"keep", "other"} {
+		if _, err := reopened.Get(id); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

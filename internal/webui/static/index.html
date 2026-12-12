@@ -1136,8 +1136,8 @@
           <details class="record-fold" id="recordChatFold"><summary>Чат Twitch <span class="record-fold-hint">Сообщения и поиск</span></summary>
             <div class="record-fold-body"><div class="record-fold-actions"><button type="button" class="quiet-link" id="recordChatOpenPlayer">Открыть чат в плеере ↗</button><a class="quiet-link" id="recordChatDownload" href="#" download="jeyvo-chat.jsonl">Экспорт JSONL</a></div>
               <div class="record-chat-toolbar"><button type="button" class="button secondary" id="recordChatAuthor" hidden></button><input class="search" type="search" id="recordChatSearch" maxlength="100" placeholder="Поиск по всему архиву чата" aria-label="Поиск сообщений чата"><span id="recordChatStatus" class="field-note" aria-live="polite"></span></div>
-              <div id="recordChat" class="record-annotation-list jv-record-chat-history">Загрузка…</div>
-              <button type="button" class="quiet-link" id="recordChatMore" hidden>Следующие сообщения</button>
+              <div id="recordChat" class="record-annotation-list jv-record-chat-history" tabindex="0" role="region" aria-label="Сообщения чата">Загрузка…</div>
+              <button type="button" class="quiet-link" id="recordChatRetry" hidden>Повторить загрузку</button>
             </div>
           </details>
         </div>

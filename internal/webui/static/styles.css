@@ -450,7 +450,7 @@ select,input:not([type=checkbox]):not([type=hidden]),.search{background:var(--in
 .record-annotation-empty{padding:12px;color:var(--dim)}
 .record-marker-form{display:grid;grid-template-columns:minmax(0,1fr) 105px auto;gap:8px;margin:10px 0 16px}
 .record-marker-form input{min-width:0;width:100%}
-#recordChatMore{margin-top:9px}
+#recordChatRetry{margin-top:9px}
 @media(max-width:650px){.record-marker-form{grid-template-columns:1fr 90px}.record-marker-form .button{grid-column:1/-1}}
 /* Recording timeline: small, functional controls matching the rest of the console. */
 .record-annotations-head{justify-content:space-between;align-items:center;min-height:40px}

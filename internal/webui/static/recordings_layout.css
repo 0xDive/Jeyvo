@@ -240,18 +240,24 @@
 #recordChatAuthor { max-width: 100%; overflow-wrap: anywhere; }
 
 #recordDetailDialog .record-chat-toolbar input { min-width: min(170px,100%); }
+#recordChat {
+  height: clamp(200px, 100dvh - 425px, 480px);
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#recordChatStatus { font-variant-numeric: tabular-nums; }
+#recordChat .jv-record-chat-badge { width: 18px; object-fit: contain; }
 
 /* Recording inspector. Header actions and file rows are separate layout regions. */
 #recordDetailDialog{
   --inset: 24px;
   position: fixed;
   inset: 0;
-  --anchor: max(24px, 50dvh - 252px);
-  margin: var(--anchor) auto auto;
+  margin: auto;
   padding: 0;
   width: min(880px, 100vw - 48px);
   max-width: none;
-  max-height: calc(100dvh - var(--anchor) - 24px);
+  max-height: calc(100dvh - 48px);
   background: var(--dialog-bg);
   color: var(--text);
   border: 1px solid var(--line);
@@ -376,7 +382,7 @@ body:has(#recordDetailDialog[open]) { overflow: hidden; }
 #recordDetailDialog .button { max-width: 100%; white-space: normal; }
 #recordDetailDialog .record-marker-form { grid-template-columns: minmax(0,1fr) 120px auto auto; }
 @media (max-width: 740px), (max-height: 610px) {
-  #recordDetailDialog { --inset: 16px; margin: 10px auto auto; width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
+  #recordDetailDialog { --inset: 16px; width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
   .record-intro { gap: 14px; }
   .record-intro:has(img:not([hidden])) { grid-template-columns: 29% minmax(0,1fr); }
   .record-intro img { grid-row: auto; }

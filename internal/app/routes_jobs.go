@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -14,6 +15,31 @@ func (a *API) routeJobs(w http.ResponseWriter, r *http.Request) bool {
 	switch {
 	case r.Method == "GET" && path == "/api/jobs/page":
 		a.processingPage(w, r)
+		return true
+	case r.Method == http.MethodDelete && strings.HasPrefix(path, "/api/jobs/"):
+		id := strings.TrimPrefix(path, "/api/jobs/")
+		if id == "" || strings.Contains(id, "/") {
+			httpapi.WriteError(w, 400, "Неверный ID задачи")
+			return true
+		}
+		if a.manager.queue == nil {
+			httpapi.WriteError(w, 503, "Очередь обработки недоступна")
+			return true
+		}
+		job, err := a.manager.queue.Get(id)
+		if err != nil {
+			httpapi.WriteError(w, 404, "Задача не найдена")
+			return true
+		}
+		if !jobs.IsMedia(job.Kind) || job.RecordID == "" || (job.State != jobs.Done && job.State != jobs.Failed) {
+			httpapi.WriteError(w, 409, "Можно удалить только завершённую задачу без записи")
+			return true
+		}
+		if err := a.removeOrphanJob(job); err != nil {
+			httpapi.WriteError(w, 409, err.Error())
+			return true
+		}
+		httpapi.WriteJSON(w, 200, map[string]any{"ok": true})
 		return true
 	case r.Method == "POST" && path == "/api/jobs/resolve":
 		if a.manager.queue == nil {
@@ -36,17 +62,8 @@ func (a *API) routeJobs(w http.ResponseWriter, r *http.Request) bool {
 				httpapi.WriteError(w, 400, "Неверный ID записи")
 				return true
 			}
-			found := false
-			for _, rec := range a.store.read().Recordings {
-				if rec.ID == recordID {
-					found = true
-					break
-				}
-			}
-			if !found {
-				httpapi.WriteError(w, 404, "Запись не найдена")
-				return true
-			}
+			// A failed import may never have produced a record. Resolve the
+			// group's queued failures by their stored record ID in either case.
 			count, err = a.manager.queue.ResolveRecordFailures(recordID, "manual")
 		} else if raw, ok := body["job_id"]; ok {
 			var jobID string
@@ -210,4 +227,20 @@ func (a *API) routeJobs(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	return false
+}
+
+// Keep the recording index stable between the existence check and removal.
+// An offline drive does not make an indexed recording an orphan.
+func (a *API) removeOrphanJob(job jobs.Job) error {
+	a.store.mu.RLock()
+	defer a.store.mu.RUnlock()
+	for _, rec := range a.store.data.Recordings {
+		if rec.ID == job.RecordID {
+			return errors.New("У задачи есть запись в медиатеке")
+		}
+	}
+	if err := a.manager.queue.RemoveFinished(job); err != nil {
+		return errors.New("Не удалось удалить задачу. Обновите список и повторите попытку")
+	}
+	return nil
 }

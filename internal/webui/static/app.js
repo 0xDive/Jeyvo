@@ -150,7 +150,11 @@ async function api(path, method = 'GET', payload = undefined, signal = undefined
   const res = await fetch(path, options);
   let json;
   try { json = await res.json(); } catch (_) { throw new Error('Сервер вернул некорректный ответ'); }
-  if (!res.ok) throw new Error(json.error || json.message || `Ошибка HTTP ${res.status}`);
+  if (!res.ok) {
+    const error = new Error(json.error || json.message || `Ошибка HTTP ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
   return json;
 }
 async function refresh() {
@@ -1121,13 +1125,14 @@ document.addEventListener('keydown',event=>{
   if(event.key==='Escape')document.querySelectorAll('.jv-record-menu[open]').forEach(menu=>menu.open=false);
 });
 const {parseTimecode, formatTimecode} = window.JeyvoTimecodes;
-let recordChatOffset = 0;
+const recordChatPageSize = 50;
+const recordChatList = $('recordChat');
+let recordChatWindow;
+let recordChatArtwork;
 let recordChatAuthor = '';
-let recordChatSerial = 0;
 let recordChatSearchTimer;
-let loadedChatMessages = [];
-let recordChatBadges = new Map();
-let recordChatEmotes = new Map();
+const recordChatBadges = new Map();
+const recordChatEmotes = new Map();
 let loadedMarkers = [];
 let editingMarkerId = null;
 function playableRecord(record) {
@@ -1148,7 +1153,7 @@ function renderVideoMarkers(markers = loadedMarkers) {
   select.innerHTML = '<option value="">Перейти к маркеру…</option>' + markers.map(m =>
     `<option value="${Number(m.at_seconds)}">${formatTimecode(m.at_seconds)} · ${escapeHtml(m.label)}</option>`).join('');
 }
-async function loadRecordingAnnotations(id, withChat = false) {
+async function loadRecordingAnnotations(id) {
   try {
     const payload = await api('/api/recordings/' + encodeURIComponent(id) + '/markers');
     if (focusedRecordId !== id) return;
@@ -1161,7 +1166,6 @@ async function loadRecordingAnnotations(id, withChat = false) {
       `<button class="icon-button danger" type="button" data-marker-delete="${escapeHtml(m.id)}" aria-label="Удалить маркер">Удалить</button></div></div>`).join('') : '<p class="record-annotation-empty">Маркеров нет</p>';
     renderVideoMarkers();
   } catch(e) {if (focusedRecordId === id) $('recordMarkers').textContent = e.message;}
-  if (withChat) await loadRecordingChat(id, true);
 }
 function recordChatEmoteHTML(m) {
   const builtIn = new Map();
@@ -1191,9 +1195,9 @@ function recordChatBadgeHTML(m) {
     return `<span class="sr-only">${escapeHtml(name)} · ${escapeHtml(version)}</span>`;
   }).join('');
 }
-function renderRecordChatHistory(){
+function renderRecordChatPage(page){
   const canSeek=playableRecord(focusedRecord);
-  const rows=loadedChatMessages.map((m,index)=>{
+  const rows=page.messages.map((m,index)=>{
     const at=Number.isFinite(Number(m.at_seconds)) ? Math.max(0,Number(m.at_seconds)) : 0;
     const color=typeof m.color==='string' && /^#[0-9a-fA-F]{6}$/.test(m.color) ? ` style="color:${m.color}"` : '';
     const reply=(typeof m.reply_to_user==='string' && m.reply_to_user.length<81 && m.reply_to_user)
@@ -1203,28 +1207,36 @@ function renderRecordChatHistory(){
      `<span class="jv-record-chat-message">${reply}${recordChatBadgeHTML(m)}<button type="button" class="jv-record-chat-user" data-chat-author="${index}" title="Все сообщения автора"${color}>${escapeHtml(m.user || 'Viewer')}:</button> ${recordChatEmoteHTML(m)}</span>`+
      `<div class="annotation-actions"><button class="icon-button" type="button" data-chat-marker="${index}" title="Сохранить момент из чата">+ Маркер</button></div></div>`;
   });
-  $('recordChat').innerHTML=rows.join('') || '<p class="record-annotation-empty">Сообщений не найдено</p>';
-  // The same-origin proxy can fail independently of the catalog. Remove a
-  // broken image without leaving the browser's missing-image glyph behind.
-  for (const badge of $('recordChat').querySelectorAll('img.jv-record-chat-badge')) {
-    badge.addEventListener('error', () => badge.remove(), {once:true});
-  }
+  page.node.innerHTML = rows.join('');
+}
+function recordChatMessage(button, index) {
+  const page = recordChatWindow?.pages.find(item => item.node === button.closest('.record-chat-page'));
+  return page?.messages[Number(index)];
 }
 async function loadRecordChatArtwork(id){
-  recordChatBadges=new Map();
-  recordChatEmotes=new Map();
+  const {signal} = recordChatArtwork;
+  recordChatBadges.clear();
+  recordChatEmotes.clear();
   const [badges,emotes]=await Promise.allSettled([
-    api('/api/recordings/'+encodeURIComponent(id)+'/badges'),
-    api('/api/recordings/'+encodeURIComponent(id)+'/emotes')
+    api('/api/recordings/'+encodeURIComponent(id)+'/badges','GET',undefined,signal),
+    api('/api/recordings/'+encodeURIComponent(id)+'/emotes','GET',undefined,signal)
   ]);
-  if (focusedRecordId!==id) return;
+  if (signal.aborted || focusedRecordId!==id) return;
   if(badges.status==='fulfilled')for(const item of Array.isArray(badges.value.badges)?badges.value.badges:[]){
     if(typeof item.name==='string' && typeof item.version==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(item.image_id||'')) recordChatBadges.set(item.name+'/'+item.version,item);
   }
   if(emotes.status==='fulfilled')for(const item of Array.isArray(emotes.value.emotes)?emotes.value.emotes:[]){
     if(typeof item.code==='string' && item.code.length<101 && /^(?:twitch|7tv|bttv|ffz)$/.test(item.provider||'') && /^[a-zA-Z0-9]{1,32}$/.test(item.id||'')) recordChatEmotes.set(item.code,{provider:item.provider,id:item.id});
   }
-  if(loadedChatMessages.length)renderRecordChatHistory();
+  const pages = recordChatWindow?.pages;
+  if (!pages?.length || (!recordChatBadges.size && !recordChatEmotes.size)) return;
+  const top = recordChatList.getBoundingClientRect().top;
+  const row = Array.from(recordChatList.querySelectorAll('.jv-record-chat-row')).find(el => el.getBoundingClientRect().bottom > top);
+  const anchor = row?.querySelector('[data-chat-author]');
+  const container = row?.parentElement;
+  const before = row?.getBoundingClientRect().top;
+  pages.forEach(renderRecordChatPage);
+  if (anchor) recordChatList.scrollTop += container.children[anchor.dataset.chatAuthor].getBoundingClientRect().top - before;
 }
 $('recordChatOpenPlayer').addEventListener('click',()=>{
   if(!focusedRecord || !playableRecord(focusedRecord)) return;
@@ -1236,46 +1248,121 @@ $('recordChat').addEventListener('error', event=>{
   const img = event.target;
   if(img?.tagName!=='IMG')return;
   if(img.classList.contains('jv-record-chat-badge')) {
-    const fallback=document.createElement('span');
-    fallback.className='jv-record-chat-badge-placeholder';
-    fallback.textContent='✦';
-    fallback.title=img.alt || 'Бейдж Twitch недоступен';
-    img.replaceWith(fallback);
+    img.remove();
   }else if(img.classList.contains('jv-record-chat-emote')) {
     img.replaceWith(document.createTextNode(img.alt || ''));
   }
 },true);
-async function loadRecordingChat(id, reset = false) {
-  if (reset) {
-    recordChatOffset = 0;
-    loadedChatMessages = [];
-    $('recordChat').textContent = 'Поиск сообщений…';
-  }
-  const serial = ++recordChatSerial;
-  const offset = recordChatOffset;
-  const query = $('recordChatSearch').value.trim();
-  $('recordChatMore').disabled = true;
-  try {
-    const url = '/api/recordings/' + encodeURIComponent(id) + '/chat?offset=' + offset + '&limit=100&q=' + encodeURIComponent(query);
-    const payload = await api(url + (recordChatAuthor ? '&author=' + encodeURIComponent(recordChatAuthor) : ''));
-    if (focusedRecordId !== id || serial !== recordChatSerial) return;
-    const messages = payload.messages || [];
-    loadedChatMessages.push(...messages);
-    renderRecordChatHistory();
-    recordChatOffset = Number.isSafeInteger(payload.next_offset) ? payload.next_offset : offset + messages.length;
-    $('recordChatMore').hidden = !payload.has_more;
-    $('recordChatStatus').textContent = loadedChatMessages.length ?
-      'Показано: ' + loadedChatMessages.length + (query ? ' по запросу' : '') : (query ? 'Совпадений нет на просмотренном участке' : 'Сообщений нет');
-  } catch(e) {
-    if (focusedRecordId === id && serial === recordChatSerial) {
-      $('recordChat').textContent = e.message;
-      $('recordChatMore').hidden = true;
-      $('recordChatStatus').textContent = 'Ошибка загрузки';
-    }
-  } finally {
-    if (serial === recordChatSerial) $('recordChatMore').disabled = false;
+// Keep three batches of variable-height rows. Only the server's physical
+// line offsets survive eviction, so filtered searches can page back exactly.
+function clearRecordChat() {
+  clearTimeout(recordChatSearchTimer);
+  recordChatWindow?.controller.abort();
+  recordChatWindow = null;
+  recordChatList.replaceChildren();
+  $('recordChatRetry').hidden = true;
+  $('recordChatStatus').textContent = '';
+}
+function resetRecordChat() {
+  clearRecordChat();
+  if (!focusedRecordId) return;
+  recordChatWindow = {
+    id: focusedRecordId, author: recordChatAuthor, query: $('recordChatSearch').value.trim(),
+    pages: [], offsets: [0], controller: new AbortController(), loading: false
+  };
+  recordChatList.scrollTop = 0;
+  checkRecordChatEdges();
+}
+function checkRecordChatEdges() {
+  const state = recordChatWindow;
+  if (!state || state.loading || !$('recordChatRetry').hidden || !recordChatList.clientHeight) return;
+  const {scrollHeight, scrollTop, clientHeight} = recordChatList;
+  const threshold = Math.min(300, clientHeight * 0.75);
+  const first = state.pages[0], last = state.pages.at(-1);
+  if (first?.number > 0 && scrollTop < threshold) {
+    void loadRecordingChat(state, first.number - 1, true);
+  } else if (scrollHeight - scrollTop - clientHeight < threshold) {
+    const next = last ? last.number + 1 : 0;
+    if (state.offsets[next] !== undefined) void loadRecordingChat(state, next, false);
   }
 }
+async function loadRecordingChat(state, number, backwards) {
+  state.loading = true;
+  const {id, query, author, controller, pages, offsets} = state;
+  const messages = [];
+  let offset = offsets[number], more = true;
+  if (!pages.length) $('recordChatStatus').textContent = 'Загрузка…';
+  try {
+    // A sparse search can hit the server scan budget before finding a match.
+    while (more && messages.length < recordChatPageSize) {
+      const url = '/api/recordings/' + encodeURIComponent(id) + '/chat?offset=' + offset +
+        '&limit=' + (recordChatPageSize - messages.length) + '&q=' + encodeURIComponent(query) +
+        (author ? '&author=' + encodeURIComponent(author) : '');
+      const payload = await api(url, 'GET', undefined, controller.signal);
+      if (state !== recordChatWindow || !recordChatList.clientHeight) return;
+      const batch = payload.messages || [];
+      messages.push(...batch);
+      const next = Number.isSafeInteger(payload.next_offset) ? payload.next_offset : offset + batch.length;
+      more = payload.has_more && next > offset;
+      offset = next;
+    }
+    if (!messages.length) {
+      offsets.length = number;
+      if (!pages.length) {
+        recordChatList.innerHTML = '<p class="record-annotation-empty">' +
+          (query || author ? 'Совпадений нет' : 'Сообщений нет') + '</p>';
+        $('recordChatStatus').textContent = '';
+      }
+      return;
+    }
+    // The reader may have reversed direction while the request was in flight.
+    const {scrollTop, scrollHeight, clientHeight} = recordChatList;
+    const distance = backwards ? scrollTop : scrollHeight - scrollTop - clientHeight;
+    if (pages.length && distance > clientHeight) {
+      requestAnimationFrame(checkRecordChatEdges);
+      return;
+    }
+    if (!recordChatArtwork) {
+      recordChatArtwork = new AbortController();
+      void loadRecordChatArtwork(id);
+    }
+    const page = {number, messages, node: document.createElement('div')};
+    page.node.className = 'record-chat-page';
+    renderRecordChatPage(page);
+    if (more) offsets[number + 1] = offset;
+    else offsets.length = number + 1;
+
+    // Measure a retained page, not the total height. Prepending one page
+    // and removing another can otherwise shift the message being read.
+    const anchor = (backwards ? pages[0] : pages.at(-1))?.node;
+    const before = anchor?.getBoundingClientRect().top;
+    if (backwards) {
+      pages.unshift(page);
+      recordChatList.prepend(page.node);
+      if (pages.length > 3) pages.pop().node.remove();
+    } else {
+      pages.push(page);
+      recordChatList.append(page.node);
+      if (pages.length > 3) pages.shift().node.remove();
+    }
+    if (anchor) recordChatList.scrollTop += anchor.getBoundingClientRect().top - before;
+    const start = pages[0].number * recordChatPageSize + 1;
+    const last = pages.at(-1);
+    $('recordChatStatus').textContent = start + '–' + (last.number * recordChatPageSize + last.messages.length);
+  } catch (e) {
+    if (state !== recordChatWindow) return;
+    $('recordChatStatus').textContent = 'Ошибка загрузки';
+    $('recordChatRetry').hidden = false;
+  } finally {
+    state.loading = false;
+  }
+}
+recordChatList.addEventListener('scroll', checkRecordChatEdges, {passive:true});
+new ResizeObserver(checkRecordChatEdges).observe(recordChatList);
+$('recordChatRetry').addEventListener('click', () => {
+  $('recordChatRetry').hidden = true;
+  checkRecordChatEdges();
+});
 function filterRecordChatByAuthor(name) {
   if (!focusedRecordId) return;
   clearTimeout(recordChatSearchTimer);
@@ -1284,15 +1371,13 @@ function filterRecordChatByAuthor(name) {
   $('recordChatAuthor').textContent = name + ' ×';
   $('recordChatSearch').value = '';
   $('recordChatSearch').placeholder = name ? 'Поиск в сообщениях автора' : 'Поиск по всему архиву чата';
-  void loadRecordingChat(focusedRecordId, true);
+  resetRecordChat();
 }
 $('recordChatAuthor').addEventListener('click', () => filterRecordChatByAuthor(''));
 $('recordChatSearch').addEventListener('input', () => {
-  clearTimeout(recordChatSearchTimer);
-  recordChatSerial += 1; // invalidate the previous query immediately
-  recordChatSearchTimer = setTimeout(() => { if (focusedRecordId) void loadRecordingChat(focusedRecordId, true); }, 300);
+  clearRecordChat();
+  recordChatSearchTimer = setTimeout(resetRecordChat, 300);
 });
-$('recordChatMore').addEventListener('click', () => {if (focusedRecordId) void loadRecordingChat(focusedRecordId);});
 $('recordCancelMarkerEdit').addEventListener('click', resetMarkerEditor);
 $('recordMarkers').addEventListener('click', async event => {
   const seek = event.target.closest('button[data-seek]');
@@ -1324,15 +1409,15 @@ $('recordMarkers').addEventListener('click', async event => {
 });
 $('recordChat').addEventListener('click', event => {
   const author = event.target.closest('button[data-chat-author]');
-  if (author) return filterRecordChatByAuthor(loadedChatMessages[author.dataset.chatAuthor]?.user || '');
+  if (author) return filterRecordChatByAuthor(recordChatMessage(author, author.dataset.chatAuthor)?.user || '');
   const seek = event.target.closest('button[data-seek]');
   if (seek) { openRecordingVideo(Number(seek.dataset.seek)); return; }
   const add = event.target.closest('button[data-chat-marker]');
   if (!add) return;
-  const msg = loadedChatMessages[Number(add.dataset.chatMarker)];
+  const msg = recordChatMessage(add, add.dataset.chatMarker);
   if (!msg) return;
   resetMarkerEditor();
-  $('recordMarkersFold').open = true;
+  window.JeyvoRecordingPages?.selectRecordTab('recordMarkersFold');
   $('recordMarkerLabel').value = ('Чат: ' + msg.user + ' — ' + msg.text).slice(0, 160);
   $('recordMarkerTime').value = String(msg.at_seconds || 0);
   $('recordMarkerLabel').focus();
@@ -1396,7 +1481,7 @@ function recordFileInfo(path, label, note) {
   return `<div class="record-file-info"><strong>${escapeHtml(label)}</strong>${location}<small>${note}</small></div>`;
 }
 
-async function openRecordDetail(id){
+async function openRecordDetail(id, onMissing){
  try{
   const payload=await api('/api/recordings/'+encodeURIComponent(id));
   const r=payload.record;focusedRecord=r;focusedRecordId=r.id;
@@ -1488,7 +1573,6 @@ async function openRecordDetail(id){
   resetMarkerEditor();
   loadedMarkers = [];
   $('recordMarkers').textContent = 'Загрузка…';
-  $('recordChat').textContent = 'Загрузка…';
   $('recordEncodingPanel').hidden = !Array.isArray(r.files) || r.files.length !== 1 || !['done','stopped','incomplete'].includes(r.status);
   $('recordEncodingFold').hidden = $('recordEncodingPanel').hidden;
   if (window.JeyvoRecordingPages) window.JeyvoRecordingPages.updateRecord(r,{timelineWrong,mediaLength,captureLength,recoverable,requiresRepair,repairedHealthy,repairedPartial});
@@ -1500,8 +1584,6 @@ async function openRecordDetail(id){
   $('recordChatStatus').textContent = '';
   $('recordMarkersExport').href = '/api/recordings/' + encodeURIComponent(r.id) + '/markers/export';
   $('recordChatDownload').href = '/api/recordings/' + encodeURIComponent(r.id) + '/chat/export';
-  $('recordChatMore').hidden = true;
-  recordChatOffset = 0;
   document.querySelectorAll('.jv-record-menu[open]').forEach(menu => menu.open = false);
   $('recordDetailDialog').dataset.recordId=r.id;
   $('recordDetailDialog').showModal();
@@ -1509,9 +1591,14 @@ async function openRecordDetail(id){
   $('recordDetailDialog').querySelector('.record-tabs').scrollLeft = 0;
   void updateRecordRawSources(r.id);
   if(recoverable && singleMP4 && !repairedAny)void refreshRecoveryGPU(r.id,singleMP4);
-  void loadRecordingAnnotations(r.id, true);
-  void loadRecordChatArtwork(r.id);
- }catch(e){toast(e.message,true)}
+  void loadRecordingAnnotations(r.id);
+  recordChatArtwork?.abort();
+  recordChatArtwork = null;
+  resetRecordChat();
+ } catch (e) {
+   if (e.status === 404 && onMissing) return onMissing();
+   toast(e.message, true);
+ }
 }
 // A live source is a hard link to the capture writer. Only committed bytes
 // are advertised by the API; the file can be larger while a segment is being
@@ -1620,7 +1707,16 @@ $('recordDetailDialog').addEventListener('close', () => {
 
 $('recordDetailPoster').addEventListener('error', () => { $('recordDetailPoster').hidden = true; });
 $('closeRecordDetail').addEventListener('click',()=>$('recordDetailDialog').close());
-$('recordDetailDialog').addEventListener('close',()=>{clearTimeout(recordChatSearchTimer);recordChatSerial++;focusedRecord=null;focusedRecordId=null;loadedMarkers=[];loadedChatMessages=[];$('recordDetailPoster').removeAttribute('src')});
+$('recordDetailDialog').addEventListener('close', () => {
+  clearRecordChat();
+  recordChatArtwork?.abort();
+  recordChatBadges.clear();
+  recordChatEmotes.clear();
+  focusedRecord = null;
+  focusedRecordId = null;
+  loadedMarkers = [];
+  $('recordDetailPoster').removeAttribute('src');
+});
 async function loadRecordVariants(id){
  const target=$('recordEncodingVariants');
  target.textContent='Проверка вариантов…';

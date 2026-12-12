@@ -11,9 +11,9 @@ test('sidebar no longer injects the dead settings gear',()=>{
 });
 
 test('record detail is centered and bounded, not an entire screen',()=>{
-  assert.match(css,/margin: var\(--anchor\) auto auto/);
+  assert.match(css,/#recordDetailDialog\{[^}]*inset: 0;[^}]*margin: auto;/);
   assert.match(css,/width: min\(880px, 100vw - 48px\)/);
-  assert.match(css,/max-height: calc\(100dvh - var\(--anchor\) - 24px\)/);
+  assert.match(css,/max-height: calc\(100dvh - 48px\)/);
   assert.doesNotMatch(css,/#recordDetailDialog\{\s*position:fixed;inset:0;width:100vw;height:100dvh/);
   assert.match(css,/#recordDetailDialog \.record-detail-stats,[^{]+\{[^}]*grid-template-columns: repeat\(3,minmax\(0,1fr\)\)/);
 });
