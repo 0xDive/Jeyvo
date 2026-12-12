@@ -215,6 +215,8 @@ jobs:
           dist/vendor/linux-${{ matrix.arch }}/ffmpeg -hide_banner -encoders | grep libx265
       - name: Download pinned, SHA-256-verified AppImage tool and runtime
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/fetch_appimagetool.py --arch '${{ matrix.arch }}'
       - name: Build and smoke-test both AppImages

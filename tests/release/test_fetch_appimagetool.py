@@ -1,4 +1,6 @@
 import hashlib
+import io
+import json
 import importlib.util
 import pathlib
 import tempfile
@@ -49,11 +51,37 @@ class TestVerifiedAppImageDependencies(unittest.TestCase):
             with self.assertRaises(ValueError):
                 module.verified_asset(r, 'amd64', 'runtime')
 
+    def test_ci_authorization_only_on_metadata(self):
+        requests = []
+
+        def response(request, timeout):
+            requests.append(request)
+            kind = 'runtime' if 'runtime' in request.full_url else 'tool'
+            release, binary = self.release(kind)
+            if request.host == 'api.github.com':
+                return io.BytesIO(json.dumps(release).encode())
+            return io.BytesIO(binary)
+
+        with tempfile.TemporaryDirectory() as directory, \
+                unittest.mock.patch.object(module.sys, 'argv', ['fetch', '--arch', 'amd64']), \
+                unittest.mock.patch.dict(module.os.environ, GH_TOKEN='test-only'), \
+                unittest.mock.patch.object(module.urllib.request, 'urlopen', side_effect=response):
+            cwd = pathlib.Path.cwd()
+            try:
+                module.os.chdir(directory)
+                module.main()
+            finally:
+                module.os.chdir(cwd)
+        self.assertEqual(len(requests), 4)
+        for request in requests:
+            self.assertNotIn('Authorization', request.headers)
+            expected = 'Bearer test-only' if request.host == 'api.github.com' else None
+            self.assertEqual(request.get_header('Authorization'), expected)
+
     def test_download_refuses_mismatching_content(self):
         with tempfile.TemporaryDirectory() as d:
             target = pathlib.Path(d) / 'tool.AppImage'
             with unittest.mock.patch.object(module.urllib.request, 'urlopen') as mock:
-                import io
                 mock.return_value.__enter__.return_value = io.BytesIO(b'CORRUPTED BYTES' * 20)
                 with self.assertRaises(ValueError):
                     module.download_checked('https://github.com/example', '0'*64, 300, target)
