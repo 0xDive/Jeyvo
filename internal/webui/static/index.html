@@ -607,7 +607,7 @@
                 <p class="field-note">Для Cloudflare рекомендуется дополнительно включить Cloudflare Access. Не направляй туннель на локальный порт 8765 и не перенаправляй порты роутера без необходимости.</p>
               </section>
               <section class="settings-section" id="settings-twitch" aria-labelledby="twitchAccountHeading">
-                <div class="settings-section-header"><div><h2 id="twitchAccountHeading">Аккаунт Twitch</h2><p>Управление доступом к записи эфиров, мгновенным событиям и архиву чата</p></div></div>
+                <div class="settings-section-header"><div><h2 id="twitchAccountHeading">Аккаунт Twitch</h2><p>Запись эфиров, архив чата и уведомления о трансляциях</p></div></div>
                 <div class="twitch-connection-heading"><div><h3>Запись Twitch (HLS)</h3><p class="field-note">Сессия браузера для доступа к трансляциям. Не заменяет официальный OAuth EventSub.</p></div><span id="twitchAccountBadge" class="inline-status">Не подключён</span></div>
                 <div class="twitch-account-panel">
                   <div><strong id="twitchAccountName">Аккаунт не подключён</strong><p id="twitchAccountDetail" class="field-note">Записи выполняются без авторизации.</p></div>
@@ -641,16 +641,21 @@
                 </div>
                 <p class="field-note">Для входа можно использовать Zen и Firefox через WebDriver BiDi. Для отдельного обновления Client-Integrity пока по-прежнему требуется Chrome, Edge или Chromium. Запись HLS остаётся на Go. Подписка Turbo или подписка на канал может влиять на наличие рекламы.</p>
                 <p class="field-note">Локальная сессия и Client-Integrity содержат секретные токены аккаунта. Не пересылайте их другим людям.</p>
+                <div class="irc-settings" aria-label="Запись чата Twitch">
+                  <div class="twitch-connection-heading">
+                    <div><h3>Запись чата (IRC)</h3><p class="field-note">Публичный чат читается в гостевом режиме без EventSub. Если Twitch отклонит гостевой вход, Jeyvo попробует подключённый аккаунт Twitch OAuth.</p></div>
+                    <span class="inline-status" role="status" id="eventSubChatArchive">Нет активной записи</span>
+                  </div>
+                  <p class="field-note" id="eventSubChatDescription"></p>
+                </div>
                 <div class="eventsub-settings" aria-label="Twitch EventSub">
-                  <div class="twitch-connection-heading"><div><h3>EventSub и архив чата</h3><p class="field-note">Официальный OAuth для мгновенных событий и чтения чата.</p></div><span id="eventSubState" class="inline-status">Не подключён</span></div>
+                  <div class="twitch-connection-heading"><div><h3>События Twitch (EventSub)</h3><p class="field-note">Уведомления о начале и завершении эфира. Без EventSub Jeyvo проверяет каналы по расписанию.</p></div><span id="eventSubState" class="inline-status">Не подключён</span></div>
                   <div class="eventsub-health" role="status" aria-live="polite" aria-atomic="true">
                     <div><span>Авторизация OAuth</span><strong id="eventSubAuthStatus">Не выполнена</strong></div>
                     <div><span>Подписки EventSub</span><strong id="eventSubSubscriptions">0 активных</strong></div>
                     <div><span>Последнее подключение</span><strong id="eventSubLastConnected">—</strong></div>
                     <div><span>Сигнал от Twitch</span><strong id="eventSubLastHeartbeat">—</strong></div>
-                    <div><span>Запись чата (IRC)</span><strong id="eventSubChatArchive">Нет активных записей</strong></div>
                   </div>
-                  <p class="field-note" id="eventSubChatDescription">Статус архива чата независим от состояния EventSub.</p>
                   <p class="field-note">Отдельная авторизация Twitch OAuth: обычная сессия записи HLS здесь не подходит. Создайте бесплатное Public-приложение на dev.twitch.tv и укажите его Client ID. Для Public Device Flow Twitch ограничивает жизнь refresh token: после 30 дней может потребоваться повторное подтверждение.</p>
                   <div class="field"><label for="eventSubClientID">Client ID приложения Twitch</label><input id="eventSubClientID" type="text" autocomplete="off" spellcheck="false" placeholder="Client ID"></div>
                   <div class="action-inline"><button class="button secondary" type="button" id="eventSubConnect">Подключить EventSub</button><button class="quiet-link" type="button" id="eventSubDisconnect" hidden>Отключить</button></div>
@@ -669,7 +674,7 @@
                 <div class="hardware-info"><span class="hardware-dot"></span><div><strong>Доступные кодировщики</strong><p id="gpuCapabilities">Проверка FFmpeg…</p></div><button class="quiet-link" id="refreshGPU" type="button">Обновить</button></div>
                 <p class="field-note">Для перекодирования требуется FFmpeg и поддерживаемая видеокарта. Если обработка не удастся, исходный TS сохранится.</p>
               </section>
-              <section class="settings-section" id="settings-channels"><div class="settings-section-header"><div><h2>Проверка каналов</h2><p>Тайминги проверки эфира. Авторизация EventSub и чата находится в разделе «Аккаунт Twitch».</p></div><button class="quiet-link" type="button" data-settings-jump="settings-twitch">Перейти к подключению →</button></div>
+              <section class="settings-section" id="settings-channels"><div class="settings-section-header"><div><h2>Проверка каналов</h2><p>Тайминги проверки эфира. Настройки EventSub и статус чата доступны в разделе «Аккаунт Twitch».</p></div><button class="quiet-link" type="button" data-settings-jump="settings-twitch">Перейти к подключению →</button></div>
                 <div class="field-grid"><div class="field"><label for="pollInterval">Проверять каждые (сек.)</label><input id="pollInterval" type="number" min="5" max="300" required></div><div class="field"><label for="endGrace">Ожидание завершения эфира (сек.)</label><input id="endGrace" type="number" min="10" max="1800" required></div><div class="field"><label for="stallTimeout">Ожидание видео (сек.)</label><input id="stallTimeout" type="number" min="15" max="1800" required></div><div class="field"><label for="maxUncertain">Нет данных до остановки (сек.)</label><input id="maxUncertain" type="number" min="30" max="7200" required></div></div>
               </section>
               <section class="settings-section" id="settings-automation"><div class="settings-section-header"><div><h2>Автоматизация захвата</h2><p>Общий лимит относится только к одновременному скачиванию эфиров; FFmpeg и мониторинг работают отдельно.</p></div></div>
@@ -1027,7 +1032,7 @@
           <div class="field"><label for="channelTelegramEnabled">Telegram</label><select id="channelTelegramEnabled"><option value="inherit">Как в общих настройках</option><option value="on">Уведомлять</option><option value="off">Не уведомлять</option></select></div>
         </div>
         <label class="checkbox-label"><input type="checkbox" id="channelChatEnabled"><span>Сохранять чат Twitch в JSONL</span></label>
-        <p class="field-note">Чат включается или выключается сразу, даже посреди записи — без остановки видео. Сохраняются только сообщения после включения; предыдущие сообщения Twitch автоматически не восстановит. Требуется действующий EventSub OAuth с разрешением chat:read.</p>
+        <p class="field-note">Чат включается или выключается сразу, даже посреди записи. Сохраняются только сообщения после включения. Для публичного чата достаточно IRC без EventSub.</p>
         <p class="field-note">Изменения имени, папки, качества, URL и обработки не делят текущий эфир на части: настройки захвата применятся со следующей записью. Отключение канала вручную по-прежнему останавливает запись.</p>
       </details>
       <details class="channel-profile" id="channelAutomationDetails">

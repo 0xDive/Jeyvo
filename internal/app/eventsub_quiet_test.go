@@ -118,9 +118,8 @@ func TestEventSubChatSkipsRevokedCredentials(t *testing.T) {
 	es.mu.Lock()
 	es.creds = eventSubToken{ClientID: testEventSubClientID, Access: "expired", Refresh: "revoked", User: "user", ReauthorizationRequired: true}
 	es.mu.Unlock()
-	_, err = es.twitchSelfLogin(context.Background())
-	if !errors.Is(err, errEventSubReauthorizationRequired) {
-		t.Fatalf("chat did not respect stop: %v", err)
+	if _, ok := (&Manager{eventsub: es}).ircAccount(); ok {
+		t.Fatal("revoked credentials offered to IRC")
 	}
 }
 

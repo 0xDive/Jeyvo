@@ -221,8 +221,9 @@ function eventSubViewModel(status = {}) {
   };
   const authorized = !!status.connected;
   const needsReauth = status.auth_state === 'reauthorization_required' || state === 'reauthorization_required' || /отклонил refresh|OAuth.*(?:ист[её]к|не принял)|требуется повторная авторизация|переподключи аккаунт|подключи EventSub заново/i.test(status.error || '');
+  const refreshFailed = /обновление EventSub OAuth: HTTP 400/i.test(status.error || '');
   const oauth = needsReauth ? 'Требуется повторный вход' : !authorized ? 'Не авторизован' :
-    status.auth_state === 'validated' ? 'Подтверждён Twitch' :
+    refreshFailed ? 'Не удалось обновить токен' : status.auth_state === 'validated' ? 'Подтверждён Twitch' :
     status.auth_state === 'refreshed' ? 'Токен обновлён' :
     status.auth_state === 'restored' ? 'Токен сохранён · проверяется' : 'Авторизован';
   const active = state === 'active' || state === 'partial';
@@ -234,13 +235,15 @@ function eventSubViewModel(status = {}) {
   const lastHeartbeat = Date.parse(status.last_heartbeat || '') > 0
     ? new Date(status.last_heartbeat).toLocaleString('ru-RU', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
     : 'Ещё не было';
-  const explanation = needsReauth ? 'Twitch отклонил прежний refresh token. Повторы остановлены. Нажми «Подключить заново», подтверди вход на Twitch; запись по обычному опросу продолжится.' : status.error || (state === 'active' ? 'События Twitch поступают через EventSub. Остальные каналы проверяются обычным опросом.' :
+  const explanation = needsReauth ? 'Twitch отклонил прежний refresh token. Повторы остановлены. Нажми «Подключить заново», подтверди вход на Twitch; запись по обычному опросу продолжится.' :
+    refreshFailed ? 'Twitch отклонил запрос на обновление OAuth (HTTP 400). Jeyvo повторит попытку. Если ошибка останется, подключи EventSub заново. Гостевой вход в чат работает отдельно.' :
+    status.error || (state === 'active' ? 'События Twitch поступают через EventSub. Остальные каналы проверяются обычным опросом.' :
     state === 'partial' ? 'Не все подписки удалось создать. Каналы без подписок продолжают проверяться обычным опросом.' :
     state === 'waiting_channels' ? 'Включи хотя бы один Twitch-канал: EventSub создаст подписки автоматически.' :
     state === 'authorizing' ? 'Подтверди вход на twitch.tv/activate. После подтверждения соединение устанавливается автоматически.' :
     state === 'connecting' ? 'OAuth сохранён, но подписки ещё не работают. Jeyvo пытается подключиться; запись по опросу продолжится.' :
     state === 'error' ? 'Соединение EventSub недоступно. Запись по обычному опросу продолжится.' :
-    'Подключи EventSub для мгновенных событий и архива чата. Обычная запись работает без него.');
+    'Включи EventSub, чтобы быстрее узнавать о начале эфиров. Публичный чат доступен по IRC без подключения к EventSub.');
   return {state, label: labels[state] || 'Состояние неизвестно', oauth, subscriptions, lastConnected, lastHeartbeat, explanation, active};
 }
 // EventSub online/offline events and the IRC chat writer use different
@@ -250,19 +253,22 @@ function chatArchiveViewModel(archives = {}, channels = []) {
   const entries = Object.entries(archives || {});
   const connected = entries.filter(([, value]) => value?.state === 'connected');
   const retrying = entries.filter(([, value]) => value?.state === 'retrying');
-  const pending = entries.filter(([, value]) => ['connecting', 'waiting_oauth'].includes(value?.state));
+  const pending = entries.filter(([, value]) => value?.state === 'connecting');
   const channelName = id => channels.find(ch => ch.id === id)?.name || 'канал';
   if (!connected.length && !retrying.length && !pending.length) return {
-    label: 'Нет активной записи', explanation: 'Архивирование IRC включается только во время записи Twitch-канала с разрешённым чатом.'
+    label: 'Нет активной записи', explanation: 'В настройках канала включи «Сохранять чат Twitch в JSONL». Сбор сообщений начнётся во время записи эфира.'
   };
-  const label = [connected.length && `${connected.length} записывается`, retrying.length && `${retrying.length} переподключается`, pending.length && `${pending.length} ожидает`].filter(Boolean).join(' · ');
+  const guests = connected.filter(([,status]) => status.mode === 'guest').length;
+  const mode = guests && guests === connected.length ? 'Гостевой вход' :
+    guests ? 'Гостевой вход и OAuth' : connected.some(([,status]) => status.mode === 'oauth') ? 'Вход через OAuth' : '';
+  const label = [mode, connected.length && `${connected.length} записывается`, retrying.length && `${retrying.length} переподключается`, pending.length && `${pending.length} ожидает`].filter(Boolean).join(' · ');
   if (retrying.length) {
     const [id, status] = retrying[0];
-    return {label, explanation: `Чат ${channelName(id)}: ${status.last_error || 'нет соединения с Twitch IRC'}. Повторное подключение выполняется автоматически.`};
+    return {label, retrying:true, explanation: `Чат ${channelName(id)}: ${status.last_error || 'нет соединения с Twitch IRC'}. Повторное подключение выполняется автоматически.`};
   }
-  if (pending.length) return {label, explanation: 'Ожидаем подтверждения авторизации или присоединения к каналу Twitch IRC.'};
+  if (pending.length) return {label, explanation: 'Подключаемся к чату Twitch по IRC…'};
   const recent = connected.reduce((acc, [, status]) => Math.max(acc, Date.parse(status.last_message || '') || 0), 0);
-  return {label, explanation: recent ? `Последнее сохранённое сообщение: ${new Date(recent).toLocaleTimeString('ru-RU')}. При тихом чате отсутствие новых сообщений не означает обрыв.` : 'Соединение с Twitch IRC подтверждено; пока не поступило сообщений для сохранения.'};
+  return {label, connected:true, explanation: recent ? `Последнее сохранённое сообщение: ${new Date(recent).toLocaleTimeString('ru-RU')}. При тихом чате отсутствие новых сообщений не означает обрыв.` : 'Twitch подтвердил вход в чат. Ждём первое сообщение.'};
 }
 function renderEventSubStatus() {
   const status = appState?.eventsub || {};
@@ -276,6 +282,8 @@ function renderEventSubStatus() {
   $('eventSubLastConnected').textContent = view.lastConnected;
   $('eventSubLastHeartbeat').textContent = view.lastHeartbeat;
   $('eventSubChatArchive').textContent = chat.label;
+  $('eventSubChatArchive').classList.toggle('active', !!chat.connected);
+  $('eventSubChatArchive').classList.toggle('warning', !!chat.retrying);
   $('eventSubChatDescription').textContent = chat.explanation;
   if (status.client_id && !$('eventSubClientID').value) $('eventSubClientID').value = status.client_id;
   $('eventSubDisconnect').hidden = !status.connected && !status.pending && status.auth_state !== 'reauthorization_required';
@@ -296,7 +304,7 @@ $('eventSubConnect').addEventListener('click', async () => {
   } catch(e) {toast(e.message, true);} finally {btn.disabled = false;}
 });
 $('eventSubDisconnect').addEventListener('click', async () => {
-  if (!confirm('Отключить официальный Twitch OAuth для EventSub и чата?')) return;
+  if (!confirm('Отключить EventSub? Гостевое чтение публичного чата по IRC останется доступно.')) return;
   try {await api('/api/eventsub/disconnect', 'POST', {});toast('EventSub отключён');await refresh();}
   catch(e) {toast(e.message, true);}
 });

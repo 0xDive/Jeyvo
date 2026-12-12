@@ -12,6 +12,11 @@ test('Twitch EventSub and IRC chat have separate readable health indicators', ()
   assert.ok(start>0 && end>start);
   const ctx={Date};vm.runInNewContext(app.slice(start,end)+'\nglobalThis.chatView=chatArchiveViewModel;',ctx);
   assert.match(ctx.chatView({c1:{state:'connected'}},[{id:'c1',name:'Stintik'}]).label,/1 записывается/);
+  const guest=ctx.chatView({c1:{state:'connected',mode:'guest',last_message:'0001-01-01T00:00:00Z'}});
+  assert.match(guest.label,/Гостевой вход/);
+  assert.match(guest.explanation,/первое сообщение/);
+  assert.match(ctx.chatView({c1:{state:'connected',mode:'oauth'}}).label,/Вход через OAuth/);
+  assert.match(ctx.chatView({c1:{state:'connecting'}}).explanation,/IRC/);
   const failed=ctx.chatView({c1:{state:'retrying',last_error:'socket timed out'}},[{id:'c1',name:'Stintik'}]);
   assert.match(failed.label,/переподключается/);
   assert.match(failed.explanation,/Stintik/);

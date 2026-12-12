@@ -374,7 +374,7 @@ func twitchRefreshTokenRevoked(status int, body []byte) bool {
 	return strings.Contains(text, "invalid refresh token") || strings.Contains(text, "invalid_grant") || strings.Contains(text, "revoked")
 }
 
-// refresh serializes refresh-token rotation across EventSub and chat workers.
+// refresh serializes refresh-token rotation across EventSub and Helix callers.
 // Twitch public/device-flow refresh tokens can only be used once. A second
 // worker must reuse the credentials stored by the first worker instead of
 // trying the now-invalid old refresh token again.

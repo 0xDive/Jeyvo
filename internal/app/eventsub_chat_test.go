@@ -94,19 +94,19 @@ func TestIRCJoinAndAuthDetection(t *testing.T) {
 
 func TestIndependentChatStatusLifecycle(t *testing.T) {
 	m := &Manager{}
-	m.setChatArchiveStatus("channel", "rec", "waiting_oauth", nil)
-	m.setChatArchiveStatus("channel", "rec", "connected", nil)
+	m.setChatArchiveStatus("channel", "rec", "connecting", "guest", nil)
+	m.setChatArchiveStatus("channel", "rec", "connected", "guest", nil)
 	m.markChatArchiveMessage("channel", "rec")
 	snapshot := m.chatArchiveSnapshot()["channel"]
-	if snapshot.State != "connected" || snapshot.LastConnected.IsZero() || snapshot.LastMessage.IsZero() {
+	if snapshot.State != "connected" || snapshot.Mode != "guest" || snapshot.LastConnected.IsZero() || snapshot.LastMessage.IsZero() {
 		t.Fatalf("IRC activity invisible: %+v", snapshot)
 	}
-	m.setChatArchiveStatus("channel", "rec", "retrying", context.DeadlineExceeded)
+	m.setChatArchiveStatus("channel", "rec", "retrying", "", context.DeadlineExceeded)
 	snapshot = m.chatArchiveSnapshot()["channel"]
 	if snapshot.State != "retrying" || snapshot.Reconnects != 1 || snapshot.LastError == "" {
 		t.Fatalf("IRC outage invisible: %+v", snapshot)
 	}
-	m.setChatArchiveStatus("channel", "newrec", "connecting", nil)
+	m.setChatArchiveStatus("channel", "newrec", "connecting", "guest", nil)
 	m.markChatArchiveMessage("channel", "rec")
 	snapshot = m.chatArchiveSnapshot()["channel"]
 	if !snapshot.LastMessage.IsZero() || snapshot.RecordID != "newrec" || snapshot.Reconnects != 0 {

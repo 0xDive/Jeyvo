@@ -947,7 +947,7 @@ select,input:not([type=checkbox]):not([type=hidden]),.search{background:var(--in
 .twitch-connection-heading h3{font-size:15px;font-weight:680;letter-spacing:-.16px;color:var(--text);margin:0 0 5px}
 .twitch-connection-heading .field-note{margin:0;max-width:640px}
 .twitch-connection-heading .inline-status{flex:none;white-space:nowrap}
-#settings-twitch .eventsub-settings{margin-top:26px;padding:22px 0 0;border-top:1px solid var(--line)}
+#settings-twitch .irc-settings,#settings-twitch .eventsub-settings{margin-top:26px;padding:22px 0 0;border-top:1px solid var(--line)}
 #settings-twitch .eventsub-settings>.field-note{max-width:760px}
 #settings-twitch .eventsub-settings .field{max-width:670px}
 #settings-channels .settings-section-header .quiet-link{white-space:nowrap;align-self:center}
@@ -1133,12 +1133,13 @@ select,input:not([type=checkbox]):not([type=hidden]),.search{background:var(--in
 .monitor-table tr[data-monitor-channel]{cursor:pointer}
 .monitor-table tr[data-monitor-channel]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 
-/* 4.54: compact independent health indicators for EventSub and IRC capture. */
-.eventsub-health{grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:1px;background:var(--line);max-width:none}
-.eventsub-health>div{border:0!important;min-width:0}
-#eventSubChatDescription{margin:-6px 0 14px;max-width:960px}
-@media(max-width:420px){.eventsub-health{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:1250px){.eventsub-health>div:last-child{grid-column:span 2}}
+#settings-twitch .eventsub-health { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+#settings-twitch .eventsub-health > div { border: 0; }
+#settings-twitch .irc-settings .twitch-connection-heading { flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+#eventSubChatDescription { margin: 0; overflow-wrap: anywhere; }
+#eventSubChatArchive { white-space: normal; max-width: 100%; }
+@media(max-width: 1000px) { #settings-twitch .eventsub-health { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 
 /* Jeyvo 4.59: cohesive logomark without legacy CSS-dot decoration. */
 .brand img.brand-symbol{display:block;object-fit:contain;flex:0 0 32px;width:32px;height:32px;border:none;background:none;box-shadow:none;padding:0}

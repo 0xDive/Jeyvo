@@ -5,27 +5,26 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"os"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	"github.com/0xDive/jeyvo/internal/privatefile"
 	"github.com/0xDive/jeyvo/internal/twitchchat"
 	"github.com/0xDive/jeyvo/internal/wsclient"
 )
 
-var twitchIRCURL = "wss://irc-ws.chat.twitch.tv:443"
+const twitchIRCURL = "wss://irc-ws.chat.twitch.tv:443"
 
-// IRC authentication failures are distinct from transient socket failures:
-// they can be resolved by a rotated EventSub OAuth token.
+// Only a server login rejection can trigger the optional account fallback.
 var errTwitchIRCAuth = errors.New("Twitch IRC отклонил авторизацию")
 
 // Twitch may request a graceful IRC RECONNECT for maintenance while keeping
 // the current TCP connection open. Waiting for EOF loses chat unnecessarily.
 var errTwitchIRCReconnect = errors.New("Twitch IRC запросил переподключение")
 
-// A temporary OAuth, DNS or network failure must not permanently stop chat
+// A temporary DNS or network failure must not permanently stop chat
 // archiving for an otherwise healthy video capture. Limit retries/log volume.
 func chatRetryDelay(attempt int) time.Duration {
 	if attempt < 1 {
@@ -41,94 +40,55 @@ func chatRetryDelay(attempt int) time.Duration {
 	return delay
 }
 
-func waitForChatCredentials(ctx context.Context, authenticate func(context.Context) (eventSubToken, error),
-	wait func(context.Context, time.Duration) bool, warn func(error, time.Duration)) (eventSubToken, bool) {
-	for attempt := 1; ctx.Err() == nil; attempt++ {
-		creds, err := authenticate(ctx)
-		if ctx.Err() != nil {
-			break
-		}
-		if err == nil && creds.Access != "" && creds.User != "" {
-			return creds, true
-		}
-		if err == nil {
-			err = errors.New("Twitch OAuth не содержит действующего логина или токена")
-		}
-		delay := chatRetryDelay(attempt)
-		if attempt == 1 || attempt%6 == 0 {
-			warn(err, delay)
-		}
-		if !wait(ctx, delay) {
-			break
-		}
-	}
-	return eventSubToken{}, false
+type ircSocket interface {
+	WriteText(string) error
+	ReadWithIdleTimeout(context.Context, time.Duration) ([]byte, error)
+	Close() error
 }
 
-func (es *eventSubService) twitchSelfLogin(ctx context.Context) (eventSubToken, error) {
-	creds := es.credentials()
-	if creds.ReauthorizationRequired {
-		return creds, errEventSubReauthorizationRequired
+type ircLogin struct {
+	nick, access string
+}
+
+func (login ircLogin) mode() string {
+	if login.access != "" {
+		return "oauth"
 	}
-	if creds.Access == "" {
-		return creds, errors.New("для записи чата подключите официальный Twitch EventSub OAuth")
+	return "guest"
+}
+
+// Public chat is read-only. Only consult already available credentials if
+// Twitch explicitly declines a guest login. Never wait for Helix or rotate
+// a token from the recorder, even when EventSub is offline.
+func (m *Manager) ircAccount() (ircLogin, bool) {
+	if m.eventsub == nil {
+		return ircLogin{}, false
 	}
-	if creds.User != "" {
-		return creds, nil
+	c := m.eventsub.credentials()
+	if c.ReauthorizationRequired || c.User == "" || c.Access == "" ||
+		(!c.ExpiresAt.IsZero() && !c.ExpiresAt.After(time.Now())) {
+		return ircLogin{}, false
 	}
-	resp, err := es.helix(ctx, creds, "GET", "/users", nil)
-	if err != nil {
-		return creds, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		return creds, fmt.Errorf("Twitch Helix: HTTP %d", resp.StatusCode)
-	}
-	var result struct {
-		Data []struct {
-			Login string `json:"login"`
-		} `json:"data"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return creds, err
-	}
-	if len(result.Data) == 0 || result.Data[0].Login == "" {
-		return creds, errors.New("не удалось получить Twitch login")
-	}
-	creds.User = result.Data[0].Login
-	es.mu.Lock()
-	defer es.mu.Unlock()
-	// Refresh can replace a token while /helix/users is in flight. Never
-	// persist the obsolete token or clobber the refreshed credentials.
-	if es.creds.Access != creds.Access {
-		return es.creds, nil
-	}
-	next := es.creds
-	next.User = creds.User
-	serialized, err := json.Marshal(next)
-	if err != nil {
-		return creds, err
-	}
-	if err := writeEventSubPrivate(es.file, serialized); err != nil {
-		return creds, err
-	}
-	es.creds = next
-	es.status.User = next.User
-	return next, nil
+	return ircLogin{nick: strings.ToLower(c.User), access: c.Access}, true
 }
 
 // Each enabled stream gets its own chat file. This runs independently of the
 // HLS capture loop; IRC failures never interrupt recording video.
 func (m *Manager) recordChat(ctx context.Context, rec Record, ch Channel) {
-	if m.eventsub == nil || !ch.Profile.ChatEnabled {
+	m.recordChatWithDial(ctx, rec, ch, func(ctx context.Context) (ircSocket, error) {
+		return wsclient.Dial(ctx, twitchIRCURL, nil)
+	})
+}
+
+func (m *Manager) recordChatWithDial(ctx context.Context, rec Record, ch Channel, dial func(context.Context) (ircSocket, error)) {
+	if ctx.Err() != nil || !ch.Profile.ChatEnabled {
 		return
 	}
 	slug := twitchLoginFromChannel(ch)
 	if slug == "" {
 		return
 	}
-	m.setChatArchiveStatus(ch.ID, rec.ID, "waiting_oauth", nil)
-	defer m.setChatArchiveStatus(ch.ID, rec.ID, "stopped", nil)
+	defer m.setChatArchiveStatus(ch.ID, rec.ID, "stopped", "", nil)
 	defer func() {
 		if r := recover(); r != nil {
 			m.logEvent("error", "Twitch чат %s: внутренняя ошибка", ch.Name)
@@ -143,21 +103,26 @@ func (m *Manager) recordChat(ctx context.Context, rec Record, ch Channel) {
 	dedup := map[string]bool{}
 	connectionFailures := 0
 	for ctx.Err() == nil {
-		m.setChatArchiveStatus(ch.ID, rec.ID, "waiting_oauth", nil)
-		creds, ok := waitForChatCredentials(ctx, m.eventsub.twitchSelfLogin, sleepContext, func(err error, delay time.Duration) {
-			if errors.Is(err, errEventSubReauthorizationRequired) {
-				return
-			} // EventSub already reports the required action once.
-			m.logEvent("warning", "Чат %s: OAuth недоступен (%s); повтор через %s", ch.Name, shortError(err), delay)
-		})
-		if !ok {
-			return
-		}
 		connectedAt := time.Now()
-		m.setChatArchiveStatus(ch.ID, rec.ID, "connecting", nil)
-		err := m.readIRCChat(ctx, creds, slug, rec.StartedAt, file, dedup,
-			func() { m.setChatArchiveStatus(ch.ID, rec.ID, "connected", nil) },
-			func() { m.markChatArchiveMessage(ch.ID, rec.ID) })
+		connect := func(login ircLogin) error {
+			m.setChatArchiveStatus(ch.ID, rec.ID, "connecting", login.mode(), nil)
+			ws, err := dial(ctx)
+			if err != nil {
+				return err
+			}
+			return readIRCChat(ctx, ws, login, slug, rec.StartedAt, file, dedup,
+				func() { m.setChatArchiveStatus(ch.ID, rec.ID, "connected", login.mode(), nil) },
+				func() { m.markChatArchiveMessage(ch.ID, rec.ID) })
+		}
+		guest := ircLogin{nick: fmt.Sprintf("justinfan%d", 100000+rand.IntN(900000))}
+		err := connect(guest)
+		if errors.Is(err, errTwitchIRCAuth) && ctx.Err() == nil {
+			if account, ok := m.ircAccount(); ok {
+				err = connect(account)
+			} else {
+				err = errors.New("Twitch IRC отклонил гостевой вход, доступная авторизация Twitch отсутствует")
+			}
+		}
 		if ctx.Err() != nil {
 			return
 		}
@@ -165,25 +130,18 @@ func (m *Manager) recordChat(ctx context.Context, rec Record, ch Channel) {
 			// This is a Twitch maintenance instruction, not an authentication
 			// failure. Rejoin promptly, without incrementing exponential backoff.
 			connectionFailures = 0
-			m.setChatArchiveStatus(ch.ID, rec.ID, "retrying", err)
+			m.setChatArchiveStatus(ch.ID, rec.ID, "retrying", "", err)
 			if !sleepContext(ctx, time.Second) {
 				return
 			}
 			continue
-		}
-		if errors.Is(err, errTwitchIRCAuth) {
-			// IRC can reject a token between scheduled EventSub validations.
-			// Refresh it now; the next connection uses the rotated credentials.
-			if refreshErr := m.eventsub.refresh(ctx, creds); refreshErr != nil {
-				m.logEvent("warning", "Чат %s: переподключите EventSub, если OAuth не восстановится: %s", ch.Name, shortError(refreshErr))
-			}
 		}
 		if time.Since(connectedAt) >= time.Minute {
 			connectionFailures = 0
 		}
 		connectionFailures++
 		delay := chatRetryDelay(connectionFailures)
-		m.setChatArchiveStatus(ch.ID, rec.ID, "retrying", err)
+		m.setChatArchiveStatus(ch.ID, rec.ID, "retrying", "", err)
 		if connectionFailures == 1 || connectionFailures%6 == 0 {
 			m.logEvent("warning", "Чат %s: соединение прервано (%s); повтор через %s", ch.Name, shortError(err), delay)
 		}
@@ -209,6 +167,9 @@ func twitchIRCJoined(line, slug string) bool {
 }
 
 func twitchIRCAuthRejected(line string) bool {
+	if twitchIRCCommand(line) != "NOTICE" {
+		return false
+	}
 	text := strings.ToLower(line)
 	return strings.Contains(text, "login authentication failed") || strings.Contains(text, "improperly formatted auth")
 }
@@ -228,11 +189,7 @@ func twitchIRCCommand(line string) string {
 	return strings.ToUpper(fields[i])
 }
 
-func (m *Manager) readIRCChat(ctx context.Context, creds eventSubToken, slug string, started time.Time, file *os.File, dedup map[string]bool, onReady, onMessage func()) error {
-	ws, err := wsclient.Dial(ctx, twitchIRCURL, nil)
-	if err != nil {
-		return err
-	}
+func readIRCChat(ctx context.Context, ws ircSocket, login ircLogin, slug string, started time.Time, file *os.File, dedup map[string]bool, onReady, onMessage func()) error {
 	defer ws.Close()
 	closeDone := make(chan struct{})
 	go func() {
@@ -272,12 +229,12 @@ func (m *Manager) readIRCChat(ctx context.Context, creds eventSubToken, slug str
 		}
 	}()
 	defer close(heartbeatDone)
-	for _, cmd := range []string{
-		"CAP REQ :twitch.tv/tags twitch.tv/commands\r\n",
-		"PASS oauth:" + creds.Access + "\r\n",
-		"NICK " + strings.ToLower(creds.User) + "\r\n",
-		"JOIN #" + slug + "\r\n",
-	} {
+	commands := []string{"CAP REQ :twitch.tv/tags twitch.tv/commands\r\n"}
+	if login.access != "" {
+		commands = append(commands, "PASS oauth:"+login.access+"\r\n")
+	}
+	commands = append(commands, "NICK "+login.nick+"\r\n", "JOIN #"+slug+"\r\n")
+	for _, cmd := range commands {
 		if err := ws.WriteText(cmd); err != nil {
 			return err
 		}
@@ -308,8 +265,8 @@ func (m *Manager) readIRCChat(ctx context.Context, creds eventSubToken, slug str
 				_ = ws.WriteText(strings.Replace(line, "PING ", "PONG ", 1) + "\r\n")
 				continue
 			}
-			if twitchIRCAuthRejected(line) {
-				return fmt.Errorf("%w: проверь разрешение chat:read и OAuth", errTwitchIRCAuth)
+			if !joined && twitchIRCAuthRejected(line) {
+				return errTwitchIRCAuth
 			}
 			if twitchIRCCommand(line) == "RECONNECT" {
 				return errTwitchIRCReconnect
@@ -360,8 +317,4 @@ func (m *Manager) readIRCChat(ctx context.Context, creds eventSubToken, slug str
 		}
 	}
 	return ctx.Err()
-}
-
-func writeEventSubPrivate(path string, contents []byte) error {
-	return privatefile.Write(path, contents)
 }

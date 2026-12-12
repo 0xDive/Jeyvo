@@ -10,6 +10,7 @@ import (
 // Status is ephemeral; the JSONL file remains the source of archived data.
 type ChatArchiveStatus struct {
 	State         string    `json:"state"`
+	Mode          string    `json:"mode,omitempty"`
 	RecordID      string    `json:"recording_id,omitempty"`
 	LastConnected time.Time `json:"last_connected,omitempty"`
 	LastMessage   time.Time `json:"last_message,omitempty"`
@@ -17,7 +18,7 @@ type ChatArchiveStatus struct {
 	LastError     string    `json:"last_error,omitempty"`
 }
 
-func (m *Manager) setChatArchiveStatus(channelID, recordID, state string, cause error) {
+func (m *Manager) setChatArchiveStatus(channelID, recordID, state, mode string, cause error) {
 	if channelID == "" {
 		return
 	}
@@ -37,6 +38,7 @@ func (m *Manager) setChatArchiveStatus(channelID, recordID, state string, cause 
 		previous.Reconnects++
 	}
 	previous.State = state
+	previous.Mode = mode
 	if cause != nil {
 		previous.LastError = shortError(cause)
 	} else if state == "connected" || state == "disabled" {

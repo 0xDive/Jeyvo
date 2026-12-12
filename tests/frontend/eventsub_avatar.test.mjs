@@ -24,6 +24,9 @@ test('EventSub UI differentiates OAuth and actual websocket subscriptions', () =
   state=v({connected:true,connection_state:'error',error:'HTTP 401'});
   assert.equal(state.label,'Нет соединения');
   assert.match(state.explanation,/HTTP 401/);
+  const retry=v({connected:true,connection_state:'error',auth_state:'restored',error:'обновление EventSub OAuth: HTTP 400 (повторим позже)'});
+  assert.equal(retry.oauth,'Не удалось обновить токен');
+  assert.match(retry.explanation,/Гостевой вход/);
   assert.equal(v({connected:true,auth_state:'validated',connection_state:'error',error:'Twitch отклонил refresh token; требуется повторная авторизация'}).oauth,'Требуется повторный вход');
   assert.equal(v({connected:false,connection_state:'disconnected'}).label,'EventSub отключён');
   assert.equal(v({connected:false,last_connected:'0001-01-01T00:00:00Z'}).lastConnected,'Ещё не было');
