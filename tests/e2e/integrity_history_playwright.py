@@ -69,7 +69,9 @@ def run():
    assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+2'),f'integrity overflow at {width}'
    page.screenshot(path=str(OUT/f'Jeyvo_441_integrity_{width}.png'),full_page=False)
    assert page.locator('[data-verify-integrity="r1"]').is_enabled(), 'seek-verified recordings can be queued for verification'
-   assert page.locator('[data-verify-integrity="r2"]').is_disabled(), 'missing originals are not automatically verified'
+   assert page.locator('[data-verify-integrity="r2"]').count()==0, 'missing originals cannot be queued for verification'
+   assert page.locator('[data-remove-integrity="r2"]').is_enabled(), 'missing originals offer removal review'
+   assert page.locator('[data-remove-integrity="r1"]').count()==0, 'available recordings retain verification'
    assert page.locator('.jv-next-quality').is_hidden(), 'obsolete diagnostic map must stay hidden'
    assert not errors,(width,errors)
    print(f'PASS {width}x{height}: integrity advanced view, statuses, responsive layout and safe text')

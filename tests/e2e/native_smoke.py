@@ -236,6 +236,27 @@ def check_missing_record(page, history_file, video):
     assert confirm.inner_text() == "Удалить из базы"
     page.keyboard.press("Escape")
     assert history_file.exists()
+
+    # The integrity table must open the same review without queuing a
+    # verification job or silently removing the record on cancellation.
+    requests = []
+    def track_mutations(request):
+        if request.method != "GET" and "/api/recordings/missing" in request.url:
+            requests.append(request.url)
+
+    page.on("request", track_mutations)
+    page.locator('#appSidebar [data-view="integrity"]').click()
+    page.locator("#integrityAdvanced summary").first.click()
+    page.locator('[data-remove-integrity="missing"]').click(timeout=5000)
+    confirm.wait_for(timeout=5000)
+    assert confirm.inner_text() == "Удалить из базы"
+    dialog.locator("#cancelDeleteRecord").click()
+    dialog.wait_for(state="hidden")
+    page.locator('#appSidebar [data-view="library"]').click()
+    page.locator(".library-card").wait_for(timeout=5000)
+    page.remove_listener("request", track_mutations)
+    assert history_file.exists() and not requests, requests
+
     page.locator("#libraryViewToggle").click()
     open_delete(page.locator("#historyRows"))
     with page.expect_request(lambda r: r.method == "DELETE") as deletion:
