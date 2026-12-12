@@ -177,10 +177,10 @@ func (m *Manager) deliverNotifications(ctx context.Context) {
 		}
 		settings := m.store.read().Settings
 		err = sendTelegram(ctx, m.client, settings, j.Body)
-		if ctx.Err() != nil {
-			return
-		}
 		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
 			delay := time.Duration(1<<minInt(j.Attempts, 8)) * time.Second
 			if delay > 5*time.Minute {
 				delay = 5 * time.Minute
@@ -226,7 +226,12 @@ func (m *Manager) flushNotificationsOnShutdown(timeout time.Duration) {
 	}
 	for _, j := range m.queue.List() {
 		if j.Kind == jobs.Notify && j.State == jobs.Running {
-			_ = m.queue.Requeue(j.ID)
+			// Requeue is for manual retries and rejects active leases. The
+			// delivery worker has stopped, so release its interrupted claim.
+			if err := m.queue.Retry(j.ID, context.Canceled, 0, 0); err != nil {
+				m.logEvent("error", "Очередь Telegram не записана: %v", err)
+				return
+			}
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
