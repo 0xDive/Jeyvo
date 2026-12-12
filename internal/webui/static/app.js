@@ -975,46 +975,99 @@ for (const channelContainer of [$('channelRows'), $('channelCards')]) channelCon
     await refresh();
   } catch (err) { toast(err.message, true); } finally { btn.disabled = false; }
 });
-let pendingDeleteRecordId = null;
+let pendingDeleteRecord;
+const deleteFileNotices = {
+  missing: 'Видеофайл не найден.',
+  partial: 'Часть файлов записи отсутствует.',
+  offline: 'Папка архива недоступна. Если диск отключён временно, нажмите «Отмена».',
+  unavailable: 'Не удалось проверить файлы записи. Проверьте путь и права доступа.'
+};
 function updateDeleteRecordMode() {
-  const disk = document.querySelector('input[name="deleteMode"]:checked')?.value === 'disk';
-  $('deleteDiskConfirmRow').hidden = !disk;
-  if (!disk) $('deleteDiskConfirmed').checked = false;
-  $('confirmDeleteRecord').disabled = disk && !$('deleteDiskConfirmed').checked;
-  $('confirmDeleteRecord').textContent = disk ? 'Удалить навсегда' : document.querySelector('input[name="deleteMode"]:checked')?.value === 'trash' ? 'Переместить в корзину' : 'Убрать из списка';
+  const mode = $('deleteRecordForm').elements.deleteMode.value;
+  $('deleteDiskConfirmRow').hidden = mode !== 'disk';
+  if (mode !== 'disk') $('deleteDiskConfirmed').checked = false;
+  $('confirmDeleteRecord').disabled = mode === 'disk' && !$('deleteDiskConfirmed').checked;
+  $('confirmDeleteRecord').textContent = {
+    disk: 'Удалить навсегда', trash: 'Переместить в корзину', history: 'Удалить из базы'
+  }[mode];
 }
-function openDeleteRecord(id) {
-  const source = archivePage ? archivePage.records : appState?.recordings || [];
-  const rec = source.find(item => item.id === id);
-  if (!rec) { toast('Запись не найдена', true); return; }
-  pendingDeleteRecordId = rec.id;
-  $('deleteRecordTitle').textContent = [rec.name, rec.title].filter(Boolean).join(' · ') || 'Запись';
-  document.querySelector('input[name="deleteMode"][value="trash"]').checked = true;
-  updateDeleteRecordMode();
+async function refreshDeletedRecord(message) {
+  $('deleteRecordDialog').close();
+  toast(message);
+  await loadArchive();
+  await refresh();
+}
+async function openDeleteRecord(id) {
+  if (!id || pendingDeleteRecord) return;
+  document.querySelectorAll('.jv-record-menu[open]').forEach(menu => menu.open = false);
+  const request = {url: '/api/recordings/' + encodeURIComponent(id), controller: new AbortController(), ready: false};
+  pendingDeleteRecord = request;
+  const notice = $('deleteRecordNotice');
+  $('deleteRecordHeading').textContent = 'Удалить запись';
+  $('deleteRecordTitle').textContent = '';
+  $('deleteRecordOptions').hidden = true;
+  $('deleteRecordOptions').disabled = false;
+  $('deleteRecordError').hidden = true;
+  $('deleteDiskConfirmRow').hidden = true;
+  $('deleteDiskConfirmed').checked = false;
+  $('confirmDeleteRecord').hidden = true;
+  notice.hidden = false;
+  notice.textContent = 'Проверяем файлы…';
   $('deleteRecordDialog').showModal();
+  try {
+    const {record, file_issue} = await api(request.url + '?check_files=1', 'GET', undefined, request.controller.signal);
+    if (pendingDeleteRecord !== request || !$('deleteRecordDialog').open) return;
+    $('deleteRecordTitle').textContent = [record.name, record.title].filter(Boolean).join(' · ') || 'Запись';
+    $('deleteRecordOptions').hidden = Boolean(file_issue);
+    notice.hidden = !file_issue;
+    if (file_issue) {
+      $('deleteRecordHeading').textContent = 'Удалить из медиатеки?';
+      notice.textContent = (deleteFileNotices[file_issue] || deleteFileNotices.unavailable) +
+        ' Из базы будет удалена только карточка. Файлы на диске не изменятся.';
+    }
+    $('deleteRecordForm').elements.deleteMode.value = file_issue ? 'history' : 'trash';
+    request.ready = true;
+    updateDeleteRecordMode();
+    $('confirmDeleteRecord').hidden = false;
+  } catch (error) {
+    if (request.controller.signal.aborted) return;
+    if (error.status === 404) return refreshDeletedRecord('Карточка уже удалена из медиатеки');
+    $('deleteRecordDialog').close();
+    toast(error.message, true);
+  }
 }
-function closeDeleteRecord() { $('deleteRecordDialog').close(); pendingDeleteRecordId = null; }
-document.querySelectorAll('input[name="deleteMode"]').forEach(input => input.addEventListener('change',updateDeleteRecordMode));
-$('deleteDiskConfirmed').addEventListener('change',updateDeleteRecordMode);
-$('closeDeleteRecord').addEventListener('click',closeDeleteRecord);
-$('cancelDeleteRecord').addEventListener('click',closeDeleteRecord);
-$('deleteRecordDialog').addEventListener('close',() => {pendingDeleteRecordId = null;});
+function closeDeleteRecord() { $('deleteRecordDialog').close(); }
+$('deleteRecordOptions').addEventListener('change', updateDeleteRecordMode);
+$('deleteDiskConfirmed').addEventListener('change', updateDeleteRecordMode);
+$('closeDeleteRecord').addEventListener('click', closeDeleteRecord);
+$('cancelDeleteRecord').addEventListener('click', closeDeleteRecord);
+$('deleteRecordDialog').addEventListener('close', () => {
+  pendingDeleteRecord?.controller.abort();
+  pendingDeleteRecord = null;
+});
 $('deleteRecordForm').addEventListener('submit', async event => {
   event.preventDefault();
-  if (!pendingDeleteRecordId) return;
-  const mode = document.querySelector('input[name="deleteMode"]:checked')?.value || 'history';
+  const request = pendingDeleteRecord;
+  if (!request?.ready) return;
+  const mode = $('deleteRecordForm').elements.deleteMode.value;
   if (mode === 'disk' && !$('deleteDiskConfirmed').checked) return;
-  const id = pendingDeleteRecordId;
-  const btn=$('confirmDeleteRecord'); btn.disabled=true;
+  request.ready = false;
+  $('deleteRecordError').hidden = true;
+  $('deleteRecordOptions').disabled = true;
+  $('confirmDeleteRecord').disabled = true;
   try {
-    const result=await api('/api/recordings/'+encodeURIComponent(id),'DELETE',{mode});
-    closeDeleteRecord();
-    toast(result.message || 'Запись удалена');
-    archivePage = null;
-    await refresh();
-    await loadArchive(true);
-  } catch(err) {toast(err.message,true);}
-  finally {btn.disabled=false;}
+    const result = await api(request.url, 'DELETE', {mode});
+    if (request !== pendingDeleteRecord) return loadArchive();
+    await refreshDeletedRecord(result.message || 'Запись удалена');
+  } catch (error) {
+    if (request !== pendingDeleteRecord) return;
+    if (error.status === 404) return refreshDeletedRecord('Карточка уже удалена из медиатеки');
+    request.ready = true;
+    $('deleteRecordOptions').disabled = false;
+    updateDeleteRecordMode();
+    $('deleteRecordError').textContent = error.message;
+    $('deleteRecordError').hidden = false;
+  }
 });
 $('historyRows').addEventListener('click', async event => {
   const btn = event.target.closest('button[data-action]'); if (!btn) return;

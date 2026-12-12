@@ -5,6 +5,7 @@ Only a temporary data directory is used. This test intentionally does
 not connect accounts, open real recording folders, or require Twitch access.
 """
 
+import hashlib
 import json
 import os
 import socket
@@ -196,6 +197,45 @@ def check_record_details(page, card, recording):
     page.set_viewport_size({"width": 1366, "height": 850})
 
 
+def check_missing_record(page, history_file, video):
+    dialog = page.locator("#deleteRecordDialog")
+    confirm = dialog.locator("#confirmDeleteRecord")
+
+    def open_delete(container):
+        container.locator(".jv-record-menu summary").click()
+        container.locator('[data-action="delete"]').click()
+        confirm.wait_for(timeout=5000)
+
+    open_delete(page.locator(".library-card"))
+    assert dialog.locator('input[value="trash"]').is_checked()
+    dialog.locator('input[value="disk"]').check()
+    assert confirm.is_disabled()
+    dialog.locator("#cancelDeleteRecord").click()
+    assert history_file.exists() and video.exists()
+    open_delete(page.locator(".library-card"))
+    video.unlink()
+    confirm.click()
+    dialog.locator("#deleteRecordError").wait_for(timeout=5000)
+    assert "Только из базы" in dialog.locator("#deleteRecordError").inner_text()
+    assert history_file.exists()
+    dialog.locator("#cancelDeleteRecord").click()
+    open_delete(page.locator(".library-card"))
+    assert "Видеофайл не найден" in dialog.locator("#deleteRecordNotice").inner_text()
+    assert dialog.locator("#deleteRecordOptions").is_hidden()
+    assert confirm.inner_text() == "Удалить из базы"
+    page.keyboard.press("Escape")
+    assert history_file.exists()
+    page.locator("#libraryViewToggle").click()
+    open_delete(page.locator("#historyRows"))
+    with page.expect_request(lambda r: r.method == "DELETE") as deletion:
+        confirm.click()
+    assert deletion.value.post_data_json == {"mode": "history"}
+    dialog.wait_for(state="hidden")
+    page.locator("#archiveEmpty").wait_for()
+    assert not history_file.exists()
+    page.locator("#libraryGridView").click()
+
+
 def check_archive(page):
     """Use deterministic recordings without reading or writing a user's archive."""
     page.locator("#archiveEmpty").wait_for()
@@ -349,6 +389,14 @@ def main():
     binary = Path(binary).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="jeyvo-e2e-") as temporary:
         data_dir = Path(temporary) / "state"
+        video = Path(temporary) / "recording.mp4"
+        video.write_bytes(b"fixture")
+        history_file = data_dir / "history" / (hashlib.sha256(b"missing").hexdigest() + ".json")
+        history_file.parent.mkdir(parents=True)
+        history_file.write_text(json.dumps({
+            "id": "missing", "name": "demo", "title": "Missing video", "status": "done",
+            "recordings_root": str(video.parent), "files": [{"path": str(video)}],
+        }), encoding="utf-8")
         job_file = data_dir / "jobs" / "orphan.json"
         job_file.parent.mkdir(parents=True)
         job_file.write_text(json.dumps({
@@ -391,6 +439,7 @@ def main():
                     page.locator("#appSidebar .brand-name").click()
                     page.locator("#view-library").wait_for()
                     page.locator("#sidebarToggle").click()
+                    check_missing_record(page, history_file, video)
                     check_archive(page)
                     page.set_viewport_size({"width": 1366, "height": 850})
                     check_orphan_job(page, job_file)

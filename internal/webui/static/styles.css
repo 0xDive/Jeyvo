@@ -401,6 +401,10 @@ select {appearance:auto;}
 .delete-record-action{color:var(--danger);padding-left:12px}
 .delete-record-action:disabled{opacity:.4;text-decoration:none;cursor:not-allowed}
 .delete-dialog{width:min(535px,calc(100vw - 24px));}
+#deleteRecordNotice{color:var(--text);font-size:14px;line-height:1.55}
+#deleteRecordError{color:var(--danger);font-size:13px;margin-top:12px;overflow-wrap:anywhere}
+#deleteRecordTitle{overflow-wrap:anywhere}
+.delete-dialog .dialog-actions{flex-wrap:wrap}
 .delete-options{border:0;padding:0;margin:0;display:grid;gap:9px}
 .delete-option{display:flex;gap:13px;align-items:flex-start;border:1px solid var(--line);border-radius:7px;padding:14px;cursor:pointer;background:var(--panel)}
 .delete-option:has(input:checked){border-color:var(--accent);background:var(--panel2)}

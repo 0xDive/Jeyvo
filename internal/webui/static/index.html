@@ -1054,13 +1054,15 @@
   <dialog id="deleteRecordDialog" class="channel-dialog delete-dialog" aria-labelledby="deleteRecordHeading">
     <form id="deleteRecordForm" class="dialog-body">
       <div class="dialog-heading"><div><h2 id="deleteRecordHeading">Удалить запись</h2><p id="deleteRecordTitle">Выбранная трансляция</p></div><button class="icon-button" type="button" id="closeDeleteRecord" aria-label="Закрыть">×</button></div>
-      <fieldset class="delete-options" aria-label="Способ удаления">
-        <label class="delete-option"><input type="radio" name="deleteMode" value="history" checked><span><strong>Только из списка</strong><small>Скрыть запись из медиатеки. Видеофайлы останутся на компьютере.</small></span></label>
+      <p class="field-note" id="deleteRecordNotice" role="status" hidden></p>
+      <fieldset class="delete-options" id="deleteRecordOptions" aria-label="Способ удаления">
+        <label class="delete-option"><input type="radio" name="deleteMode" value="history" checked><span><strong>Только из базы</strong><small>Удалить карточку из медиатеки без корзины. Файлы останутся на диске.</small></span></label>
         <label class="delete-option"><input type="radio" name="deleteMode" value="trash"><span><strong>В корзину</strong><small>Убрать из списка и переместить файлы в корзину Jeyvo. Запись можно восстановить.</small></span></label>
         <label class="delete-option"><input type="radio" name="deleteMode" value="disk"><span><strong>Безвозвратно</strong><small>Удалить файлы без корзины. Используйте только при необходимости.</small></span></label>
       </fieldset>
       <label id="deleteDiskConfirmRow" class="checkbox-label delete-disk-confirm" hidden><input type="checkbox" id="deleteDiskConfirmed"><span>Понимаю, что файлы нельзя будет восстановить из Jeyvo</span></label>
-      <div class="dialog-actions"><button type="button" class="button secondary" id="cancelDeleteRecord">Отмена</button><button class="button danger-button" type="submit" id="confirmDeleteRecord">Убрать из списка</button></div>
+      <p class="field-note" id="deleteRecordError" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="cancelDeleteRecord">Отмена</button><button class="button danger-button" type="submit" id="confirmDeleteRecord">Удалить из базы</button></div>
     </form>
   </dialog>
   <dialog id="recordDetailDialog" class="record-detail-dialog" aria-labelledby="recordDetailTitle" aria-modal="true">
