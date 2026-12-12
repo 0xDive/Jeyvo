@@ -157,8 +157,17 @@ func TestAppImageUpdaterWaitsAndKeepsPreviousBinary(t *testing.T) {
 	if err != nil || string(got) != string(newBytes) {
 		t.Fatal("updated binary was not placed")
 	}
-	time.Sleep(200 * time.Millisecond)
-	if b, err := os.ReadFile(result); err != nil || string(b) != "updated" {
-		t.Fatalf("restart failed: %q %v", b, err)
+	// The helper starts the replacement with nohup in the background.
+	// Its exit does not guarantee that the marker has been written yet.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		b, err := os.ReadFile(result)
+		if err == nil && string(b) == "updated" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("restart failed: %q %v", b, err)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
