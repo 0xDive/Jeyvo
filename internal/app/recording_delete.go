@@ -22,9 +22,11 @@ type deletionMove struct {
 	Staged string `json:"staged"`
 }
 type deletionJournal struct {
-	RecordID string         `json:"record_id"`
-	Root     string         `json:"root"`
-	Moves    []deletionMove `json:"moves"`
+	Detached  bool
+	Committed bool
+	RecordID  string         `json:"record_id"`
+	Root      string         `json:"root"`
+	Moves     []deletionMove `json:"moves"`
 }
 
 func (s *Store) removeRecord(id string) error {
@@ -91,61 +93,97 @@ func recordingFileIssue(rec Record, settings Settings) string {
 	}
 }
 
-func (a *API) deleteRecording(id, mode string) (string, error) {
-	if mode == "trash" {
-		return a.trashRecording(id)
-	}
+func (a *API) deleteRecording(id, mode, token string) (string, error) {
 	a.store.actionsMu.Lock()
 	defer a.store.actionsMu.Unlock()
-	if id == "" || strings.ContainsAny(id, "/\\\x00") {
+	state := a.store.read()
+	rec, ok := findRecordByID(state.Recordings, id)
+	if !ok || id == "" || strings.ContainsAny(id, "/\\\x00") {
 		return "", os.ErrNotExist
 	}
-	var rec *Record
-	state := a.store.read()
-	for i := range state.Recordings {
-		if state.Recordings[i].ID == id {
-			rec = &state.Recordings[i]
-			break
+	if err := a.mayRemoveRecord(rec); err != nil {
+		return "", err
+	}
+	var err error
+	var msg string
+	if mode == "history" && token == "" {
+		// Backwards-compatible, explicit metadata-only request.
+		msg = "Карточка удалена из медиатеки. Файлы не изменены"
+		err = a.store.removeRecord(id)
+	} else {
+		plan, e := a.recordRemoval(state, rec)
+		if e != nil {
+			return "", e
+		}
+		files, e := plan.paths()
+		if e != nil {
+			return "", e
+		}
+		if token == "" {
+			// Old clients never displayed a preview of discovered fragments.
+			if len(rec.Files) == 0 {
+				return "", staleRemoval
+			}
+			legacy, e := removableRecordFiles(rec, plan.Root)
+			if e != nil {
+				return "", fmt.Errorf("Файлы недоступны: %w", e)
+			}
+			known := map[string]bool{}
+			for _, file := range legacy {
+				known[file] = true
+			}
+			for _, file := range files {
+				if !known[file] && filepath.Base(filepath.Dir(file)) != ".recovery" {
+					return "", staleRemoval
+				}
+			}
+		} else if token != plan.Token {
+			return "", staleRemoval
+		}
+		switch mode {
+		case "history":
+			if len(files) != 0 {
+				return "", staleRemoval
+			}
+			msg = "Карточка удалена. Файлов на диске не найдено"
+			err = a.store.removeRecord(id)
+		case "trash":
+			if len(files) == 0 {
+				return "", staleRemoval
+			}
+			msg, err = a.trashRecordingLocked(&rec, plan.Root, files)
+		case "disk":
+			if len(files) == 0 {
+				return "", staleRemoval
+			}
+			msg, err = a.deleteFilesLocked(plan.Root, id, files, false, func() error { return a.store.removeRecord(id) })
+		default:
+			return "", errors.New("Недопустимый способ удаления")
 		}
 	}
-	if rec == nil {
-		return "", os.ErrNotExist
+	if err == nil {
+		if e := a.removeFinishedJobs(id); e != nil {
+			msg += ". Не удалось очистить историю задач, обновите «Обработку»"
+		}
 	}
-	if rec.Status == "recording" || rec.Status == "finalizing" {
-		return "", errors.New("Нельзя удалить запись во время захвата или обработки")
+	return msg, err
+}
+
+func (a *API) removeFinishedJobs(id string) error {
+	if a.manager == nil || a.manager.queue == nil {
+		return nil
 	}
-	if a.manager != nil && a.manager.queue != nil {
-		for _, j := range a.manager.queue.List() {
-			if j.RecordID == id && (j.Kind == jobs.Finalize || j.Kind == jobs.Repair || j.Kind == jobs.PrepareSources || j.Kind == jobs.Verify || j.Kind == jobs.Transcode) && (j.State == jobs.Pending || j.State == jobs.Paused || j.State == jobs.Running || j.State == jobs.Cancelling) {
-				return "", errors.New("Запись ожидает обработки. Сначала отмените задачу в очереди")
+	for _, job := range a.manager.queue.List() {
+		if job.RecordID == id && jobs.IsMedia(job.Kind) && (job.State == jobs.Done || job.State == jobs.Failed) {
+			if err := a.manager.queue.RemoveFinished(job); err != nil {
+				return err
 			}
 		}
 	}
-	if mode == "history" {
-		return "Карточка удалена из медиатеки. Файлы не изменены", a.store.removeRecord(id)
-	}
-	if mode != "disk" {
-		return "", errors.New("Недопустимый способ удаления")
-	}
-	if len(rec.Files) == 0 {
-		return "", errors.New("У записи нет файлов. Используйте удаление только из списка")
-	}
-	root := rootForRecord(*rec, state.Settings)
-	if root == "" {
-		return "", errors.New("Не задана папка записей")
-	}
-	root, err := filepath.Abs(root)
-	if err != nil {
-		return "", err
-	}
-	if _, err := filepath.EvalSymlinks(root); err != nil {
-		return "", fmt.Errorf("Папка записей недоступна: %w", err)
-	}
-	files, err := removableRecordFiles(*rec, root)
-	if err != nil {
-		return "", fmt.Errorf("Небезопасный или недоступный файл записи: %w", err)
-	}
+	return nil
+}
 
+func (a *API) deleteFilesLocked(root, id string, files []string, detached bool, commit func() error) (string, error) {
 	var random [12]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return "", err
@@ -154,7 +192,10 @@ func (a *API) deleteRecording(id, mode string) (string, error) {
 	if err := os.MkdirAll(stagingDir, 0700); err != nil {
 		return "", err
 	}
-	journal := deletionJournal{RecordID: id, Root: root}
+	if !safeStorageParents(root, filepath.Join(stagingDir, "entry")) {
+		return "", errors.New("Небезопасный путь временной папки")
+	}
+	journal := deletionJournal{RecordID: id, Root: root, Detached: detached}
 	for i, file := range files {
 		journal.Moves = append(journal.Moves, deletionMove{From: file, Staged: filepath.Join(stagingDir, fmt.Sprintf("%03d%s", i, filepath.Ext(file)))})
 	}
@@ -180,7 +221,16 @@ func (a *API) deleteRecording(id, mode string) (string, error) {
 			return "", fmt.Errorf("Не удалось подготовить удаление: %w", err)
 		}
 	}
-	if err := a.store.removeRecord(id); err != nil {
+	if detached {
+		journal.Committed = true
+		content, err = json.Marshal(journal)
+		if err == nil {
+			err = atomicfile.Write(journalPath, content, 0600)
+		}
+	} else {
+		err = commit()
+	}
+	if err != nil {
 		if rollbackErr := rollbackDeletion(journal); rollbackErr != nil {
 			return "", fmt.Errorf("История не сохранена: %v; ошибка отката: %w (журнал сохранён)", err, rollbackErr)
 		}
@@ -189,9 +239,12 @@ func (a *API) deleteRecording(id, mode string) (string, error) {
 	}
 	if err := finishDeletion(journal); err != nil {
 		// On restart the journal is retried. Do not pretend physical deletion finished.
-		return "Запись удалена из истории; окончательная очистка файлов будет повторена при запуске", nil
+		return "Окончательная очистка файлов будет повторена при запуске", nil
 	}
 	_ = os.Remove(journalPath)
+	if detached {
+		return "Файлы удалены", nil
+	}
 	return "Запись и файлы удалены", nil
 }
 
@@ -268,6 +321,12 @@ func validateDeletePath(path, root string) (string, error) {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext != ".mp4" && ext != ".mov" && ext != ".ts" && ext != ".json" && ext != ".jsonl" {
 		return "", errors.New("неподдерживаемое расширение")
+	}
+	return validateRegularPath(path, root)
+}
+func validateRegularPath(path, root string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", errors.New("ожидался абсолютный путь")
 	}
 	absolute, err := filepath.Abs(path)
 	if err != nil {
@@ -348,6 +407,7 @@ func finishDeletion(j deletionJournal) error {
 		}
 	}
 	cleanupDeletionDirs(j)
+	cleanupBundleDirs(j.Root, j.Moves)
 	return nil
 }
 func (s *Store) recoverDeletions() error {
@@ -380,7 +440,7 @@ func (s *Store) recoverDeletions() error {
 		if len(j.Moves) == 0 || j.RecordID == "" {
 			return errors.New("invalid deletion journal")
 		}
-		if present[j.RecordID] {
+		if (j.Detached && !j.Committed) || (!j.Detached && present[j.RecordID]) {
 			if err := rollbackDeletion(j); err != nil {
 				return err
 			}

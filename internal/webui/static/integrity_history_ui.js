@@ -32,7 +32,7 @@
        <td><span class="jv-health-status jv-health-${tone}">${esc(label)}</span><p class="jv-record-health-secondary">${esc(row.note||'')}</p></td>
        <td class="date-primary">${esc(showDate(row.checked_at))}</td>
        <td class="date-primary">${bytes(row.bytes)}${Number(row.source_count)>0?`<div class="jv-record-health-secondary">Исходных частей: ${Number(row.source_count)}</div>`:''}</td>
-       <td><div class="jv-record-health-actions"><button type="button" class="button secondary" data-open-integrity="${esc(row.id)}">Подробнее</button><button type="button" class="button secondary" data-verify-integrity="${esc(row.id)}" ${isActive||removable?'disabled':''}>Проверить</button></div></td></tr>`;
+       <td><div class="jv-record-health-actions"><button type="button" class="button secondary" data-open-integrity="${esc(row.id)}">Подробнее</button>${removable?`<button type="button" class="button secondary" data-remove-integrity="${esc(row.id)}">Убрать запись…</button>`:`<button type="button" class="button secondary" data-verify-integrity="${esc(row.id)}" ${isActive?'disabled':''}>Проверить</button>`}</div></td></tr>`;
     }).join('') || '<tr><td colspan="5" class="empty">Записи по выбранным условиям не найдены</td></tr>';
     const total=Number(data.total)||0, limit=Number(data.limit)||50;
     el('integrityPage').textContent=total?`${pageOffset+1}–${Math.min(total,pageOffset+limit)} из ${total}`:'Нет записей';
@@ -67,6 +67,8 @@
   el('integrityRows').addEventListener('click',async event=>{
     const open=event.target.closest('[data-open-integrity]');
     if(open){openRecordDetail(open.dataset.openIntegrity);return;}
+    const remove=event.target.closest('[data-remove-integrity]');
+    if(remove)return openDeleteRecord(remove.dataset.removeIntegrity);
     const button=event.target.closest('[data-verify-integrity]');
     if(!button)return;
     const mode=el('integrityVerifyMode').value;

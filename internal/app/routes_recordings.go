@@ -75,6 +75,11 @@ func (a *API) routeRecordings(w http.ResponseWriter, r *http.Request) bool {
 				result := map[string]any{"record": record}
 				if r.URL.Query().Get("check_files") == "1" {
 					result["file_issue"] = recordingFileIssue(record, state.Settings)
+					if plan, err := a.recordRemoval(state, record); err == nil {
+						result["removal"] = plan
+					} else {
+						result["delete_error"] = err.Error()
+					}
 				}
 				httpapi.WriteJSON(w, 200, result)
 				return true
@@ -139,8 +144,13 @@ func (a *API) routeRecordings(w http.ResponseWriter, r *http.Request) bool {
 			httpapi.WriteError(w, 404, "Запись не найдена")
 			return true
 		}
-		if _, err := a.recordingFile(id); err != nil {
+		file, err := a.recordingFile(id)
+		if err != nil {
 			httpapi.WriteError(w, 404, "Запись не найдена")
+			return true
+		}
+		if info, e := os.Lstat(file); e != nil || !info.Mode().IsRegular() {
+			httpapi.WriteError(w, 409, "Видеофайл недоступен. Проверьте диск или удалите карточку из медиатеки")
 			return true
 		}
 		body, err := httpapi.DecodePatch(r)
@@ -273,19 +283,26 @@ func (a *API) routeRecordings(w http.ResponseWriter, r *http.Request) bool {
 			httpapi.WriteError(w, 400, err.Error())
 			return true
 		}
-		var mode string
+		var mode, token string
+		if raw, ok := body["token"]; ok {
+			if json.Unmarshal(raw, &token) != nil || token == "" {
+				httpapi.WriteError(w, 400, "Неверное подтверждение")
+				return true
+			}
+			delete(body, "token")
+		}
 		if len(body) != 1 || json.Unmarshal(body["mode"], &mode) != nil || (mode != "history" && mode != "disk" && mode != "trash") {
 			httpapi.WriteError(w, 400, "Выберите удаление из списка или с диска")
 			return true
 		}
-		message, err := a.deleteRecording(id, mode)
+		message, err := a.deleteRecording(id, mode, token)
 		if err != nil {
 			// A missing index entry is a 404. A wrapped path error means
 			// the recording still exists and needs an explicit history delete.
 			if err == os.ErrNotExist {
 				httpapi.WriteError(w, 404, "Запись не найдена")
 			} else if errors.Is(err, os.ErrNotExist) {
-				httpapi.WriteError(w, 409, "Файл или папка недоступны. Проверьте диск или выберите «Только из базы»")
+				httpapi.WriteError(w, 409, "Файл или папка недоступны. Проверьте диск и обновите список")
 			} else {
 				httpapi.WriteError(w, 409, err.Error())
 			}
@@ -297,6 +314,11 @@ func (a *API) routeRecordings(w http.ResponseWriter, r *http.Request) bool {
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 		offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 		records, total := a.store.recordsPageFiltered(limit, offset, r.URL.Query().Get("q"), r.URL.Query().Get("status"), r.URL.Query().Get("channel"), r.URL.Query().Get("verified"))
+		for i := range records {
+			if !issueDismissed(records[i]) {
+				records[i].DismissedIssue = ""
+			}
+		}
 		httpapi.WriteJSON(w, 200, map[string]any{"records": records, "total": total, "limit": minInt(200, maxInt(limit, 1)), "offset": maxInt(offset, 0)})
 		return true
 	}

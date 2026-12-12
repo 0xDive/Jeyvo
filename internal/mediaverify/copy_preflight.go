@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/0xDive/jeyvo/internal/ffmpeg"
 	"github.com/0xDive/jeyvo/internal/media"
+	"github.com/0xDive/jeyvo/internal/mediadiag"
 	"github.com/0xDive/jeyvo/internal/monitoring"
 	"github.com/0xDive/jeyvo/internal/platform"
 )
@@ -54,21 +56,28 @@ func CheckCopyCompatibility(ctx context.Context, ffmpegPath string, sources []st
 	var baseline []copyStreamSignature
 	for i, source := range sources {
 		timeout, cancel := context.WithTimeout(ctx, 40*time.Second)
-		out, err := platform.CommandContext(timeout, probe,
+		cmd := platform.CommandContext(timeout, probe,
 			"-v", "error", "-show_data_hash", "sha256",
 			"-show_entries", "stream=codec_type,codec_name,profile,level,width,height,pix_fmt,sample_aspect_ratio,color_range,color_space,color_transfer,color_primaries,sample_rate,channels,channel_layout,extradata_hash",
-			"-of", "json", source).CombinedOutput()
+			"-of", "json", source)
+		// FFprobe may print a valid JSON stream list and a warning to stderr.
+		// Keep them separate so warnings cannot corrupt the stream description.
+		var stderr mediadiag.Tail
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
+		expired := timeout.Err()
 		cancel()
 		if err != nil {
-			// Output() loses FFprobe's stderr, turning a useful explanation
-			// (e.g. a missing init/moov or invalid packet) into "exit status 1".
 			// Do not expose the source path or signed URLs in diagnostics.
-			detail := strings.TrimSpace(string(out))
+			if expired != nil {
+				return fmt.Errorf("часть %d: время проверки FFprobe истекло: %w", i+1, expired)
+			}
+			detail := strings.TrimSpace(stderr.String())
 			detail = strings.ReplaceAll(detail, source, "[исходная часть]")
 			detail = strings.ReplaceAll(detail, filepath.Base(source), "[исходная часть]")
 			detail = monitoring.Redact(detail)
 			if detail == "" {
-				detail = "FFprobe не вывел подробностей"
+				detail = copyProbeFailure(source)
 			}
 			return fmt.Errorf("часть %d: FFprobe не определил совместимость потоков: %w: %s", i+1, err, detail)
 		}
@@ -120,4 +129,32 @@ func CheckCopyCompatibility(ctx context.Context, ffmpegPath string, sources []st
 		}
 	}
 	return nil
+}
+
+// A failed process may exit without stderr, especially on truncated fMP4.
+// Read only the box header. Never treat this diagnostic as a repair.
+func copyProbeFailure(path string) string {
+	f, err := os.Open(path)
+	if os.IsNotExist(err) {
+		return "исходная часть отсутствует"
+	}
+	if err != nil {
+		return "исходная часть недоступна для чтения"
+	}
+	defer f.Close()
+	var head [8]byte
+	n, err := f.Read(head[:])
+	if n == 0 {
+		return "нет данных в исходной части"
+	}
+	if n < 8 || err != nil {
+		return "неполный заголовок исходной части"
+	}
+	if strings.EqualFold(filepath.Ext(path), ".mp4") {
+		switch string(head[4:]) {
+		case "moof", "mdat", "styp":
+			return "фрагмент MP4 начинается без заголовка инициализации. Сохраните исходники для восстановления"
+		}
+	}
+	return "FFprobe не распознал потоки. Проверьте исходную часть и установку FFprobe"
 }

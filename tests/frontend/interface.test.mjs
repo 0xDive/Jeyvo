@@ -27,7 +27,7 @@ function contrast(a, b) {
 test('interface styles load after icons, with no extra CDN scripts, and keeps app IDs', () => {
   assert.match(html, /<link rel="stylesheet" href="\/interface\.css">/);
   assert.ok(html.indexOf('/interface.css') > html.indexOf('/sidebar_icons.css'));
-  for (const id of ['appSidebar', 'workspaceThemeToggle', 'workspaceDensityToggle',
+  for (const id of ['appSidebar', 'themeSelect', 'densitySelect',
       'view-channels', 'view-library', 'view-processing', 'view-monitor',
       'view-settings']) {
     assert.ok(html.includes(`id="${id}"`), id);
@@ -62,7 +62,7 @@ test('removed overview leaves no menu, status counters or polling renderer', () 
 });
 
 test('header controls use unified inline SVG, not unrelated unicode glyphs', () => {
-  for (const id of ['mobileNavToggle', 'workspaceDensityToggle', 'workspaceThemeToggle',
+  for (const id of ['mobileNavToggle', 'sidebarToggle',
     'channelViewTable', 'channelViewCards']) {
     const node = html.match(new RegExp(`<button\\b[^>]*id="${id}"[^>]*>[\\s\\S]*?<\\/button>`));
     assert.ok(node, `button ${id}`);

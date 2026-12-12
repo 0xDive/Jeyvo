@@ -14,7 +14,7 @@ test('revoked EventSub authorization shows actionable reconnect prompt',()=>{
  assert.equal(result.label,'Требуется повторный вход');
  assert.equal(result.oauth,'Требуется повторный вход');
  assert.match(result.explanation,/Подключить заново/);
- assert.match(app,/status\.auth_state === 'reauthorization_required' \? 'Подключить заново'/);
+ assert.match(app,/view\.state === 'reauthorization_required'\) \? 'Подключить заново'/);
 });
 test('old OAuth spam is grouped in journal, raw JSONL export remains unmodified',()=>{
  assert.match(html,/id="eventsCollapseEventSub" checked/);

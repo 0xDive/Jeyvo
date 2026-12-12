@@ -88,7 +88,7 @@ func TestEventSubTransientRefreshErrorsRemainRetryable(t *testing.T) {
 }
 
 func TestEventSubQuietRetryLimiter(t *testing.T) {
-	l := eventSubRetryLimiter{}
+	l := retryWarningLimiter{}
 	start := time.Date(2026, 10, 22, 10, 0, 0, 0, time.UTC)
 	if yes, _ := l.changed(start, "network down"); !yes {
 		t.Fatal("first error not emitted")

@@ -97,13 +97,6 @@
 #view-integrity .jv-workspace-optional .table-scroll{max-width:100%;overflow-x:auto}
 
 /* Storage: overview + bounded list + optional maintenance, not 600 rows long. */
-#view-storage .storage-volume{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:16px}
-#view-storage .storage-volume>div{padding:16px;gap:4px}
-#view-storage .storage-volume strong{font-size:22px;font-variant-numeric:tabular-nums}
-#view-storage .storage-meter-block{margin:12px 0 16px}
-#view-storage .storage-table{min-width:720px}
-#view-storage .storage-table td{padding-block:10px}
-#view-storage .storage-table .storage-path{overflow-wrap:anywhere}
 #view-storage .storage-foot{font-size:12px;color:var(--muted);margin-top:8px}
 #view-storage .storage-filters{min-width:0;max-width:100%}
 #view-storage .storage-filters select{min-width:0;max-width:100%}
@@ -405,4 +398,48 @@ body:has(#recordDetailDialog[open]) { overflow: hidden; }
   .record-file { grid-template-columns: minmax(0,1fr); gap: 10px; justify-items: start; }
   #recordDetailDialog .record-detail-diagnostic { grid-template-columns: minmax(0,1fr); }
   #recordDetailDialog .record-marker-form { grid-template-columns: minmax(0,1fr); }
+}
+/* Storage inventory and the shared removal review */
+#view-storage {max-width:1180px;margin-inline:auto}
+#storageRoot,#storageWarnings,#deleteFileRoot,#deleteFileList,#deleteRecordTitle {overflow-wrap:anywhere}
+.disk-summary {padding:18px 0;border-block:1px solid var(--line)}
+.disk-line,.disk-line label {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.disk-line {justify-content:space-between}
+.disk-summary .disk-line {margin-bottom:14px;color:var(--muted)}
+#storageTotal {font-size:22px;margin-right:5px;color:var(--text);font-variant-numeric:tabular-nums}
+.disk-summary .storage-meter {height:7px}
+.disk-summary .storage-legend b {font-weight:550;color:var(--text)}
+#storageScanStatus {margin:14px 0 0}
+#storageWarnings:not(:empty) {color:var(--warn);padding-block:12px}
+.disk-tools {margin:22px 0 12px}
+.disk-tools h2 {margin-right:auto;font-size:17px}
+.disk-tools input,.disk-tools select {max-width:100%;width:auto;min-width:0}
+.disk-batch {color:var(--muted);font-size:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.disk-batch label {cursor:pointer}
+#storageRemove {margin-left:auto}
+#storageRemove:enabled {color:var(--danger)}
+.disk-row {display:grid;grid-template-columns:18px minmax(0,1fr) 92px 144px;align-items:center;gap:14px;padding-block:14px;border-bottom:1px solid var(--line)}
+.disk-row:has(:checked) {background:var(--hover)}
+.disk-row strong,.disk-row small {display:block;overflow-wrap:anywhere}
+.disk-row strong {font-weight:550;font-size:13px}
+.disk-row small {margin-top:5px;color:var(--muted);font-size:12px}
+.disk-row>span {text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.disk-row button {justify-self:end}
+.disk-maintenance {margin:24px 0;padding:16px 0;border-top:1px solid var(--line)}
+.disk-maintenance>summary,#deleteFiles summary {cursor:pointer;font-weight:600}
+.disk-maintenance>section,.disk-maintenance>details,.disk-maintenance>.storage-cleaner {margin-block:14px}
+#deleteRecordDialog {width:min(580px,calc(100vw - 24px));max-height:90dvh;overflow:auto}
+#deleteFiles {padding:12px 0;border-block:1px solid var(--line)}
+#deleteFileRoot {margin:10px 0;color:var(--muted)}
+#deleteFileList {padding:0;margin:0;max-height:24dvh;overflow:auto;list-style:none;font-size:12px}
+#deleteFileList li {padding:6px 0;border-top:1px solid var(--line)}
+#deleteRecordDialog [hidden] {display:none!important}
+@media(max-width:760px){
+  .disk-tools h2 {width:100%}
+  .disk-tools input,.disk-tools select {flex:1 1 140px}
+  .disk-row {grid-template-columns:18px minmax(0,1fr) auto;gap:8px}
+  .disk-row>div {grid-column:2/-1}
+  .disk-row>span {grid-column:2;text-align:left}
+  .disk-row button {white-space:normal}
+  #storageRemove {margin:0}
 }

@@ -9,15 +9,13 @@
   const results = document.getElementById('workspaceCommandResults');
   const close = document.getElementById('workspaceCommandClose');
   const title = document.getElementById('workspacePageName');
-  const toggle = document.getElementById('workspaceThemeToggle');
-  const densityButton = document.getElementById('workspaceDensityToggle');
   const densitySelect = document.getElementById('densitySelect');
   const pages = [...document.querySelectorAll('.nav-link[data-view]')].map(el => ({
     label: el.getAttribute('aria-label') || el.title || el.textContent.trim(),
     target: el,
     keywords: el.dataset?.keywords || ''
   }));
-  if (!dialog || !trigger || !input || !results || !toggle || !title) return;
+  if (!dialog || !trigger || !input || !results || !title) return;
   const open = () => {
     input.value = '';
     populate('');
@@ -122,13 +120,8 @@
       if (closeFromBackdrop && modal.open) modal.close();
     });
   }
-  toggle.addEventListener('click', () => {
-    // All palettes preserve their family when switching between day and night.
-    window.JeyvoAppearance?.toggle?.();
-  });
-  if (densityButton && densitySelect && window.JeyvoDensity) {
+  if (densitySelect && window.JeyvoDensity) {
     window.JeyvoDensity.set(window.JeyvoDensity.current(), false);
-    densityButton.addEventListener('click', () => window.JeyvoDensity.toggle());
     densitySelect.addEventListener('change', () => window.JeyvoDensity.set(densitySelect.value));
   }
 

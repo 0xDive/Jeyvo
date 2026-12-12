@@ -160,6 +160,7 @@ func (m *Manager) runFinalize(ctx context.Context, j jobs.Job) error {
 }
 
 func (m *Manager) deliverNotifications(ctx context.Context) {
+	var warnings retryWarningLimiter
 	for ctx.Err() == nil {
 		j, ok, err := m.queue.Claim(jobs.Notify, time.Minute)
 		if err != nil {
@@ -188,8 +189,14 @@ func (m *Manager) deliverNotifications(ctx context.Context) {
 			if e := m.queue.Retry(j.ID, err, delay, 0); e != nil {
 				m.logEvent("error", "Очередь Telegram не записана: %v", e)
 			}
-			m.logEvent("warning", "Telegram: отправка отложена (%s)", shortError(err))
+			if ok, skipped := warnings.changed(time.Now(), shortError(err)); ok {
+				m.logDiagnostic("warning", "connection", "", "", "telegram_retry", "Telegram: отправка отложена (%s), повтор через %s. Повторных предупреждений пропущено — %d", shortError(err), delay, skipped)
+			}
 			continue
+		}
+		if warnings.lastReason != "" {
+			m.logDiagnostic("info", "connection", "", "", "telegram_recovered", "Telegram: доставка уведомлений возобновлена")
+			warnings.reset()
 		}
 		if err = m.queue.Complete(j.ID); err != nil {
 			m.logEvent("error", "Подтверждение Telegram: %v", err)

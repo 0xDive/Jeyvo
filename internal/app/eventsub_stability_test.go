@@ -49,6 +49,7 @@ func TestEventSubRefreshRecognizesPermanentVsTemporaryErrors(t *testing.T) {
 		body      string
 		permanent bool
 	}{
+		{400, `{"error_description":"Refresh token expired"}`, true},
 		{400, `{"message":"Invalid refresh token"}`, true},
 		{401, `{"message":"Unauthorized"}`, true},
 		{400, `{"error":"invalid_grant"}`, true},
@@ -84,5 +85,32 @@ func TestEventSubRefreshErrorsNeverRevealStoredSecrets(t *testing.T) {
 	err = es.refresh(context.Background(), token)
 	if err == nil || strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), token.Access) {
 		t.Fatalf("secret leaked in OAuth error: %v", err)
+	}
+}
+
+func TestOAuthRetriesBackOffAndWakeOnChange(t *testing.T) {
+	if oauthRetryDelay(1) != 30*time.Second || oauthRetryDelay(3) != 2*time.Minute || oauthRetryDelay(1000) != 15*time.Minute {
+		t.Fatal("unexpected OAuth retry delay")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	es := &eventSubService{}
+	if !es.waitOAuthRetry(ctx, eventSubToken{Access: "old"}, time.Hour) {
+		t.Fatal("reauthorization did not interrupt retry")
+	}
+}
+
+func TestEventSubNotificationAndOAuthWarning(t *testing.T) {
+	frame, err := parseEventSubFrame([]byte(`{"metadata":{"message_type":"notification","message_id":"abc"},"payload":{"subscription":{"type":"stream.online"},"event":{"broadcaster_user_id":"123"}}}`))
+	if err != nil || !frame.isNotification() || frame.Payload.Event.BroadcasterUserID != "123" {
+		t.Fatalf("missed Twitch notification: %v", err)
+	}
+	es := &eventSubService{status: EventSubStatus{Connected: true, Active: true, Subscribed: 2, Expected: 2, Error: "refresh failed"}}
+	if got := es.Status(); got.ConnectionState != "degraded" || got.Subscribed != 2 || !got.Active {
+		t.Fatal(got)
+	}
+	es.status.Error = ""
+	if got := es.Status(); got.ConnectionState != "active" {
+		t.Fatal(got)
 	}
 }

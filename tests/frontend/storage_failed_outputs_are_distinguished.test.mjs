@@ -7,7 +7,7 @@ const ui=readFileSync(new URL('storage_ui.js',p),'utf8');
 test('failed outputs are distinguished from unknown video',()=>{
  assert.match(html,/value="failed_output"/);
  assert.match(ui,/failed_output: 'Неудачная сборка'/);
- assert.match(ui,/Найдено проблем:/);
+ assert.match(ui,/button\('discard','Убрать копию…'\)/);
 });
 test('per-file deletion requires server-side preview and one-time token and user confirmation',()=>{
  assert.match(ui,/data-discard-index/);

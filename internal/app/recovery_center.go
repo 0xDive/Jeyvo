@@ -5,6 +5,7 @@ package app
 // filesystem paths. Repairs are explicit, source-preserving queue jobs.
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +29,7 @@ type RecoverySource struct {
 }
 
 type RecoveryCandidate struct {
+	Dismissed    bool             `json:"dismissed"`
 	ID           string           `json:"id"`
 	Name         string           `json:"name"`
 	Title        string           `json:"title"`
@@ -167,7 +169,7 @@ func recoverySource(part Part, idx int, root string) RecoverySource {
 }
 
 func recoveryCandidate(rec Record, settings Settings, busy bool) RecoveryCandidate {
-	c := RecoveryCandidate{ID: rec.ID, Name: rec.Name, Title: rec.Title, StartedAt: rec.StartedAt,
+	c := RecoveryCandidate{Dismissed: issueDismissed(rec), ID: rec.ID, Name: rec.Name, Title: rec.Title, StartedAt: rec.StartedAt,
 		Status: rec.Status, Verification: rec.Verification.Status, SourceCount: len(rec.SourceFiles), Missing: rec.MissingSegments,
 		State: "blocked", Parts: []RecoverySource{}}
 	if rec.Status == "recording" || rec.Status == "finalizing" || rec.Status == "interrupted" {
@@ -293,6 +295,36 @@ func (a *API) recordingPassport(rec Record) RecordingPassport {
 }
 
 func (a *API) handleRecoveryWorkbench(w http.ResponseWriter, r *http.Request) bool {
+	if r.URL.Path == "/api/recovery/dismiss" && r.Method == http.MethodPost {
+		body, err := httpapi.DecodePatch(r)
+		var id string
+		var dismiss bool
+		if err != nil || len(body) != 2 || json.Unmarshal(body["record_id"], &id) != nil || !validSearchID(id) || json.Unmarshal(body["dismiss"], &dismiss) != nil {
+			httpapi.WriteError(w, 400, "Укажите запись и действие")
+			return true
+		}
+		a.store.actionsMu.Lock()
+		defer a.store.actionsMu.Unlock()
+		rec, ok := findRecordByID(a.store.read().Recordings, id)
+		if !ok {
+			httpapi.WriteError(w, 404, "Запись не найдена")
+			return true
+		}
+		if err := a.mayRemoveRecord(rec); err != nil {
+			httpapi.WriteError(w, 409, err.Error())
+			return true
+		}
+		rec.DismissedIssue = ""
+		if dismiss {
+			rec.DismissedIssue = issueSignature(rec)
+		}
+		if err := a.store.updateRecord(rec); err != nil {
+			httpapi.WriteError(w, 409, err.Error())
+			return true
+		}
+		httpapi.WriteJSON(w, 200, map[string]bool{"ok": true})
+		return true
+	}
 	if r.URL.Path != "/api/recovery/records" && r.URL.Path != "/api/recovery/passport" && r.URL.Path != "/api/recovery/queue" && r.URL.Path != "/api/recovery/prepare" {
 		return false
 	}
@@ -355,7 +387,10 @@ func (a *API) handleRecoveryWorkbench(w http.ResponseWriter, r *http.Request) bo
 		for _, rec := range state.Recordings {
 			// Build only the requested page: checking every full checkpoint
 			// across a very large library would be expensive.
-			if only == "problems" && rec.Status == "done" && rec.Verification.Status == "verified" && !rec.RecoveryPartial && rec.MissingSegments == 0 {
+			if only == "problems" && issueDismissed(rec) {
+				continue
+			}
+			if only == "problems" && rec.Status == "done" && rec.Verification.Status == "verified" && !rec.RecoveryPartial && rec.MissingSegments == 0 && len(rec.RemuxErrors) == 0 && recordingFileIssue(rec, state.Settings) == "" {
 				continue
 			}
 			if total >= offset && len(rows) < limit {
@@ -473,4 +508,26 @@ func (a *API) handleRecoveryWorkbench(w http.ResponseWriter, r *http.Request) bo
 		httpapi.WriteJSON(w, http.StatusAccepted, map[string]any{"queued": true, "record_id": rec.ID, "mode": "copy"})
 	}
 	return true
+}
+
+// Dismissing a warning never rewrites verification results. A new check or
+// a change on disk makes a previously acknowledged issue visible again.
+func issueSignature(rec Record) string {
+	hash := sha256.New()
+	fmt.Fprintln(hash, rec.Status, rec.MissingSegments, rec.RecoveryPartial, rec.Verification.Status, rec.Verification.CheckedAt.UnixNano())
+	for _, parts := range [][]Part{rec.Files, rec.SourceFiles} {
+		for _, p := range parts {
+			fmt.Fprintln(hash, p.Path, p.Bytes)
+			fi, err := os.Lstat(p.Path)
+			if err != nil {
+				fmt.Fprintln(hash, err)
+				continue
+			}
+			fmt.Fprintln(hash, fi.Mode(), fi.Size(), fi.ModTime().UnixNano())
+		}
+	}
+	return fmt.Sprintf("%x", hash.Sum(nil))
+}
+func issueDismissed(rec Record) bool {
+	return rec.DismissedIssue != "" && rec.DismissedIssue == issueSignature(rec)
 }

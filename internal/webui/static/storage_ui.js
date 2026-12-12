@@ -39,6 +39,8 @@
       span.title = `${meterNames[kind]}: ${formatBytes(amount)} (${percent.toFixed(1)}%)`;
       pieces.push(span);
     }
+    el('storageLegend').innerHTML = categories.filter(([,value]) => value > 0).map(([key,value]) =>
+      `<span><i class="${key}"></i>${meterNames[key]} <b>${asText(formatBytes(value))}</b></span>`).join('');
     meter.replaceChildren(...pieces);
     meter.setAttribute('aria-label', total ? categories.filter(([,value]) => Number(value)>0)
       .map(([kind,value]) => `${meterNames[kind]}: ${formatBytes(value)}`).join('; ') : 'Файлов пока нет');
@@ -51,53 +53,86 @@
     el('storageConsent').checked = false;
     el('storageExecute').disabled = true;
   }
-  function render() {
-    if (!inventory) return;
-    const d = inventory;
-    el('storageTotal').textContent = formatBytes(d.total_bytes);
-    el('storageManaged').textContent = formatBytes(d.managed_bytes);
-    el('storageUntracked').textContent = formatBytes(d.untracked_bytes);
-    el('storageRecoverable').textContent = formatBytes(d.recoverable_bytes);
-    el('storageFree').textContent = d.free_available ? formatBytes(d.free_bytes) : 'Нет данных';
-    el('storageVerified').textContent = d.verification_verified ?? 0;
-    el('storageBasic').textContent = d.verification_basic ?? 0;
-    el('storageFailed').textContent = d.verification_failed ?? 0;
-    el('storageUnchecked').textContent = d.verification_unchecked ?? 0;
-    el('storageMeterSummary').textContent = d.files_scanned.toLocaleString('ru-RU') + ' файлов · ' + fmtDate(d.scanned_at);
-    el('storageScanStatus').textContent = `Найдено проблем: ${(d.findings || []).length} · Отсутствуют: ${d.missing_count} · Неверный размер: ${d.mismatch_count}`;
-    renderMeter(d);
-    const warnings = [...(d.warnings || [])];
-    if (d.free_available && Number(d.reserve_bytes)>0 && Number(d.free_bytes)<Number(d.reserve_bytes)) {
-      warnings.unshift('Свободное место ниже заданного резерва. Новые записи могут останавливаться.');
+  const selected = new Set();
+  let page = [];
+  function groupedRows(data) {
+    const groups = new Map();
+    for (const f of data.findings || []) {
+      const key = f.removal_id || f;
+      if (!groups.has(key)) groups.set(key, {first:f, paths:[], size:0});
+      const group = groups.get(key);
+      group.paths.push(f.path);
+      group.size += f.bytes || 0;
     }
-    if (d.trash_bytes) warnings.push('В корзине: ' + formatBytes(d.trash_bytes) + ' (файлы всё ещё занимают место)');
-    if (d.deleting_bytes) warnings.push('Остались промежуточные файлы удаления: ' + formatBytes(d.deleting_bytes));
-    el('storageWarnings').innerHTML = warnings.map(s=>`<p class="storage-disk-warning">${asText(s)}</p>`).join('');
-    const filter = el('storageKind').value;
-    const query = el('storageSearch').value.trim().toLocaleLowerCase();
-    const rows = (d.findings || []).filter(f=>(!filter || f.kind===filter) &&
-      (!query || (f.path + ' ' + f.detail).toLocaleLowerCase().includes(query)));
-    const safeOffset=Math.min(storageOffset,Math.max(0,Math.ceil(rows.length/storagePageSize)-1)*storagePageSize);
-    storageOffset=safeOffset;
-    const page=rows.slice(storageOffset,storageOffset+storagePageSize);
-    el('storagePagePrev').disabled=storageOffset===0;
-    el('storagePageNext').disabled=storageOffset+storagePageSize>=rows.length;
-    el('storagePageLabel').textContent=rows.length?`${storageOffset+1}–${Math.min(rows.length,storageOffset+storagePageSize)} из ${rows.length}`:'Нет находок';
-    el('storageRows').innerHTML = page.length ? page.map(f => {
+    return Array.from(groups.values()).sort((a,b) => b.size-a.size);
+  }
+  function updateSelection() {
+    const available = page.map(row => row.first.removal_id).filter(Boolean);
+    const count = available.filter(id => selected.has(id)).length;
+    el('storageSelectPage').checked = count > 0 && count === available.length;
+    el('storageSelectPage').disabled = !available.length;
+    el('storageSelectPage').indeterminate = count > 0 && count < available.length;
+    el('storageRemove').disabled = !selected.size;
+    el('storageRemove').textContent = selected.size ? 'Проверить и удалить ('+selected.size+')…' : 'Удалить выбранное…';
+  }
+  function render() {
+    const d = inventory;
+    if (!d) return;
+    el('storageRoot').textContent = d.root || '';
+    el('storageTotal').textContent = formatBytes(d.total_bytes);
+    el('storageFree').textContent = d.free_available ? 'Свободно на диске ' + formatBytes(d.free_bytes) : '';
+    renderMeter(d);
+    el('storageScanStatus').textContent = fmtDate(d.scanned_at) + ' · Файлов ' + d.files_scanned +
+      ' · Размер по файлам, с учётом возможных жёстких ссылок';
+    const warnings = [...(d.warnings || [])];
+    if (d.outside_root_records) warnings.push('Записей в других папках — ' + d.outside_root_records);
+    if (d.findings?.length >= 600) warnings.push('Показаны первые 600 файлов. После очистки повторите сканирование.');
+    el('storageWarnings').textContent = warnings.join(' · ');
+    const kind = el('storageKind').value;
+    const query = (el('storageSearch').value || '').trim().toLowerCase();
+    const rows = groupedRows(d).filter(({first:f, paths}) =>
+      (!kind || kind === f.kind || (kind === 'loose' && f.removal_id) ||
+        (kind === 'other' && ['scratch','unsafe'].includes(f.kind))) &&
+      (!query || paths.some(p => p.toLowerCase().includes(query))));
+    if (storageOffset >= rows.length) storageOffset = 0;
+    page = rows.slice(storageOffset,storageOffset+storagePageSize);
+    el('storagePagePrev').disabled = !storageOffset;
+    el('storagePageNext').disabled = storageOffset + page.length >= rows.length;
+    el('storagePageLabel').textContent = rows.length ? `${storageOffset+1}–${storageOffset+page.length} из ${rows.length}` : '';
+    el('storageFoundCount').textContent = 'Групп и файлов — ' + rows.length + ' · ' + formatBytes(rows.reduce((sum,row)=>sum+row.size,0));
+    el('storageRows').innerHTML = page.map(({first:f,paths,size})=>{
       const i = d.findings.indexOf(f);
-      const action = f.record_id && (f.kind==='missing' || f.kind==='size_mismatch') ?
-        `<button type="button" class="button secondary storage-action" data-record-index="${i}">Открыть запись</button>` :
-        f.kind === 'failed_output' && f.can_discard ?
-          `<button type="button" class="button secondary storage-action" data-discard-index="${i}">Убрать копию…</button>` :
-          `<button type="button" class="button secondary storage-action" data-copy-index="${i}">Копировать путь</button>`;
-      return `<tr><td><span class="storage-kind ${asText(f.kind)}">${asText(kinds[f.kind] || f.kind)}</span></td>
-        <td><span class="storage-path">${asText(f.path)}</span></td>
-        <td>${f.bytes ? asText(formatBytes(f.bytes)) : '—'}</td>
-        <td class="cell-secondary">${asText(f.detail)}</td><td class="right">${action}</td></tr>`;
-    }).join('') : '<tr><td colspan="5" class="empty">По выбранному фильтру ничего нет</td></tr>';
-    el('storageFoundCount').textContent = `${rows.length} из ${d.findings.length} находок; большие каталоги могут быть ограничены 600 строками. Объём файлов не равен занятому месту на диске при наличии жёстких ссылок.`;
+      const group = paths.length > 1;
+      const path = group ? f.path.replace(/[\\/][^\\/]+$/, '') : f.path;
+      const description = group ? 'Файлов в группе — ' + paths.length : f.detail;
+      const check = f.removal_id ?
+        `<input type="checkbox" data-select="${i}" aria-label="Выбрать ${asText(path)}" ${selected.has(f.removal_id)?'checked':''}>` : '<span></span>';
+      const button = (action,label) => `<button type="button" class="button secondary" data-${action}-index="${i}">${label}</button>`;
+      const action = f.removal_id ? button('remove','Удалить…') :
+        f.record_id ? button('record',f.kind==='missing'?'Убрать запись…':'Открыть запись') :
+        f.kind==='failed_output' && f.can_discard ? button('discard','Убрать копию…') : button('copy','Копировать путь');
+      return `<article class="disk-row">${check}<div><strong>${asText(path)}</strong>
+        <small>${asText(kinds[f.kind] || f.kind)} · ${asText(description)}</small></div>
+        <span>${size?asText(formatBytes(size)):'—'}</span>${action}</article>`;
+    }).join('') || '<p class="empty">Нет файлов по выбранным условиям</p>';
+    updateSelection();
     el('storageExport').disabled = false;
   }
+  el('storageSelectPage').addEventListener('change', event => {
+    for (const {first:f} of page) if (f.removal_id) {
+      if (event.target.checked) selected.add(f.removal_id); else selected.delete(f.removal_id);
+    }
+    render();
+  });
+  el('storageRows').addEventListener('change', event => {
+    const id = inventory?.findings[event.target.dataset.select]?.removal_id;
+    if (!id) return;
+    if (event.target.checked) selected.add(id); else selected.delete(id);
+    updateSelection();
+  });
+  el('storageRemove').addEventListener('click', () => {
+    if (selected.size) openDeleteRecord(null, {ids:[...selected]});
+  });
   async function refresh() {
     if (isLoading) return;
     isLoading = true;
@@ -106,6 +141,7 @@
     setPlan(null); // Any old preview must be explicitly recomputed.
     try {
       inventory = await api('/api/storage/scan');
+      selected.clear();
       render();
     } catch (err) {
       el('storageScanStatus').textContent = 'Ошибка сканирования';
@@ -142,35 +178,23 @@
       await refresh();
     } catch(err) { toast(err.message, true); }
   }
-  el('storageVerifyBatch').addEventListener('click', async () => {
-    const amount = inventory?.verification_unchecked || 0;
-    if (!amount) { toast('Непроверенных готовых видео нет'); return; }
-    const count = Math.min(amount, 20);
-    const mode = el('storageVerifyMode').value;
-    if (!confirm(`Добавить до ${count} видео в очередь ${mode==='full'?'полной':'быстрой'} проверки?`)) return;
-    const btn = el('storageVerifyBatch');btn.disabled=true;
-    try {
-      const result=await api('/api/storage/verify','POST',{mode,limit:count});
-      toast(`В очередь добавлено: ${result.queued}${result.skipped ? '. Пропущено: '+result.skipped : ''}`);
-      if (result.queued) switchView('processing');
-    } catch(err) { toast(err.message,true); }
-    finally { btn.disabled=false; }
-  });
   el('storageRefresh').addEventListener('click', refresh);
   el('storagePreview').addEventListener('click', preview);
   el('storageExecute').addEventListener('click', execute);
   el('storageConsent').addEventListener('change', () => { el('storageExecute').disabled = !el('storageConsent').checked || !plan; });
-  el('storageSearch').addEventListener('input',()=>{storageOffset=0;render();});
-  el('storageKind').addEventListener('change',()=>{storageOffset=0;render();});
+  el('storageSearch').addEventListener('input',()=>{selected.clear();storageOffset=0;render();});
+  el('storageKind').addEventListener('change',()=>{selected.clear();storageOffset=0;render();});
   el('storagePagePrev').addEventListener('click',()=>{storageOffset=Math.max(0,storageOffset-storagePageSize);render();});
   el('storagePageNext').addEventListener('click',()=>{storageOffset+=storagePageSize;render();});
   el('storageRows').addEventListener('click', async e => {
-    const btn = e.target.closest('button[data-record-index],button[data-copy-index],button[data-discard-index]');
+    const btn = e.target.closest('button[data-remove-index],button[data-record-index],button[data-copy-index],button[data-discard-index]');
     if (!btn || !inventory) return;
-    const idx = Number(btn.dataset.recordIndex ?? btn.dataset.copyIndex ?? btn.dataset.discardIndex);
+    const idx = Number(btn.dataset.removeIndex ?? btn.dataset.recordIndex ?? btn.dataset.copyIndex ?? btn.dataset.discardIndex);
     const finding = inventory.findings[idx];
     if (!finding) return;
+    if (btn.hasAttribute('data-remove-index')) return openDeleteRecord(null,{ids:[finding.removal_id]});
     if (btn.hasAttribute('data-record-index')) {
+      if (finding.kind==='missing') return openDeleteRecord(finding.record_id);
       if (finding.record_id) { switchView('library'); openRecordDetail(finding.record_id).catch(e => toast(e.message, true)); }
       return;
     }

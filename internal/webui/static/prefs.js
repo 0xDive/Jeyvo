@@ -32,13 +32,6 @@
     if (persist) { try { localStorage.setItem('jeyvo.theme', root.dataset.theme); } catch (_) {} }
     const select = document.getElementById?.('themeSelect');
     if (select) select.value = root.dataset.theme;
-    const toggle = document.getElementById?.('workspaceThemeToggle');
-    if (toggle) {
-      const light = root.dataset.theme === 'light' || root.dataset.theme.endsWith('-light') || (root.dataset.theme === 'system' && systemIsLight());
-      toggle.setAttribute('aria-label', `Переключить на ${light ? 'тёмную' : 'светлую'} тему`);
-      toggle.setAttribute('title', `Переключить на ${light ? 'тёмную' : 'светлую'} тему`);
-      toggle.setAttribute('aria-pressed', String(light));
-    }
     window.JeyvoSettingsUI?.syncAppearance?.();
   }
   function toggle() {
@@ -57,13 +50,6 @@
     if (persist) { try { localStorage.setItem(densityKey, next); } catch (_) {} }
     const select = document.getElementById?.('densitySelect');
     if (select) select.value = next;
-    const toggle = document.getElementById?.('workspaceDensityToggle');
-    if (toggle) {
-      const compact = next === 'compact';
-      toggle.setAttribute('aria-pressed', String(compact));
-      toggle.setAttribute('aria-label', compact ? 'Включить обычную плотность' : 'Включить компактную плотность');
-      toggle.setAttribute('title', compact ? 'Обычная плотность' : 'Компактная плотность');
-    }
     window.JeyvoSettingsUI?.syncAppearance?.();
     return next;
   }

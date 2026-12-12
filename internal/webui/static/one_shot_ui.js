@@ -197,6 +197,7 @@
     const token=cleanupToken;cleanupToken='';el('sourceCleanupGo').disabled=true;
     try{
       const result=await api('/api/integrity/sources/cleanup','POST',{token,confirm:true});
+      void window.JeyvoStorageUI?.refresh();
       el('sourceCleanupStatus').textContent=`Удалено файлов: ${result.removed_files||0}; освобождено ${formatSize(result.freed_bytes)}. ${result.errors?.length?'Не удалось: '+result.errors.join('; '):''}`;
     }catch(e){error('sourceCleanupStatus',e);}
   });

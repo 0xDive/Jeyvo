@@ -45,6 +45,10 @@ type eventSubFrame struct {
 	} `json:"payload"`
 }
 
+func (frame eventSubFrame) isNotification() bool {
+	return frame.Metadata.Kind == "notification" || frame.Metadata.Kind == "session_notification"
+}
+
 func parseEventSubFrame(data []byte) (eventSubFrame, error) {
 	var f eventSubFrame
 	err := json.Unmarshal(data, &f)
@@ -243,7 +247,7 @@ func (es *eventSubService) runSocket(ctx context.Context, m *Manager, creds even
 		}
 	}()
 	defer close(closeWatch)
-	raw, err := socket.Read(ctx)
+	raw, err := socket.ReadWithIdleTimeout(ctx, 15*time.Second)
 	if err != nil {
 		return err
 	}
@@ -301,6 +305,7 @@ func (es *eventSubService) runSocket(ctx context.Context, m *Manager, creds even
 	es.status.WaitingChannels = false
 	es.status.LastConnected = time.Now()
 	es.status.LastHeartbeat = es.status.LastConnected
+	es.status.RetryAt = time.Time{}
 	es.status.Error = ""
 	es.mu.Unlock()
 	defer func() { es.mu.Lock(); es.status.Active = false; es.status.Subscribed = 0; es.mu.Unlock() }()
@@ -324,10 +329,10 @@ func (es *eventSubService) runSocket(ctx context.Context, m *Manager, creds even
 		// Keepalive messages prove the connection is healthy even when a
 		// broadcaster has not gone live for hours. Do not confuse absence of
 		// events with a dead connection in the settings screen.
-		if frame.Metadata.Kind == "session_keepalive" || frame.Metadata.Kind == "session_notification" || frame.Metadata.Kind == "session_welcome" {
+		if frame.Metadata.Kind == "session_keepalive" || frame.isNotification() || frame.Metadata.Kind == "session_welcome" {
 			es.mu.Lock()
 			es.status.LastHeartbeat = time.Now()
-			if frame.Metadata.Kind == "session_notification" {
+			if frame.isNotification() {
 				es.status.LastEvent = es.status.LastHeartbeat
 			}
 			es.mu.Unlock()
@@ -336,7 +341,7 @@ func (es *eventSubService) runSocket(ctx context.Context, m *Manager, creds even
 			return errEventSubIncomplete
 		}
 		switch frame.Metadata.Kind {
-		case "session_notification":
+		case "notification", "session_notification":
 			if recent[frame.Metadata.ID] && frame.Metadata.ID != "" {
 				continue
 			}
@@ -368,7 +373,7 @@ func (es *eventSubService) runSocket(ctx context.Context, m *Manager, creds even
 			if err != nil {
 				return fmt.Errorf("EventSub reconnect: %w", err)
 			}
-			welcomeRaw, err := next.Read(ctx)
+			welcomeRaw, err := next.ReadWithIdleTimeout(ctx, 15*time.Second)
 			if err != nil {
 				_ = next.Close()
 				return fmt.Errorf("EventSub welcome: %w", err)
@@ -399,38 +404,48 @@ func (es *eventSubService) runSocket(ctx context.Context, m *Manager, creds even
 // The active WebSocket can remain healthy long after its OAuth expires;
 // periodic validation keeps credentials fresh for resubscription and chat.
 func (es *eventSubService) validatePeriodically(ctx context.Context) {
-	timer := time.NewTicker(10 * time.Minute)
-	defer timer.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-timer.C:
-			if es.credentials().Access == "" {
-				continue
-			}
-			validationCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-			err := es.validateCredentials(validationCtx)
-			cancel()
-			if err != nil {
-				es.mu.Lock()
-				es.status.Error = shortError(err)
-				es.mu.Unlock()
-			}
+	delay := 10 * time.Minute
+	failures := 0
+	for sleepContext(ctx, delay) {
+		es.mu.RLock()
+		active := es.status.Active && es.creds.Access != "" && !es.creds.ReauthorizationRequired
+		before := es.creds
+		es.mu.RUnlock()
+		delay = 10 * time.Minute
+		if !active {
+			failures = 0
+			continue
+		} // Run handles disconnected sessions.
+		validationCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		err := es.validateCredentials(validationCtx)
+		cancel()
+		if err == nil {
+			failures = 0
+			continue
 		}
+		es.mu.Lock()
+		if es.creds == before && es.status.Active && !es.creds.ReauthorizationRequired {
+			// Keep the working socket and its subscriptions alive while OAuth
+			// recovers. A failed refresh must not masquerade as a healthy account.
+			failures++
+			delay = oauthRetryDelay(failures)
+			es.status.Error = shortError(err)
+			es.status.RetryAt = time.Now().Add(delay)
+		}
+		es.mu.Unlock()
 	}
 }
 
 // Retry warnings are useful for diagnostics, but a stable outage should never
 // produce thousands of identical entries. New reasons are emitted at once;
 // unchanged transient errors are summarized at most once per hour.
-type eventSubRetryLimiter struct {
+type retryWarningLimiter struct {
 	lastReason string
 	lastAt     time.Time
 	suppressed int
 }
 
-func (l *eventSubRetryLimiter) changed(now time.Time, reason string) (bool, int) {
+func (l *retryWarningLimiter) changed(now time.Time, reason string) (bool, int) {
 	if reason == l.lastReason && !l.lastAt.IsZero() && now.Sub(l.lastAt) < time.Hour {
 		l.suppressed++
 		return false, 0
@@ -439,15 +454,42 @@ func (l *eventSubRetryLimiter) changed(now time.Time, reason string) (bool, int)
 	l.lastReason, l.lastAt, l.suppressed = reason, now, 0
 	return true, suppressed
 }
-func (l *eventSubRetryLimiter) reset() {
-	*l = eventSubRetryLimiter{}
+func (l *retryWarningLimiter) reset() {
+	*l = retryWarningLimiter{}
+}
+
+// Do not spin on an ambiguous 400, or assume a temporary outage revoked
+// the account. A fresh device authorization interrupts even the longest wait.
+func oauthRetryDelay(failures int) time.Duration {
+	delay := 30 * time.Second
+	for failures > 1 && delay < 15*time.Minute {
+		delay *= 2
+		failures--
+	}
+	return min(delay, 15*time.Minute)
+}
+func (es *eventSubService) waitOAuthRetry(ctx context.Context, old eventSubToken, delay time.Duration) bool {
+	for delay > 0 && es.credentials() == old {
+		step := min(delay, 3*time.Second)
+		if !sleepContext(ctx, step) {
+			return false
+		}
+		delay -= step
+	}
+	return ctx.Err() == nil
 }
 
 func (es *eventSubService) Run(ctx context.Context, m *Manager) {
+	var failures int
+	var previous eventSubToken
 	go es.validatePeriodically(ctx)
-	var oauthRetries, socketRetries eventSubRetryLimiter
+	var oauthRetries, socketRetries retryWarningLimiter
 	for ctx.Err() == nil {
 		creds := es.credentials()
+		if creds != previous {
+			failures = 0
+			previous = creds
+		}
 		// Twitch has rejected these refresh credentials. Do not keep calling
 		// Twitch every 30 seconds or flood the journal after a restart. A
 		// completed new device flow replaces the marker and wakes this loop.
@@ -476,15 +518,24 @@ func (es *eventSubService) Run(ctx context.Context, m *Manager) {
 				es.putError(validationErr)
 				continue
 			}
+			failures++
+			delay := oauthRetryDelay(failures)
 			if ok, skipped := oauthRetries.changed(time.Now(), shortError(validationErr)); ok {
-				m.logDiagnostic("warning", "connection", "", "", "eventsub_oauth_retry", "Twitch EventSub: временная ошибка проверки OAuth: %s; повтор через 30 секунд (пропущено одинаковых предупреждений: %d)", shortError(validationErr), skipped)
+				m.logDiagnostic("warning", "connection", "", "", "eventsub_oauth_retry", "Twitch EventSub: временная ошибка проверки OAuth: %s; повтор через %s (пропущено одинаковых предупреждений: %d)", shortError(validationErr), delay, skipped)
 			}
-			es.putError(validationErr)
-			if !sleepContext(ctx, 30*time.Second) {
+			es.mu.Lock()
+			if es.creds == creds {
+				es.status.Error = shortError(validationErr)
+				es.status.WaitingChannels = false
+				es.status.RetryAt = time.Now().Add(delay)
+			}
+			es.mu.Unlock()
+			if !es.waitOAuthRetry(ctx, creds, delay) {
 				return
 			}
 			continue
 		}
+		failures = 0
 		if oauthRetries.lastReason != "" {
 			m.logDiagnostic("info", "connection", "", "", "eventsub_oauth_recovered", "Twitch EventSub: проверка OAuth восстановилась, временная ошибка устранена")
 			oauthRetries.reset()

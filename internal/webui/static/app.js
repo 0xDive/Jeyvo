@@ -213,11 +213,11 @@ function render() {
 // OAuth credentials and an active EventSub WebSocket are independent states.
 // Render the server's real subscription status, never guess it from a saved token.
 function eventSubViewModel(status = {}) {
-  const state = status.connection_state || (status.active ? 'active' : status.pending ? 'authorizing' : status.connected ? 'connecting' : 'disconnected');
+  let state = status.connection_state || (status.active ? 'active' : status.pending ? 'authorizing' : status.connected ? 'connecting' : 'disconnected');
   const expected = Math.max(0, Number(status.expected_subscriptions) || 0);
   const subscribed = Math.max(0, Number(status.subscribed) || 0);
   const labels = {
-    active: 'EventSub подключён', partial: 'Подключён частично',
+    degraded: 'Требуется внимание', active: 'EventSub подключён', partial: 'Подключён частично',
     reauthorization_required: 'Требуется повторный вход',
     connecting: 'Подключается…', authorizing: 'Ожидает подтверждения',
     waiting_channels: 'Нет включённых Twitch-каналов',
@@ -226,11 +226,15 @@ function eventSubViewModel(status = {}) {
   const authorized = !!status.connected;
   const needsReauth = status.auth_state === 'reauthorization_required' || state === 'reauthorization_required' || /отклонил refresh|OAuth.*(?:ист[её]к|не принял)|требуется повторная авторизация|переподключи аккаунт|подключи EventSub заново/i.test(status.error || '');
   const refreshFailed = /обновление EventSub OAuth: HTTP 400/i.test(status.error || '');
+  if (!status.pending && needsReauth) state = 'reauthorization_required';
+  else if (status.error && ['active','partial'].includes(state)) state = 'degraded';
+  const retryAt = Date.parse(status.retry_at || '');
+  const nextRetry = retryAt > Date.now() ? ' Следующая попытка в ' + new Date(retryAt).toLocaleTimeString('ru-RU') + '.' : '';
   const oauth = needsReauth ? 'Требуется повторный вход' : !authorized ? 'Не авторизован' :
-    refreshFailed ? 'Не удалось обновить токен' : status.auth_state === 'validated' ? 'Подтверждён Twitch' :
+    refreshFailed ? 'Не удалось обновить токен' : state === 'degraded' ? 'Проверка не удалась' : status.auth_state === 'validated' ? 'Подтверждён Twitch' :
     status.auth_state === 'refreshed' ? 'Токен обновлён' :
     status.auth_state === 'restored' ? 'Токен сохранён · проверяется' : 'Авторизован';
-  const active = state === 'active' || state === 'partial';
+  const active = ['active', 'partial', 'degraded'].includes(state);
   const subscriptions = active ? `${subscribed} из ${expected || subscribed} активны` : 'Нет активных подписок';
   // Go's zero time serializes as year 0001; never show it as a connection.
   const lastConnected = Date.parse(status.last_connected || '') > 0
@@ -239,8 +243,8 @@ function eventSubViewModel(status = {}) {
   const lastHeartbeat = Date.parse(status.last_heartbeat || '') > 0
     ? new Date(status.last_heartbeat).toLocaleString('ru-RU', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
     : 'Ещё не было';
-  const explanation = needsReauth ? 'Twitch отклонил прежний refresh token. Повторы остановлены. Нажми «Подключить заново», подтверди вход на Twitch; запись по обычному опросу продолжится.' :
-    refreshFailed ? 'Twitch отклонил запрос на обновление OAuth (HTTP 400). Jeyvo повторит попытку. Если ошибка останется, подключи EventSub заново. Гостевой вход в чат работает отдельно.' :
+  const explanation = state === 'authorizing' ? 'Подтвердите вход на Twitch. После подтверждения Jeyvo подключится автоматически.' : needsReauth ? 'Twitch отклонил прежний refresh token. Нажмите «Подключить заново» и подтвердите вход на Twitch. Jeyvo продолжит проверять каналы по расписанию.' :
+    refreshFailed ? 'Twitch отклонил запрос на обновление OAuth (HTTP 400). Jeyvo повторит попытку. Если ошибка останется, подключите EventSub заново. Гостевой вход в чат работает отдельно.' :
     status.error || (state === 'active' ? 'События Twitch поступают через EventSub. Остальные каналы проверяются обычным опросом.' :
     state === 'partial' ? 'Не все подписки удалось создать. Каналы без подписок продолжают проверяться обычным опросом.' :
     state === 'waiting_channels' ? 'Включи хотя бы один Twitch-канал: EventSub создаст подписки автоматически.' :
@@ -248,7 +252,9 @@ function eventSubViewModel(status = {}) {
     state === 'connecting' ? 'OAuth сохранён, но подписки ещё не работают. Jeyvo пытается подключиться; запись по опросу продолжится.' :
     state === 'error' ? 'Соединение EventSub недоступно. Запись по обычному опросу продолжится.' :
     'Включи EventSub, чтобы быстрее узнавать о начале эфиров. Публичный чат доступен по IRC без подключения к EventSub.');
-  return {state, label: labels[state] || 'Состояние неизвестно', oauth, subscriptions, lastConnected, lastHeartbeat, explanation, active};
+  const detail = state === 'degraded' ? 'Подписки ещё работают. ' : '';
+  return {state, label: labels[state] || 'Состояние неизвестно', oauth, subscriptions, lastConnected, lastHeartbeat,
+    explanation: detail + explanation + (status.error && !needsReauth ? nextRetry : ''), active};
 }
 // EventSub online/offline events and the IRC chat writer use different
 // connections. Never imply that JSONL archiving works just because OAuth or
@@ -280,7 +286,7 @@ function renderEventSubStatus() {
   const chat = chatArchiveViewModel(appState?.chat_archives, appState?.channels);
   $('eventSubState').textContent = view.label;
   $('eventSubState').classList.toggle('active', view.state === 'active');
-  $('eventSubState').classList.toggle('warning', ['partial','error','reauthorization_required'].includes(view.state));
+  $('eventSubState').classList.toggle('warning', ['partial','degraded','error','reauthorization_required'].includes(view.state));
   $('eventSubAuthStatus').textContent = view.oauth;
   $('eventSubSubscriptions').textContent = view.subscriptions;
   $('eventSubLastConnected').textContent = view.lastConnected;
@@ -291,7 +297,14 @@ function renderEventSubStatus() {
   $('eventSubChatDescription').textContent = chat.explanation;
   if (status.client_id && !$('eventSubClientID').value) $('eventSubClientID').value = status.client_id;
   $('eventSubDisconnect').hidden = !status.connected && !status.pending && status.auth_state !== 'reauthorization_required';
-  $('eventSubConnect').textContent = status.auth_state === 'reauthorization_required' ? 'Подключить заново' : 'Подключить EventSub';
+  const setup = $('eventSubSetup');
+  if (!setup.dataset.initialized) {
+    setup.open = !status.client_id;
+    setup.dataset.initialized = 'true';
+  }
+  $('eventSubConnect').textContent = status.pending ? 'Ожидаем подтверждения' :
+    (status.connected || view.state === 'reauthorization_required') ? 'Подключить заново' : 'Подключить EventSub';
+  $('eventSubDescription').classList.toggle('warning', ['degraded','error','reauthorization_required'].includes(view.state));
   $('eventSubConnect').disabled = !!status.pending;
   $('eventSubActivate').hidden = !status.pending || !status.user_code;
   $('eventSubCode').textContent = status.pending ? (status.user_code || '') : '';
@@ -305,7 +318,8 @@ $('eventSubConnect').addEventListener('click', async () => {
     await api('/api/eventsub/connect', 'POST', {client_id});
     toast('Введи код на twitch.tv/activate');
     await refresh();
-  } catch(e) {toast(e.message, true);} finally {btn.disabled = false;}
+  } catch(e) { $('eventSubSetup').open = true; toast(e.message, true); }
+  finally { btn.disabled = !!appState?.eventsub?.pending; }
 });
 $('eventSubDisconnect').addEventListener('click', async () => {
   if (!confirm('Отключить EventSub? Гостевое чтение публичного чата по IRC останется доступно.')) return;
@@ -350,7 +364,19 @@ function renderChannels() {
 }
 // One relevant action per recording. Secondary, potentially destructive
 // operations live behind a native disclosure menu instead of filling every row.
+async function setIssueDismissed(id, dismiss) {
+  try {
+    await api('/api/recovery/dismiss', 'POST', {record_id:id, dismiss});
+    if (currentView === 'integrity') {
+      await window.JeyvoRecovery4640?.refresh(true);
+      window.JeyvoIntegrityUI?.refresh();
+    }
+    await loadArchive();
+    toast(dismiss ? 'Скрыто до изменения файлов или новой проверки' : 'Предупреждение возвращено');
+  } catch (err) { toast(err.message, true); }
+}
 function recordNeedsAction(record) {
+  if (record.dismissed_issue) return false;
   return record.verification?.status === 'failed' ||
     (Number(record.missing_segments) || 0) > 0 ||
     (record.remux_errors || []).length > 0 ||
@@ -367,6 +393,7 @@ function recordMoreMenu(record,index) {
   const actions=[`<button type="button" data-action="details" data-id="${id}">Информация о записи</button>`];
   if((record.files||[]).length||(record.source_files||[]).length)actions.push(`<button type="button" data-action="reveal" data-id="${id}" title="Показать расположение файлов записи">Папка записи</button>`);
   if(count)actions.push(`<button type="button" data-action="copy" data-record="${index}">Копировать ${count>1?'пути':'путь'}</button>`);
+  if(record.dismissed_issue || recordNeedsAction(record)) actions.push(`<button type="button" data-action="dismiss" data-id="${id}" data-dismiss="${!record.dismissed_issue}">${record.dismissed_issue?'Вернуть предупреждение':'Скрыть предупреждение'}</button>`);
   if(!['recording','finalizing'].includes(record.status))actions.push(`<button type="button" class="record-menu-danger" data-action="delete" data-id="${id}">Удалить запись…</button>`);
   return `<details class="jv-record-menu"><summary aria-label="Действия с записью ${escapeHtml(record.title || record.name || 'Без названия')}" title="Дополнительные действия"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg></summary><div class="jv-record-menu-items">${actions.join('')}</div></details>`;
 }
@@ -850,7 +877,7 @@ function setActiveSettingsSection(sectionID) {
   // Appearance/density are persisted immediately in the browser, while backup
   // actions have their own buttons. The global PATCH button applies only to
   // server-side settings and must never appear beneath the appearance page.
-  $('settingsSaveBar').hidden = sectionID === 'settings-appearance' || sectionID === 'settings-backups' || sectionID === 'settings-updates';
+  $('settingsSaveBar').hidden = sectionID === 'settings-appearance' || sectionID === 'settings-backups' || sectionID === 'settings-updates' || sectionID === 'settings-twitch';
   try { sessionStorage.setItem('jeyvo.settingsTab', sectionID); } catch (_) {}
 }
 settingsNavButtons.forEach((btn, index) => {
@@ -988,20 +1015,28 @@ function updateDeleteRecordMode() {
   if (mode !== 'disk') $('deleteDiskConfirmed').checked = false;
   $('confirmDeleteRecord').disabled = mode === 'disk' && !$('deleteDiskConfirmed').checked;
   $('confirmDeleteRecord').textContent = {
-    disk: 'Удалить навсегда', trash: 'Переместить в корзину', history: 'Удалить из базы'
+    disk: 'Удалить навсегда', trash: 'Переместить в корзину', history: pendingDeleteRecord?.selection ? 'Удалить задачи' : 'Удалить из базы'
   }[mode];
 }
 async function refreshDeletedRecord(message) {
   $('deleteRecordDialog').close();
   toast(message);
-  await loadArchive();
-  await refresh();
+  await Promise.allSettled([loadArchive(), refresh(), loadSystemStats(true), window.JeyvoRecordingPages?.loadJobs()]);
+  if (currentView === 'integrity') {
+    window.JeyvoRecovery4640?.refresh(true);
+    window.JeyvoIntegrityUI?.refresh();
+  }
+  if (currentView === 'storage') window.JeyvoStorageUI?.refresh();
 }
-async function openDeleteRecord(id) {
-  if (!id || pendingDeleteRecord) return;
+async function openDeleteRecord(id, selection = null) {
+  if ((!id && !selection) || pendingDeleteRecord) return;
   document.querySelectorAll('.jv-record-menu[open]').forEach(menu => menu.open = false);
   const request = {url: '/api/recordings/' + encodeURIComponent(id), controller: new AbortController(), ready: false};
+  request.selection = selection;
   pendingDeleteRecord = request;
+  $('deleteFiles').hidden = true;
+  $('deleteFileList').replaceChildren();
+  $('deleteStorageLink').hidden = true;
   const notice = $('deleteRecordNotice');
   $('deleteRecordHeading').textContent = 'Удалить запись';
   $('deleteRecordTitle').textContent = '';
@@ -1015,27 +1050,52 @@ async function openDeleteRecord(id) {
   notice.textContent = 'Проверяем файлы…';
   $('deleteRecordDialog').showModal();
   try {
-    const {record, file_issue} = await api(request.url + '?check_files=1', 'GET', undefined, request.controller.signal);
+    const result = selection
+      ? {removal: await api('/api/storage/removal/preview', 'POST', selection, request.controller.signal)}
+      : await api(request.url + '?check_files=1', 'GET', undefined, request.controller.signal);
     if (pendingDeleteRecord !== request || !$('deleteRecordDialog').open) return;
-    $('deleteRecordTitle').textContent = [record.name, record.title].filter(Boolean).join(' · ') || 'Запись';
-    $('deleteRecordOptions').hidden = Boolean(file_issue);
-    notice.hidden = !file_issue;
-    if (file_issue) {
-      $('deleteRecordHeading').textContent = 'Удалить из медиатеки?';
-      notice.textContent = (deleteFileNotices[file_issue] || deleteFileNotices.unavailable) +
-        ' Из базы будет удалена только карточка. Файлы на диске не изменятся.';
+    const {record, file_issue, removal, delete_error} = result;
+    $('deleteRecordTitle').textContent = record ? [record.name, record.title].filter(Boolean).join(' · ') :
+      selection.job_id ? 'Все завершённые задачи этой записи' : 'Файлы вне медиатеки';
+    if (delete_error || !removal) {
+      notice.textContent = delete_error || deleteFileNotices.unavailable;
+      return;
     }
-    $('deleteRecordForm').elements.deleteMode.value = file_issue ? 'history' : 'trash';
+    request.token = removal.token;
+    const count = removal.files.length;
+    $('deleteRecordOptions').hidden = !!selection || !count;
+    $('deleteRecordHeading').textContent = selection ? (count ? 'Удалить с диска?' : 'Удалить задачи?') :
+      (count ? 'Удалить запись?' : 'Удалить из медиатеки?');
+    $('deleteStorageLink').hidden = !selection?.job_id;
+    if (count) {
+      $('deleteFiles').hidden = false;
+      $('deleteFiles').open = !!selection;
+      $('deleteFileSummary').textContent = 'Файлов на диске — ' + count + ' · ' + bytes(removal.bytes);
+      $('deleteFileRoot').textContent = removal.root;
+      $('deleteFileList').replaceChildren(...removal.files.map(file => {
+        const li = document.createElement('li');
+        li.textContent = file.path + ' · ' + bytes(file.bytes);
+        return li;
+      }));
+      notice.textContent = selection ? 'Проверьте список. Файлы удалятся без корзины.' :
+        [deleteFileNotices[file_issue], 'Вместе с записью будут убраны её части и завершённые задачи.'].filter(Boolean).join(' ');
+    } else {
+      notice.textContent = selection
+        ? 'По ID задач файлы не найдены. Проверьте оставшиеся части в хранилище. Удалятся только задачи.'
+        : 'Видеофайл не найден. В папке записи нет связанных файлов. Удалятся карточка и завершённые задачи.';
+    }
+    $('deleteRecordForm').elements.deleteMode.value = !count ? 'history' : selection ? 'disk' : 'trash';
     request.ready = true;
     updateDeleteRecordMode();
     $('confirmDeleteRecord').hidden = false;
   } catch (error) {
     if (request.controller.signal.aborted) return;
-    if (error.status === 404) return refreshDeletedRecord('Карточка уже удалена из медиатеки');
-    $('deleteRecordDialog').close();
-    toast(error.message, true);
+    if (!selection && error.status === 404) return refreshDeletedRecord('Карточка уже удалена из медиатеки');
+    notice.textContent = error.message;
+    $('deleteStorageLink').hidden = !selection?.job_id;
   }
 }
+$('deleteStorageLink').addEventListener('click', () => { closeDeleteRecord(); switchView('storage'); });
 function closeDeleteRecord() { $('deleteRecordDialog').close(); }
 $('deleteRecordOptions').addEventListener('change', updateDeleteRecordMode);
 $('deleteDiskConfirmed').addEventListener('change', updateDeleteRecordMode);
@@ -1056,7 +1116,9 @@ $('deleteRecordForm').addEventListener('submit', async event => {
   $('deleteRecordOptions').disabled = true;
   $('confirmDeleteRecord').disabled = true;
   try {
-    const result = await api(request.url, 'DELETE', {mode});
+    const result = request.selection
+      ? await api('/api/storage/removal/execute', 'POST', {...request.selection, token: request.token})
+      : await api(request.url, 'DELETE', {mode, token: request.token});
     if (request !== pendingDeleteRecord) return loadArchive();
     await refreshDeletedRecord(result.message || 'Запись удалена');
   } catch (error) {
@@ -1072,6 +1134,7 @@ $('deleteRecordForm').addEventListener('submit', async event => {
 $('historyRows').addEventListener('click', async event => {
   const btn = event.target.closest('button[data-action]'); if (!btn) return;
   if (btn.dataset.action === 'copy') return copyPaths(Number(btn.dataset.record));
+  if (btn.dataset.action === 'dismiss') return setIssueDismissed(btn.dataset.id,btn.dataset.dismiss==='true');
   if (btn.dataset.action === 'delete') return openDeleteRecord(btn.dataset.id);
   if (btn.dataset.action === 'details') return openRecordDetail(btn.dataset.id);
   if (btn.dataset.action === 'preview') {
@@ -1165,6 +1228,7 @@ $('libraryGrid').addEventListener('click',async event=>{
     return;
   }
   if(action==='copy')return copyPaths(Number(btn.dataset.record));
+  if(action==='dismiss')return setIssueDismissed(btn.dataset.id,btn.dataset.dismiss==='true');
   if(action==='delete')return openDeleteRecord(btn.dataset.id);
   if(action==='reveal')return revealRecordFolder(btn.dataset.id,btn);
 });

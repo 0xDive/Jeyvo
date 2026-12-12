@@ -25,14 +25,20 @@ func uniqueMediaJobID(prefix string) (string, error) {
 	return prefix + "_" + hex.EncodeToString(nonce[:]), nil
 }
 func (a *API) queueVerification(id, mode string) error {
+	a.store.actionsMu.Lock()
+	defer a.store.actionsMu.Unlock()
 	if mode != "fast" && mode != "full" {
 		return errors.New("Проверка: выберите fast или full")
 	}
 	if a.manager.queue == nil {
 		return errors.New("Очередь недоступна")
 	}
-	if _, err := a.recordingFile(id); err != nil {
+	file, err := a.recordingFile(id)
+	if err != nil {
 		return errors.New("Нет одного завершённого видеофайла для проверки")
+	}
+	if fi, err := os.Lstat(file); err != nil || !fi.Mode().IsRegular() {
+		return errors.New("Видеофайл отсутствует или недоступен. Проверьте диск и папку записи")
 	}
 	for _, j := range a.manager.queue.List() {
 		if j.RecordID == id && (j.Kind == jobs.Verify || j.Kind == jobs.Repair || j.Kind == jobs.Finalize || j.Kind == jobs.PrepareSources || j.Kind == jobs.Transcode) && (j.State == jobs.Pending || j.State == jobs.Paused || j.State == jobs.Running || j.State == jobs.Cancelling) {
