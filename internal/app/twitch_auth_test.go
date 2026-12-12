@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/0xDive/jeyvo/internal/privatefile"
 	"github.com/0xDive/jeyvo/internal/webui"
 )
 
@@ -62,7 +63,7 @@ func TestTwitchAuthStoreAndNeverExposeToken(t *testing.T) {
 	if bytes.Contains(jsonStatus, []byte(testBrowserToken)) {
 		t.Fatal("Token leaked in status")
 	}
-	b, err := os.ReadFile(filepath.Join(root, "twitch_session.json"))
+	b, err := privatefile.Read(filepath.Join(root, "twitch_session.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

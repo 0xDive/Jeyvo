@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -218,7 +219,7 @@ func TestStoreAndFilename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stats.Mode().Perm()&0077 != 0 {
+	if runtime.GOOS != "windows" && stats.Mode().Perm()&0077 != 0 {
 		t.Fatalf("private configuration has public permissions: %o", stats.Mode().Perm())
 	}
 }

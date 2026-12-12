@@ -70,7 +70,7 @@ func TestSeparatedAudioLiveAliasAndSafeHTTP(t *testing.T) {
 	rec.SourceFiles = append(rec.SourceFiles, Part{Path: videoAlias, Bytes: int64(len(media)), Duration: 4})
 	handle := openRawCaptureSource(rec, Settings{RecordingsDir: root}, aud, 1)
 	if handle.file != nil {
-		defer handle.file.Close()
+		handle.file.Close()
 	}
 	if !handle.status.Available || !handle.status.Growing || handle.status.Track != "audio" || handle.status.CommittedBytes != int64(len(media)) {
 		t.Fatalf("audio API status %+v", handle.status)

@@ -166,8 +166,8 @@ func TestSearchIndexedChatHTTPDateRange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, stamp := range []string{"2026-09-30T22:45:00Z", "2026-10-01T00:15:00Z", "2026-10-02T00:15:00Z"} {
-		at, _ := time.Parse(time.RFC3339, stamp)
+	for i, stamp := range []string{"2026-09-30T22:45:00", "2026-10-01T00:15:00", "2026-10-02T00:15:00"} {
+		at, _ := time.ParseInLocation("2006-01-02T15:04:05", stamp, time.Local)
 		data, _ := json.Marshal(TwitchChatMessage{User: "viewer", Text: fmt.Sprintf("рейд %d", i), AtSeconds: float64(50 + i*3600), Timestamp: at})
 		if _, err = f.Write(append(data, '\n')); err != nil {
 			t.Fatal(err)

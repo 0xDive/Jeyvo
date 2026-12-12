@@ -86,11 +86,11 @@
 .library-card .jv-record-menu > summary { background: none; border: none; color: var(--muted); width: 32px; height: 32px; border-radius: 50%; }
 .library-card .jv-record-menu[open] > summary, .library-card .jv-record-menu > summary:hover { background: var(--hover); }
 .library-card-meta {
-  display: grid; grid-column: 1/-1; grid-template-columns: minmax(0,1fr) auto 66px; gap: 10px;
+  display: grid; grid-column: 1/-1; grid-template-columns: minmax(0,1fr) auto 6em; gap: 10px;
   font-size: 13px; font-variant-numeric: tabular-nums; align-items: baseline; color: var(--dim); white-space: nowrap;
 }
 .library-card-meta span:first-child { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
-.library-card-meta span:last-child { text-align: right; line-height: 14px; }
+.library-card-meta span:last-child { overflow: hidden; text-overflow: ellipsis; text-align: right; line-height: 14px; }
 .library-card-poster {
   position: relative; display: grid; place-items: center; grid-column: 1/-1; width: 100%; aspect-ratio: 16/9;
   border-radius: 7px; overflow: hidden; background: var(--panel2);

@@ -17,7 +17,7 @@ codesign --verify --strict "$APP"
 mkdir -p dist/releases
 output="$PWD/dist/releases/Jeyvo-${VERSION}-macos-universal-${EDITION}.zip"
 rm -f "$output"
-(cd dist && ditto -ck --sequesterRsrc Jeyvo.app "$output")
+(cd dist && ditto -ck --sequesterRsrc --keepParent Jeyvo.app "$output")
 python3 - "$output" <<'PY'
 import pathlib, sys, zipfile
 root=pathlib.Path.cwd()
@@ -30,6 +30,7 @@ with zipfile.ZipFile(sys.argv[1],'a') as z:
         z.writestr(info, content, compress_type=zipfile.ZIP_DEFLATED)
     z.writestr('INSTALL.txt','Unzip on macOS, then run bash install.sh or copy Jeyvo.app into ~/Applications.\nTo uninstall, run bash uninstall.sh.\nData and recordings remain under their existing user-managed paths.\n')
 with zipfile.ZipFile(sys.argv[1]) as z:
+    assert "Jeyvo.app/Contents/MacOS/Jeyvo" in z.namelist()
     assert z.testzip() is None
 PY
 printf 'macOS universal release: %s\n' "$output"

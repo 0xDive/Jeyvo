@@ -136,7 +136,7 @@ func TestRemuxTSWithClockResetInsideSinglePart(t *testing.T) {
 				if err != nil {
 					t.Fatalf("ffprobe: %v, %s", err, result)
 				}
-				if string(result) != "h264\naac\n" {
+				if strings.ReplaceAll(string(result), "\r\n", "\n") != "h264\naac\n" {
 					t.Fatalf("unexpected codecs: %q", result)
 				}
 			}

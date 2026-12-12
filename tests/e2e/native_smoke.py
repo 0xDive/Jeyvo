@@ -84,8 +84,10 @@ def check_player_tools(page):
         assert page.locator("#clipError").is_visible() and not clips
         page.locator("#clipEnd").fill("1.5")
         page.locator("#clipPlay").click()
-        page.wait_for_timeout(250)
-        assert page.locator("#clipPreview").evaluate("v => !v.paused")
+        page.wait_for_function("""() => {
+            const v = document.querySelector('#clipPreview');
+            return !v.paused && v.currentTime > 0.3 && v.currentTime < 1.5;
+        }""", timeout=5000)
         assert page.locator("#videoPlayer").evaluate("v => v.paused")
         if width == 1366:
             page.locator("#clipCancel").click()

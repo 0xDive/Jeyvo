@@ -184,7 +184,7 @@ func TestAutoDownloadPreferencesPersistAcrossRestarts(t *testing.T) {
 		t.Fatal("didn't persist disabled setting")
 	}
 	info, err := os.Stat(filepath.Join(dir, "updates", "preferences.json"))
-	if err != nil || info.Mode().Perm() != 0600 {
+	if err != nil || !info.Mode().IsRegular() || (runtime.GOOS != "windows" && info.Mode().Perm() != 0600) {
 		t.Fatalf("unsafe settings permissions: %v %v", info, err)
 	}
 }
