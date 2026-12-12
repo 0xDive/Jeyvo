@@ -1,6 +1,6 @@
 """Cross-platform Playwright browser and scratch-output helpers.
 
-CI installs Playwright Chromium on each native runner. Developers may override
+CI uses Chrome on Linux and Chromium headless shell elsewhere. Developers may override
 JEYVO_TEST_BROWSER to test against a system-installed browser.
 """
 import os

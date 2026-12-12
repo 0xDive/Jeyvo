@@ -18,6 +18,7 @@ DefaultGroupName=Jeyvo
 OutputDir=..\..\dist\installers
 OutputBaseFilename=Jeyvo-{#AppVersion}-windows-amd64-{#Edition}-Setup
 Compression=lzma2
+LZMANumBlockThreads=2
 SolidCompression=yes
 PrivilegesRequired=lowest
 UninstallDisplayIcon={app}\Jeyvo.exe

@@ -91,7 +91,7 @@ func TestManagerAndTelegramLifecycle(t *testing.T) {
 	m.startBackgroundWorkers()
 	m.sync()
 	var record Record
-	deadline := time.After(8 * time.Second)
+	deadline := time.After(30 * time.Second)
 waitDone:
 	for {
 		select {

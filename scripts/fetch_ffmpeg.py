@@ -8,6 +8,7 @@ staging; no downloaded executable is run during extraction.
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
 import re
@@ -136,9 +137,13 @@ def fetch(target, output):
     if target in UNIX_BUILDS:
         os_name, arch, release_id = UNIX_BUILDS[target]
         paths = [f"{BASE}/{os_name}/{arch}/{release_id}/{tool}.zip" for tool in ("ffmpeg", "ffprobe")]
-        digests = [sidecar_sha256(download(url + ".sha256", max_bytes=4096)) for url in paths]
-        contents = [binary_from_zip(verified_archive(url, sha), tool)
-                    for url, sha, tool in zip(paths, digests, ("ffmpeg", "ffprobe"))]
+
+        def fetch_tool(tool, url):
+            sha = sidecar_sha256(download(url + ".sha256", max_bytes=4096))
+            return sha, binary_from_zip(verified_archive(url, sha), tool)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            digests, contents = zip(*pool.map(fetch_tool, ("ffmpeg", "ffprobe"), paths))
         source_url = SOURCE_UNIX
         extension = ""
     elif target == "windows/amd64":
