@@ -33,7 +33,8 @@ TARGETS = {
 
 def architecture(path: Path):
     """Read container headers, never execute supplied third-party files."""
-    data = path.read_bytes()[:4096]
+    with path.open("rb") as binary:
+        data = binary.read(4096)
     if data[:4] == b"\x7fELF" and len(data) >= 20 and data[4] == 2 and data[5] == 1:
         machine = struct.unpack_from("<H", data, 18)[0]
         return ("linux", {62: "amd64", 183: "arm64"}.get(machine))

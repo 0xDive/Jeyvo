@@ -25,6 +25,8 @@ concurrency:
 # Measured split of the slow app suite. Both halves use the same expression.
 env:
   GO_TEST_GROUP: '^Test[A-DF-HNS]'
+  # Key derivation is substantially more expensive under the race detector.
+  GO_RACE_GROUP: '^Test([A-DF-HNS]|EncryptedBackupOffline|EncryptedAutomation)'
 
 jobs:
   source-checks:
@@ -70,7 +72,6 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-24.04, suite: all, filter: ''}
-          - {os: macos-15, suite: all, filter: ''}
           # Complementary filters cover new tests, fuzz seeds and examples too.
           # Balance HLS waits and the CPU-heavy encrypted backup tests.
           - {os: windows-2025, suite: first, filter: &first '-run'}
@@ -81,9 +82,6 @@ jobs:
         with:
           go-version-file: go.mod
       - uses: ./.github/actions/test-media
-      - name: Resolve the macOS scratch directory
-        if: runner.os == 'macOS'
-        run: echo "TMPDIR=$(cd "$TMPDIR" && pwd -P)" >> "$GITHUB_ENV"
       - name: Run native Go and integration tests
         shell: bash
         env:
@@ -111,10 +109,10 @@ jobs:
             .github/actions/test-media/action.yml
       - uses: ./.github/actions/test-media
       - name: Race detector, including HLS/FFmpeg integration tests
-        run: go test -race -count=1 -timeout 25m "${{ matrix.filter }}=$GO_TEST_GROUP" ./...
+        run: go test -race -count=1 -timeout 25m "${{ matrix.filter }}=$GO_RACE_GROUP" ./...
 
   browser-e2e:
-    name: Real browser E2E / ${{ matrix.os }}
+    name: Real browser E2E / ${{ matrix.os }}${{ matrix.os == 'macos-15' && ' + Go integration' || '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -160,15 +158,26 @@ jobs:
             go build -trimpath -buildvcs=false -o dist/e2e/jeyvo ./cmd/jeyvo
             echo "JEYVO_BINARY=$GITHUB_WORKSPACE/dist/e2e/jeyvo" >> "$GITHUB_ENV"
           fi
-      - name: Native server and browser smoke
-        run: python tests/e2e/native_smoke.py
-      - name: Real interface navigation and history
+      - uses: ./.github/actions/test-media
+        if: runner.os != 'Windows'
+      - name: Native browser tests and parallel macOS Go suite
         shell: bash
         run: |
-          python tests/e2e/history_playwright.py
-          python tests/e2e/oneshot_playwright.py
-      - uses: ./.github/actions/test-media
-        if: runner.os == 'Linux'
+          # Share one Mac checkout and toolchain. Wait for both suites even
+          # when either fails, and propagate failures from either process.
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            tmp="$(cd "$TMPDIR" && pwd -P)"
+            TMPDIR="$tmp" go test -count=1 -timeout 20m ./... &
+            go_pid=$!
+          fi
+          status=0
+          python tests/e2e/native_smoke.py || status=1
+          python tests/e2e/history_playwright.py || status=1
+          python tests/e2e/oneshot_playwright.py || status=1
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            wait "$go_pid" || status=1
+          fi
+          exit "$status"
       - name: Full Chromium UI and media regression / Linux
         if: runner.os == 'Linux'
         shell: bash
@@ -282,14 +291,20 @@ jobs:
       - name: Validate Git tag before native release build
         shell: bash
         run: python scripts/version.py --release
-      - name: Build Jeyvo.exe, preserving the Windows GUI subsystem
+      - name: Build Jeyvo.exe and fetch verified Windows media tools in parallel
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/bin | Out-Null
           $version = (& python scripts/version.py --release)
           if ($LASTEXITCODE -ne 0) { throw "Invalid Git release tag" }
+          $fetch = Start-Process python -ArgumentList 'scripts/fetch_ffmpeg.py','--target','windows/amd64' -WindowStyle Hidden -PassThru -RedirectStandardError "$env:RUNNER_TEMP/ffmpeg-errors.log"
           go build -trimpath -buildvcs=false -ldflags "-s -w -H windowsgui -X main.version=$version" -o dist/bin/Jeyvo.exe ./cmd/jeyvo
           if ($LASTEXITCODE -ne 0) { throw 'Go build failed' }
+          $fetch.WaitForExit()
+          if ($fetch.ExitCode -ne 0) {
+            Get-Content "$env:RUNNER_TEMP/ffmpeg-errors.log"
+            throw 'FFmpeg vendor verification failed'
+          }
       - name: Package Windows portable ZIP without FFmpeg
         run: python scripts/package_release.py --target windows/amd64 --edition system
       - name: Install Inno Setup 6
@@ -305,11 +320,9 @@ jobs:
           ./packaging/windows/build_installer.ps1 -Edition system
           $installer = (Get-ChildItem 'dist/installers/*-system-Setup.exe' | Select-Object -First 1).FullName
           ./tests/release/windows_installer.ps1 -Installer $installer -Edition system
-      - name: Download verified FFmpeg and package Windows bundled edition
+      - name: Check FFmpeg and package Windows bundled edition
         shell: pwsh
         run: |
-          python scripts/fetch_ffmpeg.py --target windows/amd64
-          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg vendor verification failed' }
           & 'dist/vendor/windows-amd64/ffmpeg.exe' -hide_banner -version
           if ($LASTEXITCODE -ne 0) { throw 'Bundled FFmpeg does not run on Windows' }
           & 'dist/vendor/windows-amd64/ffprobe.exe' -hide_banner -version
