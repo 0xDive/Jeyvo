@@ -1,0 +1,26 @@
+name: Test media tools
+description: Use native FFmpeg and FFprobe, fetching verified binaries only when missing
+runs:
+  using: composite
+  steps:
+    - name: Install test media tools
+      shell: bash
+      run: |
+        if command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null; then
+          exit 0
+        fi
+        case "$RUNNER_OS/$RUNNER_ARCH" in
+          Linux/X64) target=linux/amd64 ;;
+          Windows/X64) target=windows/amd64 ;;
+          macOS/ARM64) target=darwin/arm64 ;;
+          macOS/X64) target=darwin/amd64 ;;
+          *) echo "Unsupported runner $RUNNER_OS/$RUNNER_ARCH" >&2; exit 1 ;;
+        esac
+        python=python3
+        if [[ "$RUNNER_OS" == Windows ]]; then python=python; fi
+        "$python" scripts/fetch_ffmpeg.py --target "$target"
+        bin="$PWD/dist/vendor/${target/\//-}"
+        "$bin/ffmpeg" -version
+        "$bin/ffprobe" -version
+        if [[ "$RUNNER_OS" == Windows ]]; then bin="$(cygpath -w "$bin")"; fi
+        echo "$bin" >> "$GITHUB_PATH"
