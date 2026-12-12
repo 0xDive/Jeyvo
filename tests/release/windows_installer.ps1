@@ -18,6 +18,18 @@ $null = New-Item -ItemType Directory -Path $data -Force
 $null = New-Item -ItemType Directory -Path $recordings -Force
 Set-Content -LiteralPath $marker -Value 'DO NOT DELETE' -NoNewline
 Set-Content -LiteralPath $recordingMarker -Value 'TEST ORIGINAL' -NoNewline
+function Invoke-TestInstaller([string]$Path, [string[]]$Arguments, [string]$Step) {
+    Write-Host "Checking $Step"
+    # Start-Process -Wait also waits for descendants launched by the shell.
+    # Inno's own exit code signals completion of the requested operation.
+    $process = Start-Process -FilePath $Path -ArgumentList $Arguments -WindowStyle Hidden -PassThru
+    try {
+        if (-not $process.WaitForExit(180000)) { throw "$Step timed out after 3 minutes" }
+        if ($process.ExitCode -ne 0) { throw "$Step failed: $($process.ExitCode)" }
+    } finally {
+        $process.Dispose()
+    }
+}
 function Assert-PersistentData {
     if ((Get-Content -LiteralPath $marker -Raw) -ne 'DO NOT DELETE') { throw 'Settings changed during install/update/uninstall' }
     if ((Get-Content -LiteralPath $recordingMarker -Raw) -ne 'TEST ORIGINAL') { throw 'Recording changed during install/update/uninstall' }
@@ -25,8 +37,7 @@ function Assert-PersistentData {
 try {
     foreach ($cycle in @(1, 2)) {
         $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',("/DIR=" + '"' + $program + '"'))
-        $process = Start-Process -FilePath $installer -ArgumentList $args -Wait -PassThru
-        if ($process.ExitCode -ne 0) { throw "Inno install/upgrade #$cycle failed: $($process.ExitCode)" }
+        Invoke-TestInstaller $installer $args "$Edition install/upgrade #$cycle"
         $installed = Join-Path $program 'Jeyvo.exe'
         if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { throw "Missing installed $installed" }
         foreach ($tool in @('ffmpeg.exe', 'ffprobe.exe')) {
@@ -42,8 +53,7 @@ try {
     if ($SwitchInstaller) {
         $second = (Resolve-Path $SwitchInstaller).Path
         $args = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',("/DIR=" + '"' + $program + '"'))
-        $process = Start-Process -FilePath $second -ArgumentList $args -Wait -PassThru
-        if ($process.ExitCode -ne 0) { throw "Edition switch failed: $($process.ExitCode)" }
+        Invoke-TestInstaller $second $args "Switch $Edition to $SwitchEdition"
         foreach ($tool in @('ffmpeg.exe', 'ffprobe.exe')) {
             $candidate = Join-Path $program $tool
             if ($SwitchEdition -eq 'bundled') {
@@ -54,8 +64,7 @@ try {
     }
     $uninstaller = Join-Path $program 'unins000.exe'
     if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Missing Inno uninstaller' }
-    $process = Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
-    if ($process.ExitCode -ne 0) { throw "Uninstall failed: $($process.ExitCode)" }
+    Invoke-TestInstaller $uninstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') 'Uninstall'
     if (Test-Path -LiteralPath (Join-Path $program 'Jeyvo.exe')) { throw 'Jeyvo.exe not removed' }
     Assert-PersistentData
     Write-Host "PASS: $Edition native install, update, uninstall; data retained"

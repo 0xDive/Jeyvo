@@ -85,3 +85,31 @@ func TestTelegramErrorDoesNotExposeBotToken(t *testing.T) {
 		t.Fatalf("bot token in error: %v", err)
 	}
 }
+
+func TestShutdownRetriesInterruptedNotification(t *testing.T) {
+	st, err := newStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.patchSettings(map[string]json.RawMessage{
+		"telegram_token":   json.RawMessage(`"test_secret"`),
+		"telegram_chat_id": json.RawMessage(`"100"`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	delivered := 0
+	client := &http.Client{Transport: telegramAlertTransport(func(r *http.Request) (*http.Response, error) {
+		delivered++
+		return &http.Response{StatusCode: 200, Body: http.NoBody}, nil
+	})}
+	m := newManager(context.Background(), st, client)
+	m.sendAlert("end", "ch1", "r1", "r1", "Recording saved")
+	if _, ok, err := m.queue.Claim(jobs.Notify, time.Minute); err != nil || !ok {
+		t.Fatalf("claim notification: ok=%v err=%v", ok, err)
+	}
+	m.flushNotificationsOnShutdown(2 * time.Second)
+	events := m.alerts.snapshot(m.queue)
+	if delivered != 1 || len(events) != 1 || events[0].State != string(jobs.Done) {
+		t.Fatalf("shutdown delivered %d notifications, events: %+v", delivered, events)
+	}
+}

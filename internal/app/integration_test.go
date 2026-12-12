@@ -86,6 +86,8 @@ func TestManagerAndTelegramLifecycle(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m := newManager(ctx, store, &http.Client{Timeout: 10 * time.Second})
+	stop := sync.OnceFunc(func() { cancel(); m.wait() })
+	defer stop()
 	m.startBackgroundWorkers()
 	m.sync()
 	var record Record
@@ -104,8 +106,7 @@ waitDone:
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	cancel()
-	m.wait()
+	stop()
 	if record.DurationSeconds != 4 || record.Bytes < 30000 || len(record.Files) != 1 || !strings.HasSuffix(record.Files[0].Path, ".mp4") {
 		t.Fatalf("recording %+v", record)
 	}
@@ -122,8 +123,15 @@ waitDone:
 	if _, err := os.Stat(strings.TrimSuffix(record.Files[0].Path, ".mp4") + ".ts"); !os.IsNotExist(err) {
 		t.Fatal("temporary TS was not removed after successful remux")
 	}
-	first := <-received
-	second := <-received
+	var messages [2]string
+	for i := range messages {
+		select {
+		case messages[i] = <-received:
+		case <-time.After(3 * time.Second):
+			t.Fatalf("received %d of 2 Telegram notifications after shutdown", i)
+		}
+	}
+	first, second := messages[0], messages[1]
 	if !strings.Contains(first, "Началась запись") || (!strings.Contains(second, "4.0") && !strings.Contains(second, "00:00:04")) || !strings.Contains(second, ".mp4") {
 		t.Fatalf("Telegram order/messages: %s -- %s", first, second)
 	}
