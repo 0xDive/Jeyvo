@@ -165,7 +165,7 @@ async function refresh() {
     $('captureLimitStatus').textContent = `${slots.active || 0} записывается · ${slots.queued || 0} ожидает · лимит: ${slots.maximum ? slots.maximum : 'нет'}`;
     if (!loadedSettings) { fillSettings(appState.settings); loadedSettings = true; }
     render();
-    if (currentView === 'overview' || currentView === 'system' || currentView === 'monitor') loadSystemStats();
+    if (currentView === 'system' || currentView === 'monitor') loadSystemStats();
     if (currentView === 'monitor') window.JeyvoMonitorUI?.refresh();
     if (currentView === 'analytics') window.JeyvoAnalyticsUI?.refresh();
     if (currentView === 'activity') window.JeyvoMonitorUI?.refreshEvents();
@@ -192,12 +192,7 @@ async function refresh() {
 }
 function render() {
   const channels = appState.channels;
-  const recording = channels.filter(ch => ch.runtime.state === 'recording').length;
-  $('statChannels').textContent = channels.length;
   $('navChannelCount').textContent = channels.length;
-  $('statRecording').textContent = recording;
-  $('statRecords').textContent = appState.totals.count;
-  $('statSize').textContent = bytes(appState.totals.bytes);
   // Render only the visible workspace. Hidden tables must not be rebuilt
   // every four seconds: that loses keyboard focus, selection and scroll.
   if (currentView === 'channels') renderChannels();
@@ -208,7 +203,6 @@ function render() {
       libraryTab === 'records' && archivePage && !archiveHasFilters()) loadArchive();
   lastArchiveCount = count;
   if (currentView === 'activity' && !window.JeyvoMonitorUI?.eventsLoaded) renderEvents();
-  if (currentView === 'overview') renderOverview();
   if (currentView === 'settings') { renderTwitchAccount(); renderEventSubStatus(); updateRemoteStatus(appState.web_access); }
   window.JeyvoMonitorUI?.updateChannels(channels);
 }
@@ -825,7 +819,6 @@ async function loadJobs() {
 }
 
 
-$('newChannel').addEventListener('click', () => openChannel(null));
 document.querySelectorAll('[data-add-channel]').forEach(btn => btn.addEventListener('click', () => openChannel(null)));
 const settingsNavButtons = Array.from(document.querySelectorAll('[data-settings-target]'));
 const settingsNavSections = settingsNavButtons.map(btn => $(btn.dataset.settingsTarget)).filter(Boolean);
@@ -1090,7 +1083,7 @@ $('trashRows').addEventListener('click',async event=>{
   await loadTrash();await refresh();archivePage=null;
  }catch(e){toast(e.message,true)}finally{button.disabled=false}
 });
-for (const container of [$('libraryGrid'), $('historyRows'), $('recentRecords'), $('liveRows')]) {
+for (const container of [$('libraryGrid'), $('historyRows')]) {
   container.addEventListener('error', event => {
     if (event.target?.tagName !== 'IMG') return;
     event.target.hidden = true;
@@ -1386,6 +1379,15 @@ async function refreshRecoveryGPU(recordID,singleMP4){
     // Auto keeps the verified stream-copy attempt ahead of GPU re-encoding.
   }catch(err){if(focusedRecordId===recordID)info.textContent='GPU недоступен: '+err.message;}
 }
+// Short names stay readable even when the archive sits several folders deep.
+function recordFileInfo(path, label, note) {
+  const name = String(path || '').split(/[\\/]/).pop();
+  const location = name && name !== path
+    ? `<details class="record-location"><summary>${escapeHtml(name)}</summary><div>${escapeHtml(path)}</div></details>`
+    : `<div>${escapeHtml(name)}</div>`;
+  return `<div class="record-file-info"><strong>${escapeHtml(label)}</strong>${location}<small>${note}</small></div>`;
+}
+
 async function openRecordDetail(id){
  try{
   const payload=await api('/api/recordings/'+encodeURIComponent(id));
@@ -1396,10 +1398,8 @@ async function openRecordDetail(id){
   const restorationLabel = recordState === 'recovered' ? ' · Восстановлено и проверено' : recordState === 'partial' ? ' · Восстановлено частично' : '';
   $('recordDetailSubtitle').textContent=[r.title && r.name, dateTime(r.started_at).join(' ')].filter(Boolean).join(' · ') + restorationLabel;
   const poster=$('recordDetailPoster');
-  poster.hidden=false;
-  poster.closest('.record-detail-main')?.classList.remove('sw22-no-poster');
-  poster.onerror=()=>{if(focusedRecordId===r.id){poster.hidden=true;poster.closest('.record-detail-main')?.classList.add('sw22-no-poster');}};
-  poster.onload=()=>{if(focusedRecordId===r.id){poster.hidden=false;poster.closest('.record-detail-main')?.classList.remove('sw22-no-poster');}};
+  poster.hidden=true;
+  poster.onload=()=>{if(focusedRecordId===r.id)poster.hidden=false;};
   poster.src='/api/recordings/'+encodeURIComponent(r.id)+'/poster?size=cover';
   const mediaLength=Number(r.verification?.duration_seconds)||0;
   const captureLength=Number(r.duration_seconds)||0;
@@ -1409,14 +1409,21 @@ async function openRecordDetail(id){
     r.verification?.status === 'verified' ? (/полная проверка|полное декодирование/i.test(r.verification?.warning||'') ? 'Декодирование пройдено' : 'Проверено') :
     r.verification?.status === 'basic' ? 'Только контейнер' : 'Не проводилась';
   const details=[['Состояние',recordStates[r.status]||r.status],['Восстановление',recordState === 'recovered' ? 'Готово' : recordState === 'partial' ? 'Частичное' : recordState === 'failed' ? 'Ошибка проверки' : recordState === 'timeline_mismatch' ? 'Неясная временная шкала' : 'Не требовалось'],['Время захвата',duration(r.duration_seconds)],['Длительность MP4',mediaLength>0?duration(mediaLength):'—'],['Размер',bytes(r.bytes)],['Части',String((r.source_files?.length||0) || (r.files?.length||0))],['Исходный контейнер',(()=>{const fs=[...(r.source_files||[]),...(r.files||[])];if(!fs.length)return 'Не определён';const kinds=new Set(fs.map(f=>/\.ts(?:\.part)?$/i.test(f.path||'')?'MPEG-TS':/\.(mp4|m4s|mov)$/i.test(f.path||'')?'fMP4/MP4':'Другой'));return [...kinds].join(', ');})()],['Кодек',r.verification?.video_codec||'Не определён'],['Разрешение',r.verification?.width?`${r.verification.width} × ${r.verification.height}`:'—'],['Звук',r.verification?.audio_codec||'Не определён'],['Проверка',verificationText]];
+  const resolution = r.verification?.width && r.verification?.height ? r.verification.width + ' × ' + r.verification.height : '';
+  $('recordMediaInfo').textContent = [recordStates[r.status] || r.status, duration(mediaLength || captureLength), resolution, bytes(r.bytes)].filter(Boolean).join('  ·  ');
+  $('recordRevealFolder').hidden = !(r.files?.length || r.source_files?.length);
   const shownDetails = recoverableSummaryDetails(details);
   $('recordDetailSummary').innerHTML=shownDetails.map(([name,value])=>`<div class="${recordState === 'failed' && name==='Проверка'?'problem':''}"><dt>${escapeHtml(name)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('');
   const hlsBoundaryLabels={filtered_ad_gap:'Разрыв после рекламной паузы',hls_discontinuity:'HLS DISCONTINUITY',container_changed:'Изменился формат исходных сегментов',fmp4_init_changed:'Изменились данные fMP4 init',missing_hls_segment:'Не удалось восстановить HLS-сегмент'};
   const hlsBoundary=(f)=>f.boundary_reason?` <span class="field-note">· ${escapeHtml(hlsBoundaryLabels[f.boundary_reason]||f.boundary_reason)}</span>`:'';
-  const mainFiles=(r.files||[]).map(f=>`<div><strong>${r.files?.length===1&&r.status==='done'?'Видео':'Сохранённая часть'}:</strong> ${escapeHtml(f.path)} <span class="field-note">${bytes(f.bytes)}</span>${hlsBoundary(f)}</div>`);
-  const sources=(r.source_files||[]).map((f,i)=>`<div data-original="${i}"><strong>Оригинальная часть:</strong> ${escapeHtml(f.path)} <span class="field-note">${bytes(f.bytes)}</span>${hlsBoundary(f)}</div>`);
-  $('recordDetailFiles').innerHTML=[...mainFiles,...sources].join('')||'Файлы не найдены';
-  $('recordRawSources').textContent='Проверка исходных TS…';
+  const mainFiles=(r.files||[]).map((f,i)=>{
+    const label = r.files.length === 1 ? 'Видео' : 'Часть ' + (i + 1);
+    return `<div class="record-file">${recordFileInfo(f.path, label, bytes(f.bytes) + hlsBoundary(f))}</div>`;
+  });
+  const sources=(r.source_files||[]).map((f,i)=>
+    `<div class="record-file" data-original="${i}">${recordFileInfo(f.path, 'Исходник ' + (i + 1), bytes(f.bytes) + hlsBoundary(f))}</div>`);
+  $('recordDetailFiles').innerHTML=[...mainFiles,...sources].join('');
+  $('recordRawSources').textContent='Проверяем исходники…';
   const issues=[['Потеряно HLS-сегментов',r.missing_segments||0],['Переподключений',r.reconnects||0],['Повторных запросов сегментов',r.segment_retries||0],['Спасено сегментов',r.recovered_segments||0],['Пропущено рекламы',duration(r.ads_filtered_seconds)],['Причина',r.reason||'—'],['Проверка',r.verification?.warning||'—'],['Ошибки обработки',(r.remux_errors||[]).join('; ')||'—'],['Длительность',r.recovery_partial?`Частично спасено ${duration(mediaLength)} из ${duration(captureLength)}; оригинал сохранён`:timelineWrong?`В MP4 ${duration(mediaLength)}, время захвата ${duration(captureLength)}. Это не доказывает повреждение: возможны пропуски, реклама или неполный эфир`:'Совпадает с захваченной']];
   $('recordDetailDiagnostic').innerHTML=issues.map(([key,value])=>`<div class="record-diagnostic-item ${(key==='Проверка'&&r.verification?.status==='failed')||(key==='Длительность'&&timelineWrong&&r.verification?.status==='failed')||(key==='Потеряно HLS-сегментов'&&value>0)?'problem':''} ${['Причина','Проверка','Ошибки обработки','Длительность'].includes(key)?'record-diagnostic-item--wide':''}"><dt>${escapeHtml(key)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('');
   const singleMP4=r.files?.length===1 && /\.(mp4|mov)$/i.test(r.files[0].path||'');
@@ -1487,10 +1494,11 @@ async function openRecordDetail(id){
   $('recordChatDownload').href = '/api/recordings/' + encodeURIComponent(r.id) + '/chat/export';
   $('recordChatMore').hidden = true;
   recordChatOffset = 0;
-  $('recordDetailMore').open = false;
+  document.querySelectorAll('.jv-record-menu[open]').forEach(menu => menu.open = false);
   $('recordDetailDialog').dataset.recordId=r.id;
   $('recordDetailDialog').showModal();
   $('recordDetailDialog').scrollTop = 0;
+  $('recordDetailDialog').querySelector('.record-tabs').scrollLeft = 0;
   void updateRecordRawSources(r.id);
   if(recoverable && singleMP4 && !repairedAny)void refreshRecoveryGPU(r.id,singleMP4);
   void loadRecordingAnnotations(r.id, true);
@@ -1514,7 +1522,7 @@ async function updateRecordRawSources(id) {
       const part = focusedRecord?.source_files?.[Number(row.dataset.original)];
       row.hidden = !!part && !part.boundary_reason && listed.has(part.path);
     }
-    section.innerHTML = sources.length ? sources.map(source => {
+    const rows = sources.map(source => {
       const confirmed = Number(source.committed_bytes || 0);
       const disk = Number(source.file_bytes || 0);
       const ready = Boolean(source.available && confirmed > 0);
@@ -1525,12 +1533,15 @@ async function updateRecordRawSources(id) {
       const checkpoint = source.last_committed_at ?
         ` · последний сегмент #${String(source.last_sequence)} (${new Date(source.last_committed_at).toLocaleTimeString('ru-RU')})` : '';
       const queued = disk > confirmed ? ` · получено на диск ${bytes(disk)}, подтверждено ${bytes(confirmed)}` : '';
-      return `<div class="jv-source-row"><div class="jv-source-detail"><strong>${escapeHtml(part)}</strong>` +
-        `<span>${escapeHtml(state)}${confirmed ? ' · ' + bytes(confirmed) : ''}${escapeHtml(checkpoint)}${escapeHtml(queued)}</span>` +
-        `<small title="${escapeHtml(source.path||'')}">${escapeHtml(source.path||'')}</small>` +
-        (source.error ? `<small class="problem">${escapeHtml(source.error)}</small>` : '') +
-        `</div>${ready ? `<a class="button secondary" href="/api/recordings/${encodeURIComponent(id)}/sources/${Number(source.index)}" download="${escapeHtml(source.filename||('source.'+(format === 'fMP4' ? 'mp4' : 'ts')))}">Скачать ${format}</a>` : ''}</div>`;
-    }).join('') : '<span class="field-note">Для этой записи пока нет доступных исходных TS/fMP4 файлов.</span>';
+      const note = escapeHtml(state) + (confirmed ? ' · ' + bytes(confirmed) : '') +
+        escapeHtml(checkpoint) + escapeHtml(queued) +
+        (source.error ? `<span class="problem">${escapeHtml(source.error)}</span>` : '');
+      const download = ready ? `<a class="button secondary" href="/api/recordings/${encodeURIComponent(id)}/sources/${Number(source.index)}" download="${escapeHtml(source.filename||('source.'+(format === 'fMP4' ? 'mp4' : 'ts')))}">Скачать ${format}</a>` : '';
+      return `<div class="record-file">${recordFileInfo(source.path || source.filename, part, note)}${download}</div>`;
+    }).join('');
+    const expanded = new Set([...section.querySelectorAll('details[open]')].map(node => node.textContent));
+    section.innerHTML = rows || ($('recordDetailFiles').childElementCount ? '' : 'Файлы не найдены');
+    for (const node of section.querySelectorAll('details')) node.open = expanded.has(node.textContent);
     // Poll the actual journal, not an estimated bitrate or a fabricated progress bar.
     clearTimeout(rawSourceRefreshTimer);
     if (['recording','interrupted','finalizing'].includes(payload.status)) {
@@ -1599,19 +1610,6 @@ $('recordDetailDialog').addEventListener('close', () => {
   delete $('recordDetailDialog').dataset.recordId;
 });
 
-// Native disclosure sections are keyboard accessible. Preferences are local
-// and applied per section, not per recording, so users can customize density.
-for (const name of ['recordFilesFold','recordDiagnosticFold','recordEncodingFold','recordMarkersFold','recordChatFold','recordRecoveryFold']) {
-  const fold = $(name);
-  const key = 'jeyvo.details.' + name;
-  try {
-    const saved = localStorage.getItem(key);
-    if (saved !== null) fold.open = saved === 'open';
-  } catch (_) {}
-  fold.addEventListener('toggle', () => {
-    try { localStorage.setItem(key, fold.open ? 'open':'closed'); } catch (_) {}
-  });
-}
 $('recordDetailPoster').addEventListener('error', () => { $('recordDetailPoster').hidden = true; });
 $('closeRecordDetail').addEventListener('click',()=>$('recordDetailDialog').close());
 $('recordDetailDialog').addEventListener('close',()=>{clearTimeout(recordChatSearchTimer);recordChatSerial++;focusedRecord=null;focusedRecordId=null;loadedMarkers=[];loadedChatMessages=[];$('recordDetailPoster').removeAttribute('src')});
@@ -1770,7 +1768,7 @@ function readWatchRoute() {
 }
 const restoredView = window.location.hash.replace(/^#/, '') === 'history' ? 'library' : window.location.hash.replace(/^#/, '');
 const initialWatch = readWatchRoute();
-switchView(initialWatch ? 'watch' : ['overview','channels','library','integrity','import','processing','monitor','analytics','activity','storage','system','settings','search'].includes(restoredView) ? restoredView : 'library', {preserveHash: Boolean(initialWatch)});
+switchView(initialWatch ? 'watch' : ['channels','library','integrity','import','processing','monitor','analytics','activity','storage','system','settings','search'].includes(restoredView) ? restoredView : 'library', {preserveHash: Boolean(initialWatch)});
 window.addEventListener('hashchange', () => {
   const watch = readWatchRoute();
   if (watch) {
@@ -1779,7 +1777,7 @@ window.addEventListener('hashchange', () => {
     return;
   }
   const page = window.location.hash.slice(1) || 'library';
-  if (page === 'history') { switchView('library'); return; }
+  if (page === 'history' || page === 'overview') { switchView('library'); return; }
   if (page !== currentView) switchView(page);
 });
 
@@ -1787,13 +1785,13 @@ window.addEventListener('hashchange', () => {
 function switchView(name, {preserveHash=false}={}) {
   // Old saved /#system links remain valid, but the duplicate page is removed.
   if (name === 'system') name = 'monitor';
-  if (!['overview', 'channels', 'library', 'integrity', 'import', 'processing', 'monitor', 'analytics', 'activity', 'search', 'storage', 'system', 'settings', 'watch'].includes(name)) return;
+  if (!['channels', 'library', 'integrity', 'import', 'processing', 'monitor', 'analytics', 'activity', 'search', 'storage', 'system', 'settings', 'watch'].includes(name)) return;
   if (currentView === 'watch' && name !== 'watch') window.JeyvoPlayerUI?.close();
   const returningToArchive = currentView === 'watch' && name === 'library';
   if (currentView === 'library' && name === 'watch') archiveScroll = window.scrollY;
   currentView = name;
   if (!preserveHash && window.location.hash !== '#' + name) window.location.hash = name;
-  const titles = {overview:'Обзор',channels:'Каналы',library:'Записи',search:'Поиск по чатам',integrity:'Проверка и ремонт',import:'Скачать VOD',processing:'Обработка',monitor:'Мониторинг',analytics:'Аналитика',activity:'Журнал',storage:'Хранилище',system:'Система',settings:'Настройки',watch:'Просмотр записи'};
+  const titles = {channels:'Каналы',library:'Записи',search:'Поиск по чатам',integrity:'Проверка и ремонт',import:'Скачать VOD',processing:'Обработка',monitor:'Мониторинг',analytics:'Аналитика',activity:'Журнал',storage:'Хранилище',system:'Система',settings:'Настройки',watch:'Просмотр записи'};
   document.title = titles[name] + ' — Jeyvo';
   document.querySelectorAll('.view').forEach(node => {
     const isActive = node.id === 'view-' + name;
@@ -1810,7 +1808,6 @@ function switchView(name, {preserveHash=false}={}) {
   if ($('workspacePageName')) $('workspacePageName').textContent = name === 'watch' ? 'Просмотр записи' : titles[name];
   // Populate each page on entry, then refresh only what is visible.
   if (appState && name === 'channels') renderChannels();
-  if (appState && name === 'overview') { renderOverview(); loadSystemStats(true); }
   if (appState && name === 'settings') { renderTwitchAccount(); renderEventSubStatus(); }
   // Returning to Settings preserves the selected subsection and unsaved form values.
   if (name === 'settings' && !loadedHardware) { loadedHardware = true; refreshHardware(); }
@@ -1830,66 +1827,6 @@ function switchView(name, {preserveHash=false}={}) {
   if (name === 'storage') window.JeyvoStorageUI?.refresh();
   window.scrollTo({top: returningToArchive ? archiveScroll : 0, behavior:'instant'});
 }
-// Replacing an <img> every polling cycle cancels slow Twitch/Kick requests.
-// Preserve image-bearing rows until their actual visible content changes.
-const overviewMarkupCache = new Map();
-function updateOverviewMarkup(id, markup) {
-  if (overviewMarkupCache.get(id) === markup) return;
-  const node = $(id);
-  if (!node) return;
-  node.innerHTML = markup;
-  overviewMarkupCache.set(id, markup);
-}
-function renderOverview() {
-  if (!appState) return;
-  const channels = appState.channels || [];
-  const recordings = appState.recordings || [];
-  // Retry placeholder images occasionally without replacing rows every poll.
-  const avatarRevision = Math.floor(Date.now() / 120000);
-  // Overview is a working surface, not a second dashboard of duplicated KPIs.
-  // Keep the visible lists intentionally bounded; full management is in its own view.
-  updateOverviewMarkup('liveRows', channels.slice(0,7).map(ch => {
-    const state=ch.runtime?.state || 'offline';
-    const live=['recording','ads'].includes(state);
-    const problem=ch.enabled && ['error','cooldown','reconnecting'].includes(state);
-    const offline=ch.enabled && state==='offline';
-    const stateClass=live?'recording':problem?'error':offline?'offline':'disabled';
-    const status = ch.enabled ? (stateNames[state]||state) : 'Отключён';
-    const platform=platformName(ch.url||'');
-    // Display actual capture bytes, never an estimated percentage or invented KPI.
-    const captured = Number(ch.runtime?.bytes);
-    const captureNote = live && Number.isFinite(captured) && captured > 0
-      ? ` · ${bytes(captured)}` : '';
-    return `<button type="button" class="sw24-home-channel" data-home-channel="${escapeHtml(ch.id)}" aria-label="Открыть канал ${escapeHtml(ch.name)}">
-       <span class="sw24-home-avatar"><img src="/api/channels/${encodeURIComponent(ch.id)}/avatar?rev=${avatarRevision}" loading="lazy" decoding="async" alt=""></span>
-       <span class="sw24-home-channel-name"><strong>${escapeHtml(ch.name)}</strong><small>${escapeHtml(platform)}${captureNote}</small></span>
-       <span class="sw24-home-state ${stateClass}">${escapeHtml(status)}</span>
-       <span class="sw24-home-arrow" aria-hidden="true">→</span></button>`;
-  }).join('') || '<div class="empty">Нет каналов. Добавьте источник, чтобы начать наблюдение.</div>');
-  const issues=recordings.filter(rec=>recordNeedsRepair(rec)).slice(0,4);
-  $('sw24HomeIssues').innerHTML=issues.length?issues.map(rec=>{
-    const fileSecs=Number(rec.verification?.duration_seconds)||0;
-    const capSecs=Number(rec.duration_seconds)||0;
-    const note=capSecs&&fileSecs?`Захвачено ${duration(capSecs)} · файл ${duration(fileSecs)}`:(rec.verification?.warning||'Проверка файла не пройдена');
-    return `<button class="sw24-home-issue" type="button" data-home-record="${escapeHtml(rec.id)}"><strong>${escapeHtml(rec.name)}</strong><span>Требует исправления или проверки</span><small>${escapeHtml(note)}</small><b>Открыть запись →</b></button>`;
-  }).join('') : recordings.length
-    ? '<div class="sw24-home-ok"><span aria-hidden="true">✓</span>В последних записях ошибок не найдено</div>'
-    : '<div class="empty">Пока нет записей для проверки</div>';
-  updateOverviewMarkup('recentRecords', recordings.slice(0,6).map(rec=>{
-    const [day]=dateTime(rec.started_at);
-    const state = recordRecoveryState(rec);
-    const good=['recovered','verified','partial'].includes(state);
-    const bad=recordNeedsRepair(rec);
-    const resultLabel = bad ? 'Ошибка проверки' : state==='partial' ? 'Восстановлено частично' : state==='recovered' ? 'Восстановлено' : state==='timeline_mismatch' ? 'Проверить таймлайн' : good ? 'Проверено' : rec.status==='recording' ? 'Записывается' : 'Запись сохранена';
-    return `<button type="button" class="sw24-home-record" data-home-record="${escapeHtml(rec.id)}" aria-label="Сведения о записи ${escapeHtml(rec.name)}">
-       <span class="sw24-home-thumb"><img src="/api/recordings/${encodeURIComponent(rec.id)}/poster" loading="lazy" decoding="async" alt=""></span>
-       <span class="sw24-home-record-name"><strong>${escapeHtml(rec.title || rec.name)}</strong><small>${rec.title ? escapeHtml(rec.name) + ' · ' : ''}${escapeHtml(day)} · ${duration(rec.duration_seconds)} · ${bytes(rec.bytes)}</small></span>
-       <span class="sw24-home-result ${bad?'bad':good?'good':''}">${resultLabel}</span>
-       <span class="sw24-home-arrow" aria-hidden="true">→</span></button>`;
-  }).join('') || '<div class="empty">Записей пока нет</div>');
-}
-$('liveRows').addEventListener('click',event=>{const row=event.target.closest('[data-home-channel]');if(row){switchView('monitor');window.JeyvoMonitorUI?.selectChannel?.(row.dataset.homeChannel);}});
-for(const id of ['sw24HomeIssues','recentRecords']) $(id).addEventListener('click',event=>{const b=event.target.closest('[data-home-record]');if(b)openRecordDetail(b.dataset.homeRecord);});
 async function refreshHardware(force = false) {
   const node = $('gpuCapabilities');
   node.textContent = 'Загрузка данных FFmpeg…';
@@ -1941,11 +1878,6 @@ function renderSystemStats(stat) {
   $('sysQueueHealth').classList.toggle('has-error', Number(model.failed) > 0);
   $('navFailedJobs').textContent = model.failed;
   $('navFailedJobs').hidden = Number(model.failed) === 0;
-  $('overviewQueueText').textContent = Number(model.failed) > 0
-    ? `Ошибок обработки: ${model.failed}`
-    : `Очередь: ${model.pending} · Выполняется: ${model.running}`;
-  $('overviewServiceText').textContent = `${model.recordingChannels} записывается · ${model.speed}`;
-  $('overviewServiceDot').classList.remove('disconnected');
   $('sysHealthDot').classList.remove('disconnected');
   $('sysHealth').textContent = 'Сервер работает';
   const serverTime = stat.time ? new Date(stat.time) : new Date();
@@ -1962,8 +1894,6 @@ async function loadSystemStats(force = false) {
     const stat = await api('/api/system');
     renderSystemStats(stat);
   } catch (_) {
-    $('overviewServiceText').textContent = 'Не удалось получить состояние системы';
-    $('overviewServiceDot').classList.add('disconnected');
     $('sysHealth').textContent = 'Мониторинг недоступен';
     $('sysHealthDot').classList.add('disconnected');
     $('sysUpdated').textContent = 'Не удалось обновить показатели';

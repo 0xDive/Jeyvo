@@ -67,7 +67,6 @@
         <button class="nav-link" type="button" data-view="import" data-keywords="скачать импорт vod twitch youtube" title="Скачать VOD" aria-label="Скачать VOD"><svg class="nav-glyph" data-icon="download" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span class="nav-label">Скачать VOD</span></button>
         <div class="nav-group-label">Запись эфиров</div>
         <button class="nav-link" type="button" data-view="channels" data-keywords="стримеры площадки эфиры" title="Каналы" aria-label="Каналы"><svg class="nav-glyph" data-icon="radio-tower" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4-8.4a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14m14-14a10 10 0 0 1 0 14"/></svg><span class="nav-label">Каналы</span><span id="navChannelCount" class="nav-count">0</span></button>
-        <button class="nav-link" type="button" data-view="overview" data-keywords="статус сводка" title="Обзор" aria-label="Обзор"><svg class="nav-glyph" data-icon="layout-dashboard" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Обзор</span></button>
         <button class="nav-link" type="button" data-view="processing" data-keywords="задачи очередь перекодирование ffmpeg" title="Обработка" aria-label="Обработка"><svg class="nav-glyph" data-icon="workflow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/></svg><span class="nav-label">Обработка</span><span id="navFailedJobs" class="nav-count warn-count" hidden>0</span></button>
         <button class="nav-link" type="button" data-view="integrity" data-keywords="ремонт восстановление повреждения сегменты диагностика паспорт запись" title="Проверка и ремонт" aria-label="Проверка и ремонт"><svg class="nav-glyph" data-icon="shield-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span class="nav-label">Проверка</span></button>
       </nav>
@@ -116,16 +115,6 @@
         <div class="workspace-command-hint">Разделы Jeyvo</div><div class="workspace-command-results" id="workspaceCommandResults" role="listbox" aria-label="Найденные разделы"></div>
       </dialog>
       <main class="content">
-        <section id="view-overview" class="view sw24-home" aria-label="Обзор" hidden>
-          <div class="page-heading"><div><h1>Обзор</h1></div><button class="button primary" id="newChannel" type="button"><span class="plus-glyph">+</span> Добавить канал</button></div>
-          <div class="sw24-home-status"><span class="server-indicator" id="overviewServiceDot"></span><span id="overviewServiceText">Проверка состояния…</span><span aria-hidden="true">·</span><button type="button" class="quiet-link" id="overviewQueueText" data-goto="processing" data-processing-view="failed">Очередь: —</button></div>
-          <div class="sw24-home-grid">
-            <section class="surface sw24-home-panel" aria-label="Каналы"><div class="sw24-home-head"><h2>Каналы <span id="statChannels">—</span></h2><button type="button" class="quiet-link" data-goto="channels">Все каналы →</button></div><div id="liveRows" class="sw24-home-channels"><div class="empty">Загрузка…</div></div></section>
-            <section class="surface sw24-home-panel" aria-label="Проверка записей"><div class="sw24-home-head"><h2>Проверка записей</h2><button type="button" class="quiet-link" data-goto="integrity">Подробнее →</button></div><div id="sw24HomeIssues"><div class="empty">Проверяем записи…</div></div></section>
-          </div>
-          <section class="surface sw24-home-panel sw24-home-library" aria-label="Последние записи"><div class="sw24-home-head"><h2>Последние записи <span id="statRecords">—</span></h2><button type="button" class="quiet-link" data-goto="library">Медиатека →</button></div><div id="recentRecords" class="sw24-home-recordings"><div class="empty">Загрузка…</div></div></section>
-          <div class="sw24-home-hidden-metrics" hidden><span id="statRecording"></span><span id="statSize"></span></div>
-        </section>
         <section id="view-channels" class="view channel-page" aria-label="Каналы" hidden>
           <div class="page-heading hub-heading">
             <div><h1>Каналы</h1></div>
@@ -1070,21 +1059,43 @@
     </form>
   </dialog>
   <dialog id="recordDetailDialog" class="record-detail-dialog" aria-labelledby="recordDetailTitle" aria-modal="true">
-    <div class="record-detail-head"><div><h2 id="recordDetailTitle">Запись</h2><p id="recordDetailSubtitle" class="field-note"></p></div><div class="sw24-record-head-actions"><button type="button" class="button secondary" id="closeRecordDetail" aria-label="Закрыть сведения о записи">Закрыть</button></div></div>
     <div class="record-detail-content">
-      <div class="record-detail-main"><img id="recordDetailPoster" hidden alt="Кадр из записи" loading="lazy"><dl class="record-detail-stats" id="recordDetailSummary"></dl></div>
-      <div class="record-detail-actions">
-        <button class="button primary" type="button" id="recordRepairPrimary" hidden>Пересобрать запись</button>
-        <button class="button primary" type="button" id="recordDetailPreview">Смотреть</button>
-        <details class="jv-record-action-menu" id="recordDetailMore"><summary>Ещё</summary><div class="jv-record-action-menu-items">
-          <button class="button secondary" type="button" id="recordVerifyFast">Быстрая проверка</button>
-          <button class="button secondary" type="button" id="recordVerifyFull">Полная проверка</button>
-          <button type="button" class="button secondary" id="sw24RecordLog">Журнал записи</button>
-        </div></details>
-      </div>
+      <header class="record-intro">
+        <button type="button" class="record-close" id="closeRecordDetail" aria-label="Закрыть сведения о записи" autofocus>
+          <svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+        <img id="recordDetailPoster" hidden alt="Кадр из записи">
+        <div class="record-caption-block">
+          <p id="recordDetailSubtitle"></p>
+          <h2 id="recordDetailTitle" dir="auto">Запись</h2>
+          <p id="recordMediaInfo"></p>
+        </div>
+        <div class="record-commands">
+          <button class="button primary" type="button" id="recordDetailPreview"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 3v18l15-9z"/></svg>Смотреть</button>
+          <button class="button secondary" type="button" id="recordRevealFolder" title="Показать расположение файлов и способы открытия"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Папка записи</button>
+          <button class="button secondary" type="button" id="recordRepairPrimary" hidden>Пересобрать запись</button>
+        </div>
+      </header>
+      <div class="record-tabs" role="tablist" aria-label="Разделы записи"></div>
       <div class="record-detail-sections" aria-label="Подробные сведения о записи">
-        <details class="record-fold" id="recordFilesFold" open><summary>Файлы <span class="record-fold-hint">Пути и исходные части</span></summary><div class="record-fold-body"><div class="record-fold-actions"><button type="button" class="button secondary" id="recordRevealFolder" title="Показать расположение файлов и способы открытия">Папка записи</button></div><div id="recordDetailFiles" class="record-detail-files"></div><div id="recordRawSources" class="jv-source-list" aria-live="polite"></div></div></details>
-        <details class="record-fold" id="recordDiagnosticFold"><summary>Диагностика <span class="record-fold-hint">Сегменты, обрывы и FFprobe</span></summary><div class="record-fold-body"><div class="record-fold-actions"><a class="quiet-link" id="recordDiagnosticExport" href="#" download="jeyvo-record-diagnostics.zip">Скачать диагностику ZIP</a></div><dl id="recordDetailDiagnostic" class="record-detail-diagnostic"></dl>
+        <details class="record-fold" id="recordFilesFold" open>
+          <summary>Файлы</summary>
+          <div class="record-fold-body">
+            <div id="recordDetailFiles"></div>
+            <div id="recordRawSources" aria-live="polite"></div>
+          </div>
+        </details>
+        <details class="record-fold" id="recordDiagnosticFold">
+          <summary>Диагностика</summary>
+          <div class="record-fold-body">
+            <div class="record-fold-actions">
+              <button class="button secondary" type="button" id="recordVerifyFast">Быстрая проверка</button>
+              <button class="button secondary" type="button" id="recordVerifyFull">Полная проверка</button>
+              <button type="button" class="button secondary" id="sw24RecordLog">Журнал записи</button>
+              <a class="quiet-link" id="recordDiagnosticExport" href="#" download="jeyvo-record-diagnostics.zip">Скачать диагностику ZIP</a>
+            </div>
+            <dl class="record-detail-stats" id="recordDetailSummary"></dl>
+            <dl id="recordDetailDiagnostic" class="record-detail-diagnostic"></dl>
 <details class="record-fold record-mac-advanced" id="recordMacFold" hidden><summary>Дополнительная совместимость с macOS</summary>
           <div class="record-fold-body">
             <p class="field-note">Windows и VLC могут воспроизводить MP4, который QuickTime показывает с зелёными блоками. Анализ формата не подтверждает отсутствие ошибок аппаратного декодера Apple.</p>

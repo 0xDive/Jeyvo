@@ -83,7 +83,6 @@
     & .nav-link:hover { color: var(--text); }
     & .nav-link[data-view="library"] { order: -3; }
     & .nav-link[data-view="channels"] { order: -2; }
-    & .nav-link[data-view="overview"] { order: -1; }
     & .nav-link[data-view="import"] { display: none; }
     & .nav-count:not([hidden]).warn-count { display: inline-flex !important; }
     & .sidebar-more { margin: 0; padding: 0; position: relative; border: 0; }

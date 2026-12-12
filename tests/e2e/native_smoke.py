@@ -98,6 +98,44 @@ def check_player_tools(page):
     page.set_viewport_size({"width":1366,"height":850})
 
 
+def check_record_details(page, card, recording):
+    filename = "запись_" + "a" * 140 + ".mp4"
+    path = "F:\\Архив\\" + "папка\\" * 25 + filename
+    record = {**recording, "files": [{"path": path, "bytes": 42000000}]}
+    page.route("**/api/recordings/sample", lambda route: route.fulfill(json={"record": record}))
+    page.route("**/api/recordings/sample/sources", lambda route: route.fulfill(json={"sources": [
+        {"filename": "source.ts", "path": "F:\\Архив\\source.ts", "index": 1,
+         "available": True, "committed_bytes": 43000000}
+    ]}))
+    card.locator("summary").click()
+    card.locator('[data-action="details"]').click()
+    dialog = page.locator("#recordDetailDialog")
+    dialog.locator("#recordDetailPoster").wait_for()
+    dialog.locator("#recordRawSources a[download]").wait_for()
+    assert not card.locator(".jv-record-menu").evaluate("el => el.open")
+    folder = dialog.locator("#recordRevealFolder")
+    tabs = dialog.locator('[role="tablist"]')
+    dialog.locator("#recordDetailFiles summary").click()
+    assert dialog.locator("#recordDetailFiles details > div").inner_text() == path
+    for width, height in [(1366, 850), (768, 720), (390, 844), (320, 620)]:
+        page.set_viewport_size({"width": width, "height": height})
+        dialog.evaluate("d => d.scrollTop = 0")
+        bounds = folder.bounding_box()
+        assert bounds["y"] + bounds["height"] + 8 <= tabs.bounding_box()["y"]
+        assert dialog.evaluate("d => d.scrollWidth <= d.clientWidth + 1")
+        assert dialog.locator("#recordFilesFold").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        assert dialog.locator(".record-file").first.bounding_box()["y"] >= tabs.bounding_box()["y"] + tabs.bounding_box()["height"] - 1
+        tabs.get_by_role("tab", name="Файлы").press("ArrowRight")
+        assert dialog.locator("#recordVerifyFast").is_visible()
+        assert dialog.locator("#recordDetailFiles").is_hidden()
+        assert dialog.locator('[role="tabpanel"]:visible').count() == 1
+        tabs.get_by_role("tab", name="Диагностика").press("Home")
+        assert dialog.locator("#recordDetailFiles").is_visible()
+    page.keyboard.press("Escape")
+    dialog.wait_for(state="hidden")
+    page.set_viewport_size({"width": 1366, "height": 850})
+
+
 def check_archive(page):
     """Use deterministic recordings without reading or writing a user's archive."""
     page.locator("#archiveEmpty").wait_for()
@@ -143,6 +181,7 @@ def check_archive(page):
     assert cards.count() == 3
     assert cards.nth(1).locator("img").get_attribute("src").endswith("/poster?size=cover")
     assert page.locator("#archiveResume").count() == 0
+    check_record_details(page, cards.nth(1), recording)
     cards.nth(1).locator(".archive-play").click()
     page.locator("#view-watch").wait_for()
     assert page.url.endswith("#watch/sample?t=42")
@@ -254,6 +293,12 @@ def main():
                     page.locator("#sidebarToggle").click()
                     assert page.locator("#appSidebar").bounding_box()["width"] < 500
                     assert page.locator("#view-storage").is_visible()
+                    assert page.locator('#view-overview, [data-view="overview"]').count() == 0
+                    page.evaluate("location.hash = 'overview'")
+                    page.wait_for_url("**/#library")
+                    page.locator("#view-library").wait_for()
+                    page.evaluate("location.hash = 'storage'")
+                    page.locator("#view-storage").wait_for()
                     page.locator("#appSidebar .brand-name").click()
                     page.locator("#view-library").wait_for()
                     page.locator("#sidebarToggle").click()

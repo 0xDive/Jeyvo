@@ -29,7 +29,7 @@ class Element {
 function environment({narrow=false, storage=new Map()}={}) {
   const elems=new Map();
   const byId=id=>{if(!elems.has(id))elems.set(id,new Element(id));return elems.get(id);};
-  const nav=['Обзор','Каналы','Записи'].map(label=>{
+  const nav=['Записи','Каналы','Обработка'].map(label=>{
     const e=new Element(label);e.title=label;e.getAttribute=k=>k==='aria-label'?label:'';return e;
   });
   const root={dataset:{theme:'graphite'},style:{setProperty(){}}};

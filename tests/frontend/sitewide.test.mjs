@@ -7,11 +7,11 @@ const html=read('index.html'), layout=read('styles.css'), filters=read('navigati
 const helpers=read('navigation_ui.js'), app=read('app.js'), hub=read('channel_hub_ui.js');
 const vod=read('vod_import_ui.js'), monitor=read('monitor_ui.js'), settings=read('settings_ui.css');
 
-test('all fourteen routed views are retained; the overview has one repair destination',()=>{
-  const views=['overview','channels','library','search','import','processing','monitor','analytics','activity','integrity','storage','system','settings','watch'];
+test('library replaces the overview while repair stays reachable',()=>{
+  const views=['channels','library','search','import','processing','monitor','analytics','activity','integrity','storage','system','settings','watch'];
   for(const view of views) assert.equal((html.match(new RegExp(`id="view-${view}"`,'g'))||[]).length,1,view);
-  const overview=html.split('id="view-overview"')[1].split('id="view-channels"')[0];
-  assert.equal((overview.match(/data-goto="integrity"/g)||[]).length,1);
+  assert.doesNotMatch(html, /id="view-overview"/);
+  assert.match(html, /data-view="integrity"/);
 });
 test('advanced archive filters are a sibling panel and never change toggle row position',()=>{
   const fragment=html.split('id="libraryToplineActions"')[1].split('id="libraryMetaStatus"')[0];

@@ -28,8 +28,8 @@ test('interface styles load after icons, with no extra CDN scripts, and keeps ap
   assert.match(html, /<link rel="stylesheet" href="\/interface\.css">/);
   assert.ok(html.indexOf('/interface.css') > html.indexOf('/sidebar_icons.css'));
   for (const id of ['appSidebar', 'workspaceThemeToggle', 'workspaceDensityToggle',
-      'view-overview', 'view-channels', 'view-library', 'view-processing', 'view-monitor',
-      'view-settings', 'liveRows', 'recentRecords', 'newChannel']) {
+      'view-channels', 'view-library', 'view-processing', 'view-monitor',
+      'view-settings']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }
   assert.doesNotMatch(html, /<script[^>]+src="https?:\/\//);
@@ -55,10 +55,10 @@ test('theme choices, mobile drawer and reduced-motion remain supported', () => {
   assert.ok(prefs.includes('clampWidth(width || 252)'));
 });
 
-test('recording overview shows only real capture bytes, not a fake progress', () => {
-  assert.ok(app.includes('const captured = Number(ch.runtime?.bytes)'));
-  assert.ok(app.includes('live && Number.isFinite(captured) && captured > 0'));
-  assert.ok(app.includes('${escapeHtml(platform)}${captureNote}'));
+test('removed overview leaves no menu, status counters or polling renderer', () => {
+  assert.doesNotMatch(html, /view-overview|data-view="overview"|layout-dashboard|id="recentRecords"/);
+  assert.doesNotMatch(app, /renderOverview|overviewService|overviewQueueText|statChannels|liveRows/);
+  assert.match(html, /data-add-channel/);
 });
 
 test('header controls use unified inline SVG, not unrelated unicode glyphs', () => {

@@ -12,7 +12,7 @@ test('4.60.1 multi-part incomplete recordings expose an actionable rebuild butto
   assert.match(app, /recordRepairPrimary'\)\.hidden = !recoverable \|\| repairedAny/);
   assert.match(app, /Пересобрать из \$\{partsCount\} частей/);
   assert.match(app, /recordRecoveryFold'\)\.open = showRecoveryPanel/);
-  assert.match(ui, /recovery\.open=!recovery\.hidden/);
+  assert.match(ui, /if \(active\) panel\.open = true/);
   assert.match(css, /#recordRecoveryFold>summary\{display:none\}/);
   assert.match(html, /id="recordRepairPrimary"/);
   assert.match(html, /id="recordRepair"/);

@@ -20,7 +20,7 @@ with sync_playwright() as p:
    window.escapeHtml = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
    window.bytes = n => Math.round(n/1024/1024)+' МиБ'; window.age=()=> '2 мин';
    window.qualityLabels={source:'Исходное'}; window.stateNames={recording:'В эфире'};
-   window.currentView='overview';
+   window.currentView='library';
    window.lastAlertFetch=0;
    window.appState={channels:[]};
    window.dateTime=()=>['08.11.2026','14:22'];

@@ -5,7 +5,7 @@ const root = new URL('../../internal/webui/static/', import.meta.url);
 const html = fs.readFileSync(new URL('index.html',root),'utf8');
 const css = fs.readFileSync(new URL('sidebar_icons.css',root),'utf8');
 const expected = [
-  ['overview','layout-dashboard'],['channels','radio-tower'],['library','film'],
+  ['channels','radio-tower'],['library','film'],
   ['search','message-square-search'],['import','download'],['processing','workflow'],
   ['monitor','activity'],['analytics','chart-column-increasing'],['activity','scroll-text'],
   ['integrity','shield-check'],['storage','hard-drive'],

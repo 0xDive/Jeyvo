@@ -37,7 +37,7 @@ test('journal scope suggestions never produce an unlimited multi-kind popup', ()
 
 test('the record detail retains the working media actions and uses one recovery panel', () => {
   assert.match(ui, /const recovery=el\('recordRecoveryFold'\)/);
-  assert.match(ui, /sections\.append\(recovery\)/);
+  assert.match(ui, /setRecordTab\(!recovery\.hidden \? 'recordRecoveryFold' : 'recordFilesFold'\)/);
   assert.match(ui, /\['recordEncodingFold','Обработка'\]/);
   assert.match(ui, /\['recordChatFold','Чат'\]/);
   assert.match(app, /window\.JeyvoRecordingPages\.updateRecord/);

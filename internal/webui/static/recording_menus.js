@@ -38,10 +38,4 @@
     if(event.target.closest?.('.jv-record-menu,.jv-recovery-more'))return;
     document.querySelectorAll(`${menus}[open]`).forEach(menu=>menu.open=false);
   },true);
-  document.addEventListener('click',event=>{
-    if(event.target.closest('#recordDetailMore .jv-record-action-menu-items button')){
-      const menu=document.getElementById('recordDetailMore');
-      if(menu)menu.open=false;
-    }
-  });
 })();

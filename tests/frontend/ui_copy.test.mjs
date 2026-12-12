@@ -26,7 +26,7 @@ function isolatedUI() {
   };
   // Evaluate functions without initializing real browser event handlers. The test
   // exercises the same rendering and copying functions shipped in app.js.
-  const source = script.split("$('newChannel').addEventListener(")[0] + `\n;
+  const source = script.split("document.querySelectorAll('[data-add-channel]')")[0] + `\n;
     globalThis.__ui = {
       setState(s) { appState = s; }, renderChannels, renderHistory, renderEvents, copyPaths,
       countLabel,
@@ -48,7 +48,7 @@ function state() { return {
 }; }
 
 test('Навигация и страницы без надзаголовков', () => {
-  for (const title of ['Обзор','Каналы','Записи','Обработка','Журнал','Система','Настройки']) {
+  for (const title of ['Каналы','Записи','Обработка','Журнал','Система','Настройки']) {
     assert.match(markup,new RegExp(`<h1>${title}</h1>`));
   }
   assert.doesNotMatch(markup, /page-kicker|РАБОЧАЯ ОБЛАСТЬ|СОСТОЯНИЕ СИСТЕМЫ|АРХИВ|КОНФИГУРАЦИЯ/);

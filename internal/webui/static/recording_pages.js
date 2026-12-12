@@ -362,51 +362,70 @@
     const text=JSON.stringify(journal.activeEvent,null,2);
     try{await navigator.clipboard.writeText(text);toast('Событие скопировано');}catch(_){toast('Не удалось скопировать',true);}
   });
-  // RECORD: move the existing, fully operational recovery component into one
-  // right-hand panel. Other controls stay wired to existing app.js handlers.
-  const content=el('recordDetailDialog').querySelector('.record-detail-content');
+  const dialog = el('recordDetailDialog');
   const recovery=el('recordRecoveryFold');
-  content.classList.add('sw24-record-grid');
-  // Keep file information and its actions in one column; otherwise the tall
-  // recovery panel stretches a row and leaves a large blank gap.
-  const left=document.createElement('div');
-  left.className='sw24-record-left';
-  const info=content.querySelector('.record-detail-main');
-  const actions=content.querySelector('.record-detail-actions');
-  info.before(left);
-  left.append(info,actions);
-  const tabs=document.createElement('div');tabs.className='sw24-record-tabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Разделы записи');
-  const folds=[['recordFilesFold','Исходники'],['recordDiagnosticFold','Диагностика'],['recordRecoveryFold','Восстановление'],['recordEncodingFold','Обработка'],['recordMarkersFold','Маркеры'],['recordChatFold','Чат']];
-  folds.forEach(([id,label],i)=>{
-    const b=document.createElement('button');b.type='button';b.dataset.recordTab=id;b.className='sw24-tab'+(i===0?' active':'');b.setAttribute('role','tab');b.setAttribute('aria-selected',String(i===0));b.textContent=label;tabs.append(b);
-  });
-  const sections=content.querySelector('.record-detail-sections');sections.append(recovery);sections.before(tabs);
-  function setRecordTab(id){
-    folds.forEach(([fold])=>{
-      const node=el(fold);node.classList.toggle('sw24-active',fold===id);
-      if(fold===id){node.open=true;}
-    });
-    tabs.querySelectorAll('button').forEach(b=>{const active=b.dataset.recordTab===id;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});
+  const tabs = dialog.querySelector('.record-tabs');
+  const folds = [
+    ['recordFilesFold','Файлы'], ['recordDiagnosticFold','Диагностика'],
+    ['recordRecoveryFold','Восстановление'], ['recordEncodingFold','Обработка'],
+    ['recordMarkersFold','Маркеры'], ['recordChatFold','Чат']
+  ];
+  for (const [id,label] of folds) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = id + 'Tab';
+    button.dataset.recordTab = id;
+    button.setAttribute('role','tab');
+    button.setAttribute('aria-controls',id);
+    button.textContent = label;
+    tabs.append(button);
+    const panel = el(id);
+    panel.setAttribute('role','tabpanel');
+    panel.setAttribute('aria-labelledby',button.id);
+    panel.tabIndex = 0;
   }
-  tabs.addEventListener('click',event=>{const b=event.target.closest('[data-record-tab]');if(b)setRecordTab(b.dataset.recordTab);});
-  setRecordTab('recordFilesFold');
+  function setRecordTab(id) {
+    if (el(id).hidden) id = 'recordFilesFold';
+    for (const button of tabs.children) {
+      const panel = el(button.dataset.recordTab);
+      const active = panel.id === id;
+      button.hidden = panel.hidden;
+      button.tabIndex = active ? 0 : -1;
+      button.setAttribute('aria-selected',String(active));
+      panel.classList.toggle('sw24-active',active);
+      if (active) panel.open = true;
+    }
+    if (dialog.open) {
+      // A sticky tab can be clicked far down a long chat or a diagnostics report.
+      dialog.scrollTop = Math.min(dialog.scrollTop, dialog.querySelector('.record-intro').offsetHeight);
+      const active = tabs.querySelector('[aria-selected="true"]');
+      active.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+  }
+  tabs.addEventListener('click',event => {
+    const button = event.target.closest('[data-record-tab]');
+    if (button) setRecordTab(button.dataset.recordTab);
+  });
+  tabs.addEventListener('keydown',event => {
+    const buttons = Array.from(tabs.children).filter(button => !button.hidden);
+    const index = buttons.indexOf(event.target);
+    const next = {ArrowLeft:index-1, ArrowRight:index+1, Home:0, End:buttons.length-1}[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const button = buttons[(next + buttons.length) % buttons.length];
+    setRecordTab(button.dataset.recordTab);
+    button.focus();
+  });
   const compare=document.createElement('div');compare.id='sw24RecordCompare';compare.className='sw24-compare';
   const recoveryBody=recovery.querySelector('.record-fold-body');recoveryBody.prepend(compare);
   function updateRecord(r,{timelineWrong,mediaLength,captureLength,recoverable,requiresRepair,repairedHealthy,repairedPartial}){
     setRecordTab(!recovery.hidden ? 'recordRecoveryFold' : 'recordFilesFold');
-    // The right-hand recovery panel hides its native <summary> in the CSS.
-    // Keep <details> open whenever it is visible, including incomplete
-    // multi-part captures. Otherwise the user sees an empty untoggleable box.
-    recovery.open=!recovery.hidden;
-    content.classList.toggle('sw24-healthy-record',recovery.hidden);
     if(recoverable){
       compare.innerHTML=`<div><small>Время захвата</small><strong>${html(duration(captureLength))}</strong></div>${mediaLength?`<div class="${requiresRepair?'bad':repairedPartial?'sw24-partial':''}"><small>Длительность MP4</small><strong>${html(duration(mediaLength))}</strong></div>`:''}`;
     } else compare.replaceChildren();
     recovery.classList.toggle('sw24-recovery-error',!!requiresRepair);
     recovery.classList.toggle('sw24-recovery-complete',!!(repairedHealthy || repairedPartial));
     recovery.classList.toggle('sw24-recovery-partial',!!repairedPartial);
-    tabs.querySelector('[data-record-tab="recordEncodingFold"]').hidden=el('recordEncodingPanel').hidden;
-    tabs.querySelector('[data-record-tab="recordRecoveryFold"]').hidden=recovery.hidden;
   }
   el('sw24RecordLog').addEventListener('click',()=>{const id=focusedRecordId;if(!id)return;const name=el('recordDetailTitle').textContent;el('recordDetailDialog').close();openJournal({type:'record',id,label:'Запись · '+name});});
   function setChannelScope(id,label){

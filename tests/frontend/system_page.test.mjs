@@ -14,7 +14,7 @@ function model(stats) {
 }
 
 test('Обработка и мониторинг доступны напрямую, а устаревшая Система скрыта из меню', () => {
-  for (const page of ['overview', 'channels', 'library', 'processing', 'activity', 'monitor', 'settings']) {
+  for (const page of ['channels', 'library', 'processing', 'activity', 'monitor', 'settings']) {
     assert.match(html, new RegExp(`data-view="${page}"`), `Нет пункта ${page}`);
     assert.match(html, new RegExp(`id="view-${page}"`), `Нет страницы ${page}`);
   }

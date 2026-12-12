@@ -23,15 +23,12 @@ fixture=r'''({poster})=>{
  const a=Array.from({length:7},(_,i)=>`<tr><td><div class="hub-channel-label"><input type="checkbox"><div class="hub-identity"><span class="hub-avatar">М</span><div class="hub-identity-text"><button class="hub-channel-name">Канал ${i+1}</button><div class="cell-secondary"><span class="platform-tag">twitch</span> twitch.tv/example${i}</div></div></div></div></td><td><span class="state-badge">В эфире</span></td><td>Исходное</td><td>34,7 ГиБ</td><td>Без папки</td><td class="right"><div class="action-buttons hub-actions">${Array.from({length:4},()=>`<button type="button" class="icon-button">${icon}</button>`).join('')}</div></td></tr>`).join('');
  e('channelRows').innerHTML=a;e('channelCount').textContent='7 каналов';
  e('channelGroupTree').innerHTML='<button class="button secondary">Все каналы</button><button class="button secondary">Без папки</button>';
- e('sw24HomeIssues').innerHTML='<div class="sw24-home-issue"><strong>Макс</strong><p>Требует проверки — 04:15:56</p><button class="quiet-link">Открыть запись</button></div>';
- e('recentRecords').innerHTML='<div class="sw24-home-record">Недавний эфир · Макс</div>';
- e('liveRows').innerHTML='<div class="sw24-home-channel">Канал Макс · запись идёт</div>';
  for(const id of ['view-settings','view-library','view-channels'])e(id).hidden=true;
  const sampleHistory=e('streamerHistoryRows');sampleHistory.innerHTML=Array.from({length:5},(_,i)=>`<article class="jv-history-session"><div class="jv-history-session-heading"><div class="jv-history-session-title"><h3>Макс</h3><p>${i===0?'Очень длинное название стрима, чтобы проверить переносы текста и границы карточки': 'Прямой эфир'} · 7 ноября 2026</p></div><span class="jv-history-match">Отдельный эфир</span></div><div class="jv-history-copies"><div class="jv-history-copy"><div class="jv-history-copy-info"><strong>Локальный эфир</strong><small>04:15:56 · Без полной проверки</small></div><div class="jv-history-copy-buttons"><button class="button secondary">Открыть</button></div></div></div></article>`).join('');
  const alerts=e('alertHistoryRows');alerts.innerHTML=Array.from({length:8},(_,i)=>`<tr><td>${i%3===0?'Обработка готова':'Начало записи'}</td><td>Макс</td><td>08.11.2026 16:14</td><td>Доставлено</td></tr>`).join('');
  e('alertHistoryStatus').textContent='Показано 8 из 40 последних событий'; e('alertShowMore').hidden=false;
 }'''
-views=['overview','channels','library','search','import','processing','monitor','analytics','activity','integrity','storage','system','settings','watch']
+views=['channels','library','search','import','processing','monitor','analytics','activity','integrity','storage','system','settings','watch']
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,executable_path='/usr/bin/chromium',args=['--no-sandbox'])
     results=[]
@@ -46,7 +43,7 @@ with sync_playwright() as p:
             sizes=page.evaluate('''() => {let v=document.querySelector('.view.active'),c=document.querySelector('main.content'),root=document.documentElement;
               return {rootScroll:root.scrollWidth,rootClient:root.clientWidth,contentScroll:c.scrollWidth,contentClient:c.clientWidth,viewScroll:v.scrollWidth,viewClient:v.clientWidth,viewHeight:Math.round(v.getBoundingClientRect().height)};}''')
             results.append({'width':width,'view':name,**sizes})
-            if width==1440 or name in ['settings','channels','library','overview']:
+            if width==1440 or name in ['settings','channels','library']:
                 page.screenshot(path=str(out/f'{name}_{width}.png'),full_page=False)
             if sizes['rootScroll']>sizes['rootClient']+3 or sizes['contentScroll']>sizes['contentClient']+3:
                 print('GLOBAL OVERFLOW',width,name,sizes)
