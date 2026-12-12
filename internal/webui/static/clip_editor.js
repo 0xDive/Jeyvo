@@ -154,7 +154,14 @@
     if (a !== draft.a || b !== draft.b) setRange(a, b, b !== draft.b ? right : left);
     return true;
   }
-  for (const field of [start, end]) field.addEventListener('change', readFields);
+  for (const field of [start, end]) {
+    // Clear a corrected range before blur so the dialog cannot recenter
+    // between pointer-down and pointer-up on the preview button.
+    field.addEventListener('input', () => {
+      if (draft && !el('clipError').hidden && !valid(parse(start.value), parse(end.value))) error('');
+    });
+    field.addEventListener('change', readFields);
+  }
   el('clipPresets').addEventListener('click', e => {
     if (draft?.lo != null && e.target.dataset.seconds) preset(Number(e.target.dataset.seconds), (draft.a + draft.b) / 2);
   });

@@ -17,7 +17,7 @@ from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 from browser_support import launch_chromium
 
 
@@ -83,11 +83,20 @@ def check_player_tools(page):
         page.locator("#clipSave").click()
         assert page.locator("#clipError").is_visible() and not clips
         page.locator("#clipEnd").fill("1.5")
+        page.locator("#clipError").wait_for(state="hidden", timeout=2000)
         page.locator("#clipPlay").click()
-        page.wait_for_function("""() => {
-            const v = document.querySelector('#clipPreview');
-            return !v.paused && v.currentTime > 0.3 && v.currentTime < 1.5;
-        }""", timeout=5000)
+        try:
+            page.wait_for_function("""() => {
+                const v = document.querySelector('#clipPreview');
+                return !v.paused && v.currentTime > 0.3 && v.currentTime < 1.5;
+            }""", timeout=5000)
+        except PlaywrightTimeoutError:
+            print("Clip preview", width, page.locator("#clipPreview").evaluate("""v => ({
+                paused: v.paused, time: v.currentTime, duration: v.duration,
+                ready: v.readyState, error: v.error?.message, seeking: v.seeking,
+                message: document.querySelector('#clipError').textContent
+            })"""))
+            raise
         assert page.locator("#videoPlayer").evaluate("v => v.paused")
         if width == 1366:
             page.locator("#clipCancel").click()
@@ -268,9 +277,24 @@ def check_archive(page):
         route.fulfill(json={"total": len(rows), "records": rows})
 
     page.route("**/api/recordings?*", browse)
-    page.route("**/api/recordings/sample/video", lambda route: route.fulfill(
-        path=Path(__file__).resolve().parents[2] / "internal/app/testdata/legacy_mp4.mp4"
-    ))
+    media = (Path(__file__).resolve().parents[2] / "internal/app/testdata/legacy_mp4.mp4").read_bytes()
+
+    def serve_video(route):
+        # The preview and frame sampler seek independently, as they do with
+        # the native server. A full HTTP 200 response is not always seekable.
+        headers = {"Accept-Ranges": "bytes"}
+        requested = route.request.headers.get("range")
+        if not requested:
+            return route.fulfill(body=media, headers=headers, content_type="video/mp4")
+        start, end = requested.removeprefix("bytes=").split("-", 1)
+        first = int(start) if start else max(0, len(media) - int(end))
+        last = min(int(end), len(media) - 1) if start and end else len(media) - 1
+        if first > last:
+            return route.fulfill(status=416, headers={"Content-Range": f"bytes */{len(media)}"})
+        headers["Content-Range"] = f"bytes {first}-{last}/{len(media)}"
+        route.fulfill(status=206, body=media[first:last + 1], headers=headers, content_type="video/mp4")
+
+    page.route("**/api/recordings/sample/video", serve_video)
     page.evaluate("localStorage.setItem('jeyvo.resume.sample', JSON.stringify({at:42,saved:Date.now()}))")
     page.keyboard.press("/")
     assert page.locator("#recordingSearch").evaluate("el => el === document.activeElement")

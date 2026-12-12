@@ -73,6 +73,10 @@ def main():
         api = f'https://api.github.com/repos/{owner}/{project}/releases/tags/{tag}'
         req = urllib.request.Request(api, headers={
             'Accept': 'application/vnd.github+json', 'User-Agent': 'Jeyvo-release-builder'})
+        # Only the GitHub API metadata request needs the CI rate limit.
+        # Never pass this header to redirects or binary downloads.
+        if token := os.environ.get('GH_TOKEN'):
+            req.add_unredirected_header('Authorization', 'Bearer ' + token)
         with urllib.request.urlopen(req, timeout=30) as response:
             release = json.load(response)
         url, expected_hash, size = verified_asset(release, args.arch, kind)
