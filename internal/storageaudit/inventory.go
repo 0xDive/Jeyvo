@@ -23,6 +23,7 @@ var scratchListName = regexp.MustCompile(`^\.jeyvo-concat-[0-9]{1,16}\.txt$`)
 var errScanLimit = errors.New("достигнут предел сканирования")
 
 type Finding struct {
+	RemovalID  string `json:"removal_id,omitempty"`
 	Kind       string `json:"kind"`
 	Path       string `json:"path"`
 	RecordID   string `json:"record_id,omitempty"`
@@ -117,7 +118,7 @@ func isRecoverableFile(rel string) bool {
 	return strings.HasPrefix(path, ".jeyvo/") || strings.Contains(path, "/.jeyvo/") ||
 		strings.HasSuffix(base, ".part") || strings.HasSuffix(base, ".partial.mp4") ||
 		strings.HasSuffix(base, ".joining.mp4") || strings.HasSuffix(base, ".joining.mov") ||
-		strings.Contains(path, " - parts/")
+		(strings.Contains(path, " - parts/") && isMediaFile(base))
 }
 func pushFinding(out *Inventory, row Finding) {
 	if len(out.Findings) < maxFindings {
@@ -238,9 +239,11 @@ func Scan(ctx context.Context, input ScanInput) (Inventory, error) {
 			result.TrashBytes += size
 		case strings.HasPrefix(slash, ".jeyvo-deleting/"):
 			result.DeletingBytes += size
+		case strings.HasSuffix(slash, ".json") && strings.Contains(slash, "/.recovery/"):
+			result.OtherBytes += size
 		case isRecoverableFile(rel):
 			result.RecoverableBytes += size
-			pushFinding(&result, Finding{Kind: "recoverable", Path: rel, Bytes: size, Detail: "Части или незавершённая обработка. Только ручное восстановление"})
+			pushFinding(&result, Finding{Kind: "recoverable", Path: rel, Bytes: size, Detail: "Части записи или незавершённая обработка"})
 		case IsScratchList(path):
 			result.ScratchBytes += size
 			pushFinding(&result, Finding{Kind: "scratch", Path: rel, Bytes: size, Detail: "Служебный текстовый список; очистка только по сроку хранения"})

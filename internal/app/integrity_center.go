@@ -131,7 +131,9 @@ func buildIntegrityOverview(records []Record, query, state string, offset, limit
 		category := integrityState(rec, true)
 		result.Counts[category.State]++
 		if category.State == "failed" || category.State == "partial" || category.State == "missing" || category.State == "changed" {
-			result.NeedsAttention++
+			if !issueDismissed(rec) {
+				result.NeedsAttention++
+			}
 		}
 		if category.State != "full" && category.State != "active" {
 			result.NotFullyChecked++

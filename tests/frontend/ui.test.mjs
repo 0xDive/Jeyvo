@@ -41,5 +41,5 @@ test('theme controls support true light and dark variants for every named family
     assert.ok(prefs.includes(`'${variant}'`),variant);
   }
   assert.match(prefs,/function toggle\(\)/);
-  assert.match(read('workspace.js'),/JeyvoAppearance\?\.toggle/);
+  assert.match(read('settings_ui.js'),/JeyvoAppearance\.set/);
 });

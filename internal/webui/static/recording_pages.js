@@ -77,7 +77,8 @@
   const journal = {scope:{type:'',id:'',label:''},channel:{id:'',label:''},suggestSerial:0,activeEvent:null,lastEvents:[]};
   const btn = (label, action, props='')=>`<button type="button" class="button secondary sw24-action" data-jv-action="${action}" ${props}>${label}</button>`;
   function removeJobButton(j) {
-    if (j.record_exists !== false || !j.record_id || !['failed','done','cancelled','resolved'].includes(j.state)) return '';
+    if (!j.record_id || !['failed','done','cancelled','resolved'].includes(j.state)) return '';
+    if (j.record_exists) return btn('Удалить запись', 'remove-record', 'data-record-id="' + html(j.record_id) + '"');
     return btn('Удалить задачу', 'remove-job', `data-job-id="${html(j.id)}"`);
   }
   function jobActions(j) {
@@ -155,7 +156,7 @@
     return `<div class="sw24-group"><div class="sw24-job-row ${isTroubled(j)?'sw24-problem':''}">
       <div class="sw24-job-text"><strong>${rowLabel(j)}</strong><small>${html(desc)}</small>${j.last_error?`<small class="sw24-error-detail">${html(String(j.last_error).slice(0,260))}</small>`:''}</div>
       <span class="sw24-pill ${isTroubled(j)?'bad':j.state==='done'?'good':''}">${html(state)}</span>
-      <div class="sw24-job-actions">${record}${journalBtn}${resolve}${count===1 ? removeJobButton(j) : expand}</div></div>
+      <div class="sw24-job-actions">${record}${journalBtn}${resolve}${expand + removeJobButton(j)}</div></div>
       ${expanded?`<div class="sw24-operations" data-operation-group="${html(key)}">${expanded.loading?'<p class="empty">Загрузка операций…</p>':expanded.jobs.map(item=>renderJob(item,true)).join('')}${expanded.total>expanded.jobs.length?btn(`Далее (${expanded.jobs.length} из ${expanded.total})`,'more',`data-key="${html(key)}" data-record-id="${html(j.record_id)}"`):''}</div>`:''}</div>`;
   }
   async function loadJobs(){
@@ -215,22 +216,9 @@
   el('processingJobs').addEventListener('click',async event=>{
     const b=event.target.closest('[data-jv-action]');if(!b)return;
     const action=b.dataset.jvAction;
-    if (action === 'remove-job') {
-      const label = b.closest('.sw24-job-row').querySelector('.sw24-job-text strong').textContent;
-      if (!confirm('Удалить задачу «' + label + '» из базы? Связанной записи в медиатеке нет. Файлы останутся на диске.')) return;
-      b.disabled = true;
-      try {
-        await api('/api/jobs/' + safeId(b.dataset.jobId), 'DELETE', {});
-        toast('Задача удалена');
-      } catch (error) {
-        toast(error.status === 404 ? 'Задача уже удалена' : error.message, error.status !== 404);
-      } finally {
-        jobsUI.expanded.clear();
-        await loadJobs();
-        if (typeof loadSystemStats === 'function') void loadSystemStats(true);
-      }
-      return;
-    }
+    if (action === 'remove-record') return openDeleteRecord(b.dataset.recordId);
+    if (action === 'remove-job') return openDeleteRecord(null, {job_id: b.dataset.jobId});
+
     if(action==='resolve'){
       if(!confirm('Убрать старую ошибку из списка проблем? Видео не будет изменено. События сохранятся в журнале и истории.'))return;
       b.disabled=true;

@@ -83,11 +83,6 @@
         <button class="nav-link" type="button" data-view="settings" data-keywords="тема управление настройки" title="Настройки" aria-label="Настройки"><svg class="nav-glyph" data-icon="sliders-horizontal" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="nav-label">Настройки</span></button>
       </nav>
       <div id="sidebarResize" class="sidebar-resize" role="separator" tabindex="0" aria-label="Изменить ширину боковой панели" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="420" aria-valuenow="220" aria-keyshortcuts="ArrowLeft ArrowRight Home End" title="Потяните для изменения ширины; двойной щелчок — сброс"></div>
-      <div class="sidebar-tools">
-          <button type="button" id="workspaceRecoveryQuick" class="workspace-quick-repair" data-goto="integrity" title="Проверка и восстановление записей" aria-label="Проверка и восстановление записей"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.4 5.7"/><path d="M4 5v7h7"/><path d="m9 12 2 2 4-4"/></svg><span>Восстановление</span></button>
-          <button id="workspaceDensityToggle" class="workspace-icon-btn workspace-density-toggle" type="button" aria-label="Включить компактный режим" aria-pressed="false" title="Плотность интерфейса"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><path d="M7 4v4M12 10v4M17 16v4"/></svg></button>
-          <button id="workspaceThemeToggle" class="workspace-icon-btn" type="button" aria-label="Переключить светлую или тёмную тему" title="Переключить тему"><svg class="chrome-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M12 4a8 8 0 0 1 0 16"/></svg></button>
-      </div>
       <div class="sidebar-foot">
         <div class="server-mini"><span id="sidebarStatusDot" class="server-indicator pending"></span><div><strong id="sidebarStatus">Проверка соединения…</strong><small id="sidebarAddress">127.0.0.1:8765</small><small id="lastUpdate">Проверка соединения…</small></div></div>
         <div class="version-text">Версия <span id="appVersion">—</span><button id="updateNotice" type="button" class="update-version-notice" hidden>Доступно обновление</button></div>
@@ -422,49 +417,49 @@
           </div></details>
         </section>
         <section id="view-storage" class="view" aria-label="Хранилище" hidden>
-          <div class="page-heading"><div><h1>Хранилище</h1></div><div class="storage-actions"><button class="button secondary" id="storageExport" type="button" disabled>Экспорт отчёта</button><button class="button secondary" id="storageRefresh" type="button">Сканировать</button></div></div>
-          <div class="storage-volume" aria-label="Размеры файлов">
-            <div><span>В папке записей</span><strong id="storageTotal">—</strong></div>
-            <div><span>По каталогу</span><strong id="storageManaged">—</strong></div>
-            <div><span>Неучтённое медиа</span><strong id="storageUntracked">—</strong></div>
-            <div><span>Восстанавливаемые части</span><strong id="storageRecoverable">—</strong></div>
-            <div><span>Свободно</span><strong id="storageFree">—</strong></div>
+          <div class="page-heading">
+            <div><h1>Хранилище</h1><p id="storageRoot" class="field-note"></p></div>
+            <div class="storage-actions"><button class="quiet-link" id="storageExport" type="button" disabled>Скачать отчёт</button><button class="button secondary" id="storageRefresh" type="button">Сканировать</button></div>
           </div>
-          <div class="storage-meter-block surface">
-            <div class="storage-meter-header"><strong>Состав папки записей</strong><span id="storageMeterSummary">Запустите сканирование</span></div>
+          <div class="disk-summary">
+            <div class="disk-line"><span><strong id="storageTotal">—</strong> в папке записей</span><span id="storageFree"></span></div>
             <div class="storage-meter" id="storageMeter" role="img" aria-label="Распределение объёма по категориям"></div>
-            <div class="storage-legend"><span><i class="managed"></i> В каталоге</span><span><i class="untracked"></i> Неучтённые</span><span><i class="recoverable"></i> Незавершённые части</span><span><i class="trash"></i> Корзина</span><span><i class="other"></i> Прочее</span></div>
-            <p id="storageDiskNote" class="field-note">Учёт размера файлов логический: жёсткие ссылки могут занимать меньше физического пространства на диске.</p>
+            <div id="storageLegend" class="storage-legend"></div>
+            <p class="field-note" id="storageScanStatus" role="status"></p>
           </div>
-          <div class="storage-alerts" id="storageWarnings" role="status" aria-live="polite"></div>
-          <div class="section-topline spaced"><div><h2>Результаты проверки</h2><p id="storageScanStatus">Сканирование не выполнялось</p></div><div class="storage-filters"><input id="storageSearch" class="search" type="search" placeholder="Поиск по имени файла" aria-label="Поиск по результатам"><select id="storageKind" aria-label="Тип проблемы"><option value="">Все находки</option><option value="missing">Нет файла</option><option value="size_mismatch">Размер не совпадает</option><option value="failed_output">Неудачная сборка</option><option value="untracked">Не в каталоге</option><option value="recoverable">Незавершённые части</option><option value="scratch">Служебный список</option><option value="unsafe">Подозрительный путь</option></select></div></div>
-          <div class="surface"><div class="table-scroll"><table class="data-table storage-table"><thead><tr><th>Тип</th><th>Файл</th><th>Объём</th><th>Описание</th><th class="right">Действие</th></tr></thead><tbody id="storageRows"><tr><td colspan="5" class="empty">Нажмите «Сканировать»</td></tr></tbody></table></div></div>
+          <div id="storageWarnings" role="status"></div>
+          <div class="disk-line disk-tools">
+            <h2>Файлы на проверку</h2>
+            <input id="storageSearch" type="search" placeholder="Поиск по пути" aria-label="Поиск по пути">
+            <select id="storageKind" aria-label="Что показать"><option value="">Все</option><option value="loose">Вне медиатеки</option><option value="missing">Нет на диске</option><option value="size_mismatch">Изменён размер</option><option value="recoverable">Части записи</option><option value="failed_output">Неудачные сборки</option><option value="other">Служебные и ссылки</option></select>
+          </div>
+          <div class="disk-line disk-batch">
+            <label><input id="storageSelectPage" type="checkbox"> Выбрать на странице</label>
+            <span id="storageFoundCount" aria-live="polite"></span>
+            <button type="button" id="storageRemove" class="button secondary" disabled>Удалить выбранное…</button>
+          </div>
+          <div id="storageRows"></div>
           <nav class="jv-storage-pager" aria-label="Страницы результатов проверки"><button id="storagePagePrev" class="button secondary" type="button" disabled>Назад</button><span id="storagePageLabel">—</span><button id="storagePageNext" class="button secondary" type="button" disabled>Далее</button></nav>
-          <div class="storage-foot" id="storageFoundCount">—</div><p class="storage-disk-warning">Неудачные сборки .unverified могут быть многогигабайтными копиями. Удалять их можно только вручную, после проверки наличия всех исходных частей. Остальные неучтённые файлы не затрагиваются.</p>
-          <details class="jv-workspace-optional jv-storage-maintenance" id="storageMaintenance"><summary><span>Обслуживание и политики хранения</span><small>Проверки, сроки хранения, очистка и управление временными файлами</small></summary><div class="jv-optional-content">
+          <details id="storageMaintenance" class="disk-maintenance">
+            <summary>Сроки хранения и очистка</summary>
+            <p class="field-note">Правила не удаляют видео и аварийные <code>.part</code> автоматически.</p>
+          <details class="surface jv-next-source-cleanup" id="sourceCleanupPanel"><summary><strong>Очистка исходных файлов</strong> · просмотреть план перед удалением</summary>
+            <p class="jv-next-note">В план допускаются только завершённые записи с подтверждённым полным декодированием, без пропусков и незавершённой обработки. Исходники с повреждениями остаются на месте.</p>
+            <div class="jv-next-toolbar"><label class="jv-next-consent"><input type="checkbox" id="sourceCleanupIgnoreRetention">Ручная очистка: не учитывать срок хранения (только полностью проверенные файлы)</label><button type="button" class="button secondary" id="sourceCleanupPreview">Показать список кандидатов</button></div><div class="jv-next-toolbar"><label class="jv-next-consent"><input type="checkbox" id="sourceCleanupConsent"> Я проверил перечень и согласен удалить исходники</label><button type="button" class="button danger-button" id="sourceCleanupGo" disabled>Удалить подтверждённые части</button></div>
+            <p id="sourceCleanupStatus" class="jv-next-note" role="status">Сначала нажмите «Показать список кандидатов». Никакие файлы не удаляются при просмотре.</p><div id="sourceCleanupList" class="jv-next-result-list"></div>
+          </details>
+          <div class="surface storage-cleaner"><div class="storage-cleaner-main"><div><strong>Корзина и временные списки</strong><p id="storageCleanupDetails" class="field-note">Проверка просроченной корзины и устаревших текстовых списков для объединения видео. По умолчанию автоматическое удаление отключено.</p></div><button class="button secondary" type="button" id="storagePreview">Рассчитать</button></div>
+            <div class="storage-confirm" id="storageConfirmRow" hidden><label class="checkbox-label"><input type="checkbox" id="storageConsent"><span>Понимаю, что содержимое корзины после очистки не восстановить через Jeyvo</span></label><button class="button danger-button" type="button" id="storageExecute" disabled>Удалить выбранное</button></div>
+          </div>
           <section class="surface jv-next-retention" aria-label="Политики исходников и прогноз заполнения">
-            <div class="jv-next-section-title"><div><h2>Планирование места</h2><p>Прогноз по исторической скорости записей и отдельные сроки хранения по каналам. Политики не запускают удаление сами.</p></div><button id="storageForecastRefresh" type="button" class="button secondary">Рассчитать</button></div>
+            <div class="jv-next-section-title"><div><h2>Срок хранения исходников</h2><p>По истечении срока исходники попадут в список для ручной очистки.</p></div><button id="storageForecastRefresh" type="button" class="button secondary">Обновить прогноз</button></div>
             <div id="storageForecastStats" class="jv-next-stats"></div>
             <div class="jv-next-toolbar"><button id="storageDVRPrune" type="button" class="button secondary">Убрать старые DVR-снимки</button><span class="jv-next-note" id="storageDVRPruneStatus" role="status">Только временные снимки без активных зрителей старше двух часов. Исходные файлы не трогаем.</span></div>
             <div class="jv-next-toolbar"><label>Срок исходников по умолчанию, дней<input id="storageDefaultDays" type="number" min="0" max="3650" value="30"></label><button class="button secondary" id="storageSavePolicy" type="button">Сохранить</button></div>
             <div class="jv-next-toolbar"><label>Канал (twitch:ник)<input id="storageStreamerPolicy" maxlength="130" type="text" placeholder="twitch:stintik"></label><label>Дней<input type="number" id="storagePolicyDays" min="0" max="3650" value="90"></label><button id="storageAddPolicy" type="button" class="button secondary">Добавить правило</button></div>
             <div id="storagePolicyList" class="jv-next-result-list"></div><p id="storagePolicyStatus" class="jv-next-note" role="status"></p>
           </section>
-          <div class="section-topline spaced"><div><h2>Проверка целостности видео</h2><p>Задачи выполняются фоновой очередью, оригиналы не изменяются</p></div><button class="quiet-link" type="button" data-goto="processing" data-processing-view="failed">Очередь →</button></div>
-          <div class="storage-verification surface"><div class="storage-verify-counts"><span>Проверено <strong id="storageVerified">—</strong></span><span>Базовая <strong id="storageBasic">—</strong></span><span>Ошибки <strong id="storageFailed">—</strong></span><span>Без проверки <strong id="storageUnchecked">—</strong></span></div>
-            <div class="storage-verify-action"><span class="field-note">Поставить до 20 непроверенных готовых записей в существующую очередь FFprobe/FFmpeg.</span><select id="storageVerifyMode" aria-label="Режим проверки"><option value="fast">Быстрая · FFprobe</option><option value="full">Полная · декодирование</option></select><button type="button" id="storageVerifyBatch" class="button secondary">Проверить 20 записей</button></div></div>
-          <div class="section-topline spaced"><div><h2>Очистка по правилам</h2><p>Автоочистка не затрагивает исходные видео или временные HLS-сегменты</p></div><button class="quiet-link" type="button" data-goto="settings">Изменить сроки →</button></div>
-          <div class="surface storage-cleaner"><div class="storage-cleaner-main"><div><strong>Предварительный просмотр</strong><p id="storageCleanupDetails" class="field-note">Проверка просроченной корзины и устаревших текстовых списков для объединения видео. По умолчанию автоматическое удаление отключено.</p></div><button class="button secondary" type="button" id="storagePreview">Рассчитать</button></div>
-            <div class="storage-confirm" id="storageConfirmRow" hidden><label class="checkbox-label"><input type="checkbox" id="storageConsent"><span>Понимаю, что содержимое корзины после очистки не восстановить через Jeyvo</span></label><button class="button danger-button" type="button" id="storageExecute" disabled>Удалить выбранное</button></div>
-          </div>
-          <p class="storage-disclaimer">Найденные видео без записи в каталоге, аварийные <code>.part</code>, исходные TS и незавершённые H.265 остаются нетронутыми. Для проверки воспроизведения воспользуйтесь действием «Проверить» у записи или очередью обработки.</p>
-          <div class="ux-section-heading ux-cleanup-heading"><h2>Обслуживание хранилища</h2><p>Удаление вынесено отдельно от восстановления и по умолчанию скрыто.</p></div>
-          <details class="surface jv-next-source-cleanup" id="sourceCleanupPanel"><summary><strong>Очистка исходных файлов</strong> · просмотреть план перед удалением</summary>
-            <p class="jv-next-note">В план допускаются только завершённые записи с подтверждённым полным декодированием, без пропусков и незавершённой обработки. Исходники с повреждениями остаются на месте.</p>
-            <div class="jv-next-toolbar"><label class="jv-next-consent"><input type="checkbox" id="sourceCleanupIgnoreRetention">Ручная очистка: не учитывать срок хранения (только полностью проверенные файлы)</label><button type="button" class="button secondary" id="sourceCleanupPreview">Показать список кандидатов</button></div><div class="jv-next-toolbar"><label class="jv-next-consent"><input type="checkbox" id="sourceCleanupConsent"> Я проверил перечень и согласен удалить исходники</label><button type="button" class="button danger-button" id="sourceCleanupGo" disabled>Удалить подтверждённые части</button></div>
-            <p id="sourceCleanupStatus" class="jv-next-note" role="status">Сначала нажмите «Показать список кандидатов». Никакие файлы не удаляются при просмотре.</p><div id="sourceCleanupList" class="jv-next-result-list"></div>
           </details>
-          </div></details>
         </section>
         <section id="view-system" class="view" aria-label="Система" hidden>
           <div class="page-heading"><div><h1>Система</h1><p id="sysUpdated" aria-live="polite">Загрузка показателей…</p></div><button class="button secondary" id="sysRefresh" type="button">Обновить</button></div>
@@ -625,6 +620,8 @@
                     <button class="button secondary" id="twitchLogout" type="button" hidden>Отключить</button>
                   </div>
                 </div>
+                <details class="twitch-manual" id="twitchExtra">
+                  <summary>Другие способы входа и Client-Integrity</summary>
                 <div class="twitch-integrity-row">
                   <div><strong>Zen / Firefox — текущий профиль</strong><p class="field-note">Вход без нового профиля через расширение Jeyvo Twitch Login. Нажмите «Код привязки» и вставьте его в расширении.</p></div>
                   <button class="button secondary" id="twitchPair" type="button">Код привязки</button>
@@ -641,6 +638,7 @@
                 </div>
                 <p class="field-note">Для входа можно использовать Zen и Firefox через WebDriver BiDi. Для отдельного обновления Client-Integrity пока по-прежнему требуется Chrome, Edge или Chromium. Запись HLS остаётся на Go. Подписка Turbo или подписка на канал может влиять на наличие рекламы.</p>
                 <p class="field-note">Локальная сессия и Client-Integrity содержат секретные токены аккаунта. Не пересылайте их другим людям.</p>
+                </details>
                 <div class="irc-settings" aria-label="Запись чата Twitch">
                   <div class="twitch-connection-heading">
                     <div><h3>Запись чата (IRC)</h3><p class="field-note">Публичный чат читается в гостевом режиме без EventSub. Если Twitch отклонит гостевой вход, Jeyvo попробует подключённый аккаунт Twitch OAuth.</p></div>
@@ -656,11 +654,15 @@
                     <div><span>Последнее подключение</span><strong id="eventSubLastConnected">—</strong></div>
                     <div><span>Сигнал от Twitch</span><strong id="eventSubLastHeartbeat">—</strong></div>
                   </div>
-                  <p class="field-note">Отдельная авторизация Twitch OAuth: обычная сессия записи HLS здесь не подходит. Создайте бесплатное Public-приложение на dev.twitch.tv и укажите его Client ID. Для Public Device Flow Twitch ограничивает жизнь refresh token: после 30 дней может потребоваться повторное подтверждение.</p>
+                  <p class="field-note" id="eventSubDescription" role="status"></p>
+                  <details id="eventSubSetup">
+                    <summary>Приложение Twitch</summary>
+                    <p class="field-note">Отдельная авторизация Twitch OAuth нужна для событий. Укажите Client ID приложения типа Public с dev.twitch.tv. Twitch может запросить повторный вход.</p>
                   <div class="field"><label for="eventSubClientID">Client ID приложения Twitch</label><input id="eventSubClientID" type="text" autocomplete="off" spellcheck="false" placeholder="Client ID"></div>
+                  </details>
                   <div class="action-inline"><button class="button secondary" type="button" id="eventSubConnect">Подключить EventSub</button><button class="quiet-link" type="button" id="eventSubDisconnect" hidden>Отключить</button></div>
                   <div class="eventsub-activate" id="eventSubActivate" hidden><p>Откройте <a href="https://www.twitch.tv/activate" rel="noopener noreferrer" target="_blank">twitch.tv/activate</a> и введите код:</p><strong id="eventSubCode"></strong><button class="quiet-link" id="eventSubCopyCode" type="button">Скопировать код</button></div>
-                  <p class="field-note" id="eventSubDescription">При запуске Jeyvo проверяет сохранённый OAuth и автоматически обновляет токен при HTTP 401. Сессия HLS не меняется.</p>
+
                 </div>
               </section>
               <section class="settings-section" id="settings-ads"><div class="settings-section-header"><div><h2>Реклама Twitch</h2></div></div>
@@ -1055,10 +1057,12 @@
     <form id="deleteRecordForm" class="dialog-body">
       <div class="dialog-heading"><div><h2 id="deleteRecordHeading">Удалить запись</h2><p id="deleteRecordTitle">Выбранная трансляция</p></div><button class="icon-button" type="button" id="closeDeleteRecord" aria-label="Закрыть">×</button></div>
       <p class="field-note" id="deleteRecordNotice" role="status" hidden></p>
+      <details id="deleteFiles" hidden><summary id="deleteFileSummary"></summary><p id="deleteFileRoot"></p><ul id="deleteFileList"></ul></details>
+      <button class="quiet-link" type="button" id="deleteStorageLink" hidden>Проверить файлы в хранилище →</button>
       <fieldset class="delete-options" id="deleteRecordOptions" aria-label="Способ удаления">
-        <label class="delete-option"><input type="radio" name="deleteMode" value="history" checked><span><strong>Только из базы</strong><small>Удалить карточку из медиатеки без корзины. Файлы останутся на диске.</small></span></label>
-        <label class="delete-option"><input type="radio" name="deleteMode" value="trash"><span><strong>В корзину</strong><small>Убрать из списка и переместить файлы в корзину Jeyvo. Запись можно восстановить.</small></span></label>
-        <label class="delete-option"><input type="radio" name="deleteMode" value="disk"><span><strong>Безвозвратно</strong><small>Удалить файлы без корзины. Используйте только при необходимости.</small></span></label>
+        <input type="radio" name="deleteMode" value="history" hidden>
+        <label class="delete-option"><input type="radio" name="deleteMode" value="trash"><span><strong>В корзину</strong><small>Можно восстановить запись. Место освободится после очистки корзины.</small></span></label>
+        <label class="delete-option"><input type="radio" name="deleteMode" value="disk"><span><strong>Безвозвратно</strong><small>Сразу удалить перечисленные файлы с диска.</small></span></label>
       </fieldset>
       <label id="deleteDiskConfirmRow" class="checkbox-label delete-disk-confirm" hidden><input type="checkbox" id="deleteDiskConfirmed"><span>Понимаю, что файлы нельзя будет восстановить из Jeyvo</span></label>
       <p class="field-note" id="deleteRecordError" role="alert" hidden></p>

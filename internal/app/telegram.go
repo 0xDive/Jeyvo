@@ -29,6 +29,9 @@ func sendTelegram(ctx context.Context, client *http.Client, config Settings, tex
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return errors.New("Telegram не ответил вовремя")
+		}
 		return fmt.Errorf("Telegram connection error: %s", strings.ReplaceAll(err.Error(), config.TelegramToken, "***"))
 	}
 	defer resp.Body.Close()

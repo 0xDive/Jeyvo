@@ -11,7 +11,7 @@ test('storage navigation is full width and scans only on demand',()=>{
  assert.match(html,/src="\/storage_ui\.js"/);
  assert.match(app,/storage:'Хранилище'/);assert.match(app,/JeyvoStorageUI\?\.refresh/);
  assert.match(ui,/\/api\/storage\/scan/);
- assert.doesNotMatch(app,/currentView === 'storage'\) window.JeyvoStorageUI\?\.refresh/);
+ assert.doesNotMatch(app.slice(app.indexOf('async function refresh()'),app.indexOf('async function refresh()')+1500),/JeyvoStorageUI/);
 });
 test('storage UI offers preview before destructive confirmation and does not accept arbitrary paths',()=>{
  assert.match(html,/storageConsent/);assert.match(ui,/storageConsent'\)\.checked/);
@@ -25,9 +25,12 @@ test('retention is explicit and recoverable media is described as protected',()=
  assert.match(app,/scratch_retention_days:Number\(\$\('scratchRetention'\)\.value\)/);
  assert.match(html,/аварийные <code>\.part<\/code>/);
 });
-test('bulk integrity checks are queued rather than processed in the browser',()=>{
- assert.match(html,/storageVerifyBatch/);
- assert.match(html,/storageVerifyMode/);
- assert.match(ui,/\/api\/storage\/verify','POST',\{mode,limit:count\}/);
- assert.match(ui,/Math\.min\(amount, 20\)/);
+test('integrity checks have one home and orphan files use the shared removal review',()=>{
+ const integrity=readFileSync(new URL('integrity_history_ui.js',location),'utf8');
+ assert.doesNotMatch(html,/storageVerifyBatch|storageVerifyMode/);
+ assert.match(integrity,/\/api\/integrity\/verify','POST',\{mode,scope,limit:20\}/);
+ assert.match(ui,/openDeleteRecord\(null, \{ids:\[\.\.\.selected\]\}/);
+ assert.match(app,/\/api\/storage\/removal\/preview/);
+ assert.match(app,/\/api\/storage\/removal\/execute/);
+ assert.match(app,/token: request.token/);
 });

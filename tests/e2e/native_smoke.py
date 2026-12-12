@@ -227,7 +227,7 @@ def check_missing_record(page, history_file, video):
     video.unlink()
     confirm.click()
     dialog.locator("#deleteRecordError").wait_for(timeout=5000)
-    assert "Только из базы" in dialog.locator("#deleteRecordError").inner_text()
+    assert "Список файлов изменился" in dialog.locator("#deleteRecordError").inner_text()
     assert history_file.exists()
     dialog.locator("#cancelDeleteRecord").click()
     open_delete(page.locator(".library-card"))
@@ -240,7 +240,8 @@ def check_missing_record(page, history_file, video):
     open_delete(page.locator("#historyRows"))
     with page.expect_request(lambda r: r.method == "DELETE") as deletion:
         confirm.click()
-    assert deletion.value.post_data_json == {"mode": "history"}
+    assert deletion.value.post_data_json["mode"] == "history"
+    assert deletion.value.post_data_json["token"]
     dialog.wait_for(state="hidden")
     page.locator("#archiveEmpty").wait_for()
     assert not history_file.exists()
@@ -354,8 +355,8 @@ def check_archive(page):
     page.locator("#view-watch").wait_for()
     assert page.locator("#videoDialogTitle").inner_text() == recording["title"]
     page.locator("#closeVideo").click()
-    row.focus()
-    page.keyboard.press("Enter")
+    page.locator("#view-library").wait_for()
+    row.press("Enter")
     page.locator("#view-watch").wait_for()
     page.locator("#closeVideo").click()
     assert page.locator("#recordingSearch").input_value() == "эфир"
@@ -392,8 +393,9 @@ def check_orphan_job(page, job_file):
     remove = jobs.get_by_role("button", name="Удалить задачу")
     remove.wait_for(timeout=5000)
     assert jobs.locator('[data-jv-action="record"]').count() == 0
-    page.once("dialog", lambda dialog: dialog.dismiss())
     remove.click()
+    page.locator("#confirmDeleteRecord").wait_for(timeout=5000)
+    page.locator("#cancelDeleteRecord").click()
     assert job_file.exists()
     page.once("dialog", lambda dialog: dialog.accept())
     jobs.get_by_role("button", name="Отметить решённым").click()
@@ -401,8 +403,8 @@ def check_orphan_job(page, job_file):
     assert job_file.exists()
     page.locator('#view-processing [data-processing-view="history"]').click()
     page.locator('#view-processing [data-processing-group="operation"]').click()
-    page.once("dialog", lambda dialog: dialog.accept())
     remove.click(timeout=5000)
+    page.locator("#confirmDeleteRecord").click(timeout=5000)
     jobs.locator(".empty").wait_for(timeout=5000)
     assert not job_file.exists()
     assert page.locator("#sw24CountHistory").inner_text() == "0"
@@ -415,6 +417,12 @@ def main():
     binary = Path(binary).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="jeyvo-e2e-") as temporary:
         data_dir = Path(temporary) / "state"
+        archive = Path(temporary) / "Jeyvo_Recordings"
+        parts = archive / "stream - parts"
+        parts.mkdir(parents=True)
+        for i in range(1, 21):
+            (parts / f"часть {i:02}.mp4").write_bytes(b"fixture")
+        (parts / "notes.txt").write_text("keep")
         video = Path(temporary) / "recording.mp4"
         video.write_bytes(b"fixture")
         history_file = data_dir / "history" / (hashlib.sha256(b"missing").hexdigest() + ".json")
@@ -434,7 +442,7 @@ def main():
         process = subprocess.Popen(
             [str(binary), "--console", "--tray=false", "--data-dir", str(data_dir), "--port", str(port)],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            cwd=temporary,
+            cwd=temporary, env={**os.environ, "HOME": temporary, "USERPROFILE": temporary},
         )
         try:
             status = await_health(process, address)
@@ -453,9 +461,27 @@ def main():
                     page.locator("#sidebarMore [data-view=storage]").click()
                     page.locator("#view-storage").wait_for()
                     assert not page.locator("#sidebarMore").evaluate("el => el.open")
+                    page.locator("#storageRows input").check(timeout=6000)
+                    page.locator("#storageRemove").click()
+                    page.locator("#deleteFileList li").first.wait_for(timeout=5000)
+                    assert page.locator("#deleteFileList li").count() == 20
+                    assert page.locator("#confirmDeleteRecord").is_disabled()
+                    page.locator("#deleteDiskConfirmed").check()
+                    page.locator("#confirmDeleteRecord").click()
+                    page.locator("#deleteRecordDialog").wait_for(state="hidden", timeout=5000)
+                    assert list(parts.iterdir()) == [parts / "notes.txt"]
+                    page.locator("#storageRows .empty").wait_for(timeout=5000)
                     page.locator("#sidebarToggle").click()
                     assert page.locator("#appSidebar").bounding_box()["width"] < 500
                     assert page.locator("#view-storage").is_visible()
+                    for width in (2000, 1366, 920):
+                        page.set_viewport_size({"width": width, "height": 850})
+                        assert page.locator("#appSidebar .brand-name").evaluate("e => e.scrollWidth <= e.clientWidth && e.clientWidth > 0")
+                        assert page.locator("#appSidebar").evaluate("e => e.scrollWidth <= e.clientWidth")
+                        assert page.locator('#appSidebar [data-view="settings"]').count() == 1
+                        assert page.locator('#appSidebar [data-view="integrity"]').count() == 1
+                        assert not page.locator("#appSidebar .sidebar-tools").count()
+                    page.set_viewport_size({"width": 1366, "height": 850})
                     assert page.locator('#view-overview, [data-view="overview"]').count() == 0
                     page.evaluate("location.hash = 'overview'")
                     page.wait_for_url("**/#library")
@@ -473,6 +499,13 @@ def main():
                     assert page.locator("#view-library").is_visible()
                     page.locator('button[data-view="settings"].nav-link').click()
                     assert page.locator("#settingsForm").is_visible()
+                    page.locator('[data-settings-target="settings-twitch"]').click()
+                    assert page.locator("#settingsSaveBar").is_hidden()
+                    assert page.locator("#eventSubState").is_visible()
+                    assert page.locator("#eventSubClientID").is_visible()
+                    assert page.locator("#twitchExtra").is_visible()
+                    assert not page.locator("#twitchExtra").evaluate("el=>el.open")
+                    page.locator('[data-settings-target="settings-appearance"]').click()
                     assert not errors, "JavaScript errors: " + "; ".join(errors)
                     page.close()
                 finally:

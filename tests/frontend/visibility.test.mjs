@@ -22,7 +22,7 @@ test('source format is truthful and cleanup is always discoverable, double-confi
  assert.match(html,/Сохранять исходные части \(TS или fMP4\)/);
  assert.match(html,/id="sourceCleanupPanel"/);
  assert.doesNotMatch(html,/id="sourceCleanupPanel" open/);
- assert.match(html,/Обслуживание хранилища/);
+ assert.match(html,/Сроки хранения и очистка/);
  assert.match(html,/sourceCleanupIgnoreRetention/);
  assert.match(cleanup,/ignore_retention:ignoreRetention/);
  assert.match(cleanup,/sourceCleanupConsent/);

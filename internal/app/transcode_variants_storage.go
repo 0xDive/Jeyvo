@@ -55,6 +55,9 @@ func trackedRenditionFiles(rec Record, root string) ([]string, error) {
 				return nil, errors.New("манифест H.265 содержит неподдерживаемый файл")
 			}
 			file, err := validateDeletePath(filepath.Join(folder, v.File), root)
+			if os.IsNotExist(err) {
+				continue
+			}
 			if err != nil {
 				return nil, fmt.Errorf("вариант H.265 %s: %w", quality, err)
 			}

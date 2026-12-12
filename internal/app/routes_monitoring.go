@@ -17,6 +17,9 @@ func (a *API) routeMonitoring(w http.ResponseWriter, r *http.Request) bool {
 	case r.Method == "GET" && strings.HasPrefix(path, "/api/analytics/"):
 		a.serveAnalytics(w, r)
 		return true
+	case r.Method == http.MethodPost && (path == "/api/storage/removal/preview" || path == "/api/storage/removal/execute"):
+		a.handleStorageRemoval(w, r)
+		return true
 	case r.Method == http.MethodGet && path == "/api/storage/scan":
 		inventory, err := a.manager.scanStorage(r.Context())
 		if err != nil {

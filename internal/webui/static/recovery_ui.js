@@ -67,6 +67,15 @@
       const items=mark('div','jv-recovery-more-items','');
       items.append(button('Информация о записи',()=>{if(typeof openRecordDetail==='function')openRecordDetail(row.id);}));
       items.append(button('Паспорт целостности',()=>{more.open=false;void loadPassport(row.id);}));
+      if(row.state!=='busy'){
+        if(row.dismissed)state.append(mark('small','','Предупреждение скрыто'));
+        items.append(button(row.dismissed?'Вернуть предупреждение':'Скрыть предупреждение',async()=>{
+          more.open=false;
+          await setIssueDismissed(row.id,!row.dismissed);
+        }));
+        const remove=button('Удалить запись',()=>{more.open=false;openDeleteRecord(row.id);});
+        if(row.state==='blocked')actions.prepend(remove);else items.append(remove);
+      }
       more.append(summary,items);actions.append(more);
       article.append(title,state,actions);list.append(article);
     });

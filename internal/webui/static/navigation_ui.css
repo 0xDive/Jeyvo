@@ -4,8 +4,8 @@
 .page-heading p,.jv-next-section-title p{max-width:65ch;text-wrap:pretty}
 :where(.view) :where(.empty){line-height:1.6}
 :where(button,select,input,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-:where(.button,.workspace-quick-repair,.sidebar-more-trigger,.ux-library-extra>summary){transition:background-color .3s var(--ux-motion),border-color .3s var(--ux-motion),color .3s var(--ux-motion)}
-:where(.button,.workspace-quick-repair):active{transform:translateY(1px)}
+:where(.button,.sidebar-more-trigger,.ux-library-extra>summary){transition:background-color .3s var(--ux-motion),border-color .3s var(--ux-motion),color .3s var(--ux-motion)}
+:where(.button):active{transform:translateY(1px)}
 
 /* Expanded navigation is also the phone drawer. */
 .sidebar { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
@@ -34,13 +34,6 @@
 }
 .sidebar-more[open] .sidebar-more-trigger svg { transform: rotate(180deg); }
 .sidebar-more .nav-secondary { padding: 4px 0 12px; }
-.sidebar-tools { display: flex; align-items: center; gap: 5px; padding: 6px 0 12px; justify-content: space-evenly; }
-.sidebar-tools :is(.workspace-icon-btn,.workspace-quick-repair) {
-  display: inline-flex; justify-content: center; width: 36px; height: 36px;
-  padding: 0; border: 0; color: var(--muted); background: transparent;
-}
-.sidebar-tools button:hover { color: var(--text); background: var(--hover); }
-.sidebar-tools .workspace-quick-repair span { display: none; }
 #workspaceSearch {
   width: 100%; min-width: 0; border: 1px solid var(--line); background: transparent;
   padding: 0 10px; gap: 8px; color: var(--muted); justify-content: flex-start; font-size: 13px;
@@ -63,12 +56,13 @@
     flex-direction: row; align-items: center; gap: 6px; border: none; border-bottom: 1px solid var(--line2);
     padding: 0 max(2.6vw, calc((100% - 1576px)/2));
     background: var(--bg);
-    & .brand { display: flex; flex-direction: row; gap: 8px; padding: 0; margin-right: clamp(12px,2.4vw,48px); }
-    & .brand-name { display: block !important; color: var(--text); font-size: 21px; letter-spacing: -.5px; }
+    & .brand { display: flex; flex: 0 0 auto; width: auto; min-width: max-content; flex-direction: row; gap: 8px; padding: 0; margin-right: clamp(12px,2.4vw,48px); }
+    & .brand-home { flex: none; width: auto; min-width: max-content; }
+    & .brand-name { display: block !important; flex: none; width: auto; max-width: none; overflow: visible; color: var(--text); font-size: 21px; letter-spacing: -.5px; }
     & .brand img { width: 30px; height: 30px; }
     & .sidebar-toggle { margin: 0 0 0 4px; color: var(--dim); }
     & .sidebar-toggle:hover { color: var(--text); background: var(--hover); }
-    & .nav-group-label, & #workspaceRecoveryQuick { display: none; }
+    & .nav-group-label { display: none; }
     & .sidebar-foot { order: 5; margin: 0 4px; padding: 0; border: 0; }
     & .server-mini { border: 0; padding: 0; }
     & .server-indicator { margin: 0; width: 8px; height: 8px; }
@@ -95,7 +89,6 @@
     & #workspaceSearch { order: 2; margin-left: auto; width: auto; height: 36px; padding: 0 8px; border: 0; border-radius: 6px; }
     & #workspaceSearch span { display: none; }
     & #workspaceSearch kbd { background: none; color: var(--dim); border: none; padding: 0; }
-    & .sidebar-tools { order: 3; gap: 4px; padding: 0; }
     & .nav-settings { order: 4; }
     & .nav-settings .nav-link { width: 36px; height: 36px; padding: 0; justify-content: center; }
     & .nav-settings .nav-link .nav-label { display: none !important; }
@@ -105,14 +98,11 @@
 @media (min-width: 901px) and (max-width: 1120px) {
   :root[data-sidebar-collapsed="true"] #appSidebar {
     & .nav-link { padding-inline: 8px; font-size: 13px; }
-    & #workspaceSearch kbd, & #workspaceDensityToggle { display: none; }
+    & #workspaceSearch kbd { display: none; }
     & .brand { margin-right: 6px; }
   }
 }
-/* Recovery shortcut and mobile connection indicator. */
-.workspace-quick-repair{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;font-size:12px;font-weight:500;white-space:nowrap}
-.workspace-quick-repair:hover{border-color:var(--input-border);background:var(--hover);color:var(--text)}
-.workspace-quick-repair .chrome-icon{width:16px;height:16px}
+/* Mobile connection indicator. */
 .workspace-topbar-status{max-width:160px}
 .workspace-topbar-status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -160,7 +150,6 @@
 .ux-dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .ux-dialog-actions .button{min-height:40px;padding-inline:16px}
 
-@media(max-width:1200px){.workspace-quick-repair>span{display:none}.workspace-quick-repair{width:36px;padding:0;justify-content:center}}
 @media(max-width:940px){
   .ux-recovery-steps{grid-template-columns:minmax(0,1fr);gap:8px}
 }
@@ -168,7 +157,6 @@
   .sidebar{overflow-y:auto}
   .sidebar-more-trigger{min-height:44px}
   .sidebar .nav-link{min-height:44px;height:44px}
-  .workspace-quick-repair{min-height:36px}
   .workspace-topbar-status{max-width:100px}
   #view-integrity .jv-recovery-workbench{padding:16px}
   .ux-recovery-dialog form{padding:24px}
@@ -180,6 +168,16 @@
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .sidebar-more-trigger svg,.ux-library-extra>summary svg,
-  .button,.workspace-quick-repair,.sidebar-more-trigger,.ux-library-extra>summary{transition:none}
+  .button,.sidebar-more-trigger,.ux-library-extra>summary{transition:none}
 }
 #view-library .ux-library-extra-fields[hidden]{display:none!important}
+#appSidebar .nav-settings {padding-bottom:10px}
+@media(min-width:901px){
+  :root[data-sidebar-collapsed="true"] #appSidebar .nav-settings {padding-bottom:0}
+}
+#settings-twitch #eventSubSetup {margin:14px 0}
+#eventSubSetup summary {width:fit-content;cursor:pointer;color:var(--muted)}
+#eventSubSetup[open] summary {margin-bottom:10px}
+#eventSubDescription.warning {color:var(--warn)}
+#settings-twitch .eventsub-settings .action-inline {margin-top:12px}
+#settings-twitch .eventsub-settings .twitch-connection-heading {flex-wrap:wrap;gap:8px}

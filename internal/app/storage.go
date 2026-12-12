@@ -75,6 +75,23 @@ func storageExpectedFiles(data DiskState, root string) (map[string]expectedStora
 		for _, part := range rec.Files {
 			add(part.Path, part.Bytes, true)
 		}
+		// Retained generated parts belong to the recording even after
+		// finalization has replaced Files with a single playable MP4.
+		if paths, err := recoveredCopies(root, rec.ID); err == nil {
+			for _, p := range paths {
+				add(p, 0, false)
+			}
+		}
+		for stem := range bundleStems(rec) {
+			if paths, err := generatedParts(root, stem); err == nil {
+				for _, p := range paths {
+					if filepath.Ext(p) == ".json" {
+						continue
+					} // checkpoints are metadata, not media bytes
+					add(p, 0, false)
+				}
+			}
+		}
 		for _, part := range rec.SourceFiles {
 			add(part.Path, 0, false)
 		}
@@ -196,7 +213,11 @@ func storageScan(ctx context.Context, data DiskState) (StorageInventory, error) 
 			}
 		}
 	}
-	return storageaudit.Scan(ctx, input)
+	inventory, err := storageaudit.Scan(ctx, input)
+	if err == nil {
+		markRemovalGroups(&inventory, data)
+	}
+	return inventory, err
 }
 
 func (m *Manager) scanStorage(ctx context.Context) (StorageInventory, error) {

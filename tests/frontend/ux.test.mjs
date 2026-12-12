@@ -15,7 +15,9 @@ test('task-first navigation keeps all eleven real routes with a visible recovery
   assert.match(html,/<details id="sidebarMore"/);
   const primary=html.split('<nav class="nav-list" aria-label="Основные разделы">')[1].split('</nav>')[0];
   for(const view of ['channels','library','processing','integrity'])assert.ok(primary.includes(`data-view="${view}"`),view);
-  assert.match(html,/id="workspaceRecoveryQuick"[^>]+data-goto="integrity"/);
+  const sidebar=html.split('<aside id="appSidebar"')[1].split('</aside>')[0];
+  assert.doesNotMatch(sidebar,/workspaceRecoveryQuick|workspaceDensityToggle|workspaceThemeToggle|sidebar-tools/);
+  for(const name of ['integrity','settings'])assert.equal((sidebar.match(new RegExp('data-view="'+name+'"','g'))||[]).length,1);
   assert.match(ux,/MutationObserver\(sync\)/);
   assert.match(workspace,/page\.keywords/);
 });

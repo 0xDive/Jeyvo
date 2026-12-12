@@ -77,7 +77,13 @@ func (s *Store) listTrash() []trashInfo {
 		if json.Unmarshal(raw, &t) != nil || t.Record.ID == "" || historyFileName(t.Record.ID) != f.Name() {
 			continue
 		}
-		items = append(items, trashInfo{ID: t.Record.ID, Name: t.Record.Name, Title: t.Record.Title, CreatedAt: t.CreatedAt, Bytes: t.Record.Bytes, Files: len(t.Moves), Purging: t.Purging})
+		var size int64
+		for _, move := range t.Moves {
+			if fi, err := os.Lstat(move.Staged); err == nil && fi.Mode().IsRegular() {
+				size += fi.Size()
+			}
+		}
+		items = append(items, trashInfo{ID: t.Record.ID, Name: t.Record.Name, Title: t.Record.Title, CreatedAt: t.CreatedAt, Bytes: size, Files: len(t.Moves), Purging: t.Purging})
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].CreatedAt.After(items[j].CreatedAt) })
 	if items == nil {
@@ -86,33 +92,9 @@ func (s *Store) listTrash() []trashInfo {
 	return items
 }
 
-func (a *API) trashRecording(id string) (string, error) {
-	a.store.actionsMu.Lock()
-	defer a.store.actionsMu.Unlock()
-	state := a.store.read()
-	var rec *Record
-	for i := range state.Recordings {
-		if state.Recordings[i].ID == id {
-			rec = &state.Recordings[i]
-			break
-		}
-	}
-	if rec == nil {
-		return "", os.ErrNotExist
-	}
-	if err := a.mayRemoveRecord(*rec); err != nil {
-		return "", err
-	}
-	if len(rec.Files) == 0 {
-		return "", errors.New("У записи нет файлов. Используйте удаление только из списка")
-	}
-	root, err := filepath.Abs(rootForRecord(*rec, state.Settings))
-	if err != nil {
-		return "", err
-	}
-	if _, err = os.Stat(root); err != nil {
-		return "", err
-	}
+func (a *API) trashRecordingLocked(rec *Record, root string, files []string) (string, error) {
+	id := rec.ID
+	var err error
 	if _, err = os.ReadFile(a.store.trashFile(id)); err == nil {
 		return "", errors.New("Запись уже находится в корзине")
 	}
@@ -125,16 +107,15 @@ func (a *API) trashRecording(id string) (string, error) {
 	}
 	stageDir := filepath.Join(root, ".jeyvo-trash", hex.EncodeToString(rnd[:]))
 	entry := trashEntry{Record: *rec, Root: root, CreatedAt: time.Now().UTC()}
-	files, err := removableRecordFiles(*rec, root)
-	if err != nil {
-		return "", fmt.Errorf("Нельзя переместить файл: %w", err)
-	}
 	for i, file := range files {
 		entry.Moves = append(entry.Moves, deletionMove{From: file, Staged: filepath.Join(stageDir, fmt.Sprintf("%03d%s", i, filepath.Ext(file)))})
 	}
 
 	if err = os.MkdirAll(stageDir, 0700); err != nil {
 		return "", err
+	}
+	if !safeStorageParents(root, filepath.Join(stageDir, "entry")) {
+		return "", errors.New("Небезопасная папка корзины")
 	}
 	if err = os.MkdirAll(a.store.trashDir(), 0700); err != nil {
 		return "", err
@@ -172,7 +153,7 @@ func (a *API) mayRemoveRecord(rec Record) error {
 	}
 	if a.manager != nil && a.manager.queue != nil {
 		for _, j := range a.manager.queue.List() {
-			if j.RecordID == rec.ID && (j.Kind == jobs.Repair || j.Kind == jobs.Finalize || j.Kind == jobs.Verify || j.Kind == jobs.Transcode) && (j.State == jobs.Pending || j.State == jobs.Running || j.State == jobs.Cancelling) {
+			if j.RecordID == rec.ID && jobs.IsMedia(j.Kind) && (j.State == jobs.Paused || j.State == jobs.Pending || j.State == jobs.Running || j.State == jobs.Cancelling) {
 				return errors.New("Запись ожидает обработки. Сначала отмените задачу")
 			}
 		}
@@ -328,6 +309,7 @@ func (s *Store) purgeTrash(id string) error {
 		_ = os.Remove(filepath.Dir(t.Moves[0].Staged))
 		_ = os.Remove(prefix)
 	}
+	cleanupBundleDirs(t.Root, t.Moves)
 	return os.Remove(s.trashFile(id))
 }
 func (s *Store) cleanupExpiredTrash(days int, now time.Time) (int, error) {
@@ -379,7 +361,7 @@ func finishInterruptedTrashMove(t trashEntry) error {
 		} else if !os.IsNotExist(err) {
 			return err
 		}
-		original, err := validateDeletePath(move.From, t.Root)
+		original, err := validateRemovalPath(move.From, t.Root)
 		if err != nil {
 			return fmt.Errorf("недоступен исходный файл: %w", err)
 		}

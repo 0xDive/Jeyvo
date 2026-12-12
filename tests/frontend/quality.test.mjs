@@ -54,8 +54,9 @@ test('density is applied before first paint, toggled and saved separately from t
   const ctx=environment({storage});
   assert.equal(ctx.root.dataset.density,'compact');
   assert.equal(ctx.root.dataset.theme,'everforest-dark');
-  assert.equal(ctx.byId('workspaceDensityToggle').attrs['aria-pressed'],'true');
-  ctx.byId('workspaceDensityToggle').click();
+  assert.equal(ctx.byId('densitySelect').value,'compact');
+  ctx.byId('densitySelect').value='normal';
+  ctx.byId('densitySelect').fire('change');
   assert.equal(ctx.root.dataset.density,'normal');
   assert.equal(storage.get('jeyvo.density'),'normal');
   assert.equal(ctx.root.dataset.theme,'everforest-dark');
@@ -129,7 +130,7 @@ test('channel hub skips unchanged re-renders and still handles filter changes', 
 
 test('new controls do not require external assets, JS/CSS inline execution or API changes', () => {
   const html=read('index.html');
-  for (const id of ['workspaceDensityToggle','densitySelect','mobileNavToggle','mobileNavBackdrop','workspaceConnectionStatus']) {
+  for (const id of ['densitySelect','mobileNavToggle','mobileNavBackdrop','workspaceConnectionStatus']) {
     assert.ok(html.includes(`id="${id}"`),id);
   }
   assert.doesNotMatch(html, /style="|onclick="|onerror="/);

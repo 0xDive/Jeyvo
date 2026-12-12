@@ -107,6 +107,7 @@ type Part struct {
 }
 
 type Record struct {
+	DismissedIssue         string             `json:"dismissed_issue,omitempty"`
 	RecordingsRoot         string             `json:"recordings_root,omitempty"` // Root in force when the record was started.
 	ChatFile               string             `json:"chat_file,omitempty"`
 	SourceHasSeparateAudio bool               `json:"source_has_separate_audio,omitempty"`

@@ -63,17 +63,17 @@ test('global Ctrl+K navigation opens, filters and navigates to a real sidebar ro
   assert.equal(m.get('workspaceCommand').open,false);
   assert.equal(m.get('workspaceCommandResults').children.some(n=>n.className==='workspace-command-item'),true);
 });
-test('toolbar theme switch persists and synchronizes settings dropdown',()=>{
+test('theme switch persists and synchronizes settings dropdown',()=>{
   const m=mock();
-  m.get('workspaceThemeToggle').click();
+  m.window.JeyvoAppearance.toggle();
   assert.equal(m.theme,'graphite-light');
   assert.equal(m.get('themeSelect').value,'graphite-light');
   assert.equal(m.storage.get('jeyvo.theme'),'graphite-light');
-  m.get('workspaceThemeToggle').click();
+  m.window.JeyvoAppearance.toggle();
   assert.equal(m.theme,'graphite');
 });
 test('new theme and grouped workspace have no external dependencies or inline styles',()=>{
-  for(const id of ['workspaceSearch','workspaceCommand','workspaceCommandInput','workspaceCommandResults','workspaceThemeToggle','workspacePageName']){
+  for(const id of ['workspaceSearch','workspaceCommand','workspaceCommandInput','workspaceCommandResults','themeSelect','workspacePageName']){
     assert.ok(html.includes(`id="${id}"`),`missing ${id}`);
   }
   assert.match(html,/src="\/workspace\.js"/);
@@ -90,10 +90,10 @@ test('day/night control preserves the chosen palette on every toggle',()=>{
   const pairs=[['everforest-dark','everforest-light'],['gruvbox-dark','gruvbox-light'],['nord','nord-light'],['catppuccin','catppuccin-light'],['tokyo-night','tokyo-night-light']];
   for (const [dark,light] of pairs) {
     m.window.JeyvoAppearance.set(dark);
-    m.get('workspaceThemeToggle').click();
+    m.window.JeyvoAppearance.toggle();
     assert.equal(m.theme,light,`not ${light}`);
     assert.equal(m.get('themeSelect').value,light);
-    m.get('workspaceThemeToggle').click();
+    m.window.JeyvoAppearance.toggle();
     assert.equal(m.theme,dark,`not ${dark}`);
     assert.equal(m.storage.get('jeyvo.theme'),dark);
   }

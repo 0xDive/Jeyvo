@@ -46,6 +46,7 @@ type EventSubStatus struct {
 	Subscribed       int       `json:"subscribed"`
 	Error            string    `json:"error,omitempty"`
 	ClientID         string    `json:"client_id,omitempty"`
+	RetryAt          time.Time `json:"retry_at,omitempty"`
 	LastValidated    time.Time `json:"last_validated,omitempty"`
 	ExpiresAt        time.Time `json:"expires_at,omitempty"`
 	LastTokenRefresh time.Time `json:"last_token_refresh,omitempty"`
@@ -104,6 +105,8 @@ func (es *eventSubService) Status() EventSubStatus {
 		s.ConnectionState = "authorizing"
 	case s.AuthState == "reauthorization_required":
 		s.ConnectionState = "reauthorization_required"
+	case s.Active && s.Subscribed > 0 && s.Error != "":
+		s.ConnectionState = "degraded"
 	case s.Active && s.Subscribed > 0 && s.Expected > 0 && s.Subscribed < s.Expected:
 		s.ConnectionState = "partial"
 	case s.Active && s.Subscribed > 0:
@@ -128,6 +131,7 @@ func (es *eventSubService) putError(err error) {
 	es.mu.Lock()
 	defer es.mu.Unlock()
 	if err == nil {
+		es.status.RetryAt = time.Time{}
 		es.status.Error = ""
 	} else {
 		es.status.Error = shortError(err)
@@ -343,10 +347,14 @@ func (es *eventSubService) markReauthorizationRequired(old eventSubToken) error 
 	es.creds = next
 	es.status.Connected = false
 	es.status.AuthState = "reauthorization_required"
+	es.status.RetryAt = time.Time{}
 	es.status.Error = errEventSubReauthorizationRequired.Error()
 	es.status.Active = false
 	es.status.Subscribed = 0
 	es.status.WaitingChannels = false
+	if es.liveCancel != nil {
+		es.liveCancel()
+	}
 	if err = privatefile.Write(es.file, body); err != nil {
 		return fmt.Errorf("не удалось сохранить отказ Twitch OAuth: %w", err)
 	}
@@ -364,14 +372,15 @@ func twitchRefreshTokenRevoked(status int, body []byte) bool {
 		return false
 	}
 	var response struct {
-		Message string `json:"message"`
-		Error   string `json:"error"`
+		Message     string `json:"message"`
+		Error       string `json:"error"`
+		Description string `json:"error_description"`
 	}
 	if json.Unmarshal(body, &response) != nil {
 		return false
 	}
-	text := strings.ToLower(strings.TrimSpace(response.Message + " " + response.Error))
-	return strings.Contains(text, "invalid refresh token") || strings.Contains(text, "invalid_grant") || strings.Contains(text, "revoked")
+	text := strings.ToLower(strings.TrimSpace(response.Message + " " + response.Error + " " + response.Description))
+	return strings.Contains(text, "invalid refresh token") || strings.Contains(text, "invalid_grant") || strings.Contains(text, "revoked") || (strings.Contains(text, "refresh token") && strings.Contains(text, "expired"))
 }
 
 // refresh serializes refresh-token rotation across EventSub and Helix callers.
@@ -452,6 +461,7 @@ func (es *eventSubService) refresh(ctx context.Context, old eventSubToken) error
 	}
 	es.creds = next
 	es.status.Connected = true
+	es.status.RetryAt = time.Time{}
 	es.status.Error = ""
 	es.status.AuthState = "refreshed"
 	es.status.LastTokenRefresh = time.Now().UTC()
@@ -537,6 +547,7 @@ func (es *eventSubService) validateCredentials(ctx context.Context) error {
 			es.status.Connected = true
 			es.status.LastValidated = time.Now()
 			es.status.AuthState = "validated"
+			es.status.RetryAt = time.Time{}
 			es.status.Error = ""
 			if result.Expires > 0 {
 				// Persist expiration so a restart can renew an about-to-expire
