@@ -9,12 +9,12 @@ const ux=read('navigation_ui.js');
 const recovery=read('recovery_ui.js');
 const workspace=read('workspace.js');
 
-test('task-first navigation keeps all twelve real routes with a visible recovery path',()=>{
-  assert.equal((html.match(/data-view="(?:overview|channels|library|processing|integrity|search|import|monitor|activity|analytics|storage|settings)"/g)||[]).length,12);
+test('task-first navigation keeps all eleven real routes with a visible recovery path',()=>{
+  assert.equal((html.match(/data-view="(?:channels|library|processing|integrity|search|import|monitor|activity|analytics|storage|settings)"/g)||[]).length,11);
   assert.match(html,/data-view="integrity"[^>]+aria-label="Проверка и ремонт"/);
   assert.match(html,/<details id="sidebarMore"/);
   const primary=html.split('<nav class="nav-list" aria-label="Основные разделы">')[1].split('</nav>')[0];
-  for(const view of ['overview','channels','library','processing','integrity'])assert.ok(primary.includes(`data-view="${view}"`),view);
+  for(const view of ['channels','library','processing','integrity'])assert.ok(primary.includes(`data-view="${view}"`),view);
   assert.match(html,/id="workspaceRecoveryQuick"[^>]+data-goto="integrity"/);
   assert.match(ux,/MutationObserver\(sync\)/);
   assert.match(workspace,/page\.keywords/);

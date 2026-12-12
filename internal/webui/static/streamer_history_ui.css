@@ -1,4 +1,3 @@
-/* Chronology, not a generic tile dashboard. Inherits the Unslop typography. */
 .jv-history-panel{min-width:0}
 .jv-history-toolbar{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:0 0 16px}
 .jv-history-toolbar label{display:grid;gap:6px;color:var(--muted);font-size:12px;min-width:136px}

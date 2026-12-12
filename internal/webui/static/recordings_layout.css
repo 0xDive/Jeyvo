@@ -16,15 +16,6 @@
 #recordDetailDialog [hidden] { display:none!important; }
 
 /* The archive has two modes, but the same primary action and overflow pattern. */
-#view-library .library-topline{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-#view-library .library-title{min-width:0}
-#view-library .library-filters{align-items:center;gap:8px 12px}
-#view-library .library-filters>.library-view-toggle{margin-left:auto}
-#view-library .library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,245px),1fr));gap:16px}
-#view-library .library-card{min-width:0;overflow:visible}
-#view-library .library-card-content{min-width:0}
-#view-library .library-card-meta{line-height:1.5;overflow-wrap:anywhere}
-#view-library .library-card-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:auto;min-height:40px}
 #view-library .record-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
 #view-library .jv-record-primary{min-height:36px;font-size:13px;font-weight:600}
 #view-library .jv-record-row-attention .row-state,
@@ -36,7 +27,7 @@
 #view-library .history-table td{vertical-align:middle}
 #view-library .history-table td:last-child{width:185px}
 #view-library .record-thumb{flex-shrink:0}
-.jv-record-menu,.jv-recovery-more,.jv-record-action-menu{position:relative;min-width:0;flex-shrink:0}
+.jv-record-menu,.jv-recovery-more{position:relative;min-width:0;flex-shrink:0}
 .jv-record-menu>summary,.jv-recovery-more>summary{
   list-style:none;display:flex;align-items:center;justify-content:center;
   width:36px;height:36px;border:1px solid var(--line);border-radius:8px;
@@ -44,7 +35,7 @@
   cursor:pointer;user-select:none;
 }
 .jv-record-menu>summary::-webkit-details-marker,.jv-recovery-more>summary::-webkit-details-marker,
-.jv-record-action-menu>summary::-webkit-details-marker,.jv-workspace-optional>summary::-webkit-details-marker{display:none}
+.jv-workspace-optional>summary::-webkit-details-marker{display:none}
 .jv-record-menu>summary:hover,.jv-record-menu[open]>summary,
 .jv-recovery-more>summary:hover,.jv-recovery-more[open]>summary{background:var(--hover);border-color:var(--input-border)}
 .jv-record-menu-items,.jv-recovery-more-items{
@@ -114,7 +105,8 @@
 #view-storage .storage-table td{padding-block:10px}
 #view-storage .storage-table .storage-path{overflow-wrap:anywhere}
 #view-storage .storage-foot{font-size:12px;color:var(--muted);margin-top:8px}
-#view-storage .storage-filters{min-width:0}
+#view-storage .storage-filters{min-width:0;max-width:100%}
+#view-storage .storage-filters select{min-width:0;max-width:100%}
 .jv-storage-pager{display:flex;align-items:center;justify-content:center;gap:16px;margin:16px 0 8px}
 .jv-storage-pager span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 #view-storage .jv-storage-maintenance{margin-top:28px}
@@ -123,59 +115,6 @@
 #view-storage .jv-storage-maintenance #sourceCleanupPanel{margin-top:16px}
 #view-storage .storage-disk-warning{overflow-wrap:anywhere}
 
-/* Record details: centered work surface, not an entire blank viewport.
-   Only the dialog scrolls; no extra nested vertical scrollbar. */
-#recordDetailDialog{
-  position:fixed;inset:0;margin:auto;
-  width:min(1120px,calc(100vw - 48px));height:max-content;
-  max-width:calc(100vw - 48px);max-height:calc(100dvh - 48px);
-  padding:0;border:1px solid var(--line);border-radius:16px;
-  overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
-  background:var(--dialog-bg);color:var(--text);
-}
-#recordDetailDialog::backdrop{background:rgba(0,0,0,.76)}
-#recordDetailDialog .record-detail-head{position:sticky;top:0;z-index:8;padding:20px 24px;background:var(--dialog-bg);border-bottom:1px solid var(--line);min-width:0}
-#recordDetailDialog .record-detail-head h2{font-size:24px;font-weight:600;line-height:1.25}
-#recordDetailDialog .detail-eyebrow{font-size:12px;letter-spacing:0;text-transform:none;color:var(--muted)}
-#recordDetailDialog .record-detail-head .field-note{font-size:13px;line-height:1.5;max-width:80ch;overflow-wrap:anywhere}
-#recordDetailDialog .record-detail-content.sw24-record-grid{
-  width:100%;margin:0;padding:24px;
-  display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start;
-}
-#recordDetailDialog .record-detail-content.sw24-record-grid>.sw24-record-left{
-  grid-column:1;grid-row:auto;min-width:0;display:grid;grid-template-columns:1fr;gap:12px;
-}
-#recordDetailDialog .record-detail-main{margin:0;padding:16px;display:grid;grid-template-columns:minmax(180px,32%) minmax(0,1fr);gap:20px;background:var(--panel);border:1px solid var(--line);border-radius:12px;max-width:100%}
-#recordDetailDialog .record-detail-main img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;max-width:100%}
-#recordDetailDialog .record-detail-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
-#recordDetailDialog .record-detail-stats>div{padding:0 0 8px;min-width:0}
-#recordDetailDialog .record-detail-stats dt{font-size:12px;color:var(--muted);letter-spacing:0}
-#recordDetailDialog .record-detail-stats dd{font-size:15px;line-height:1.4;font-weight:500;overflow-wrap:anywhere}
-#recordDetailDialog .record-detail-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0;margin:0}
-#recordDetailDialog .record-detail-actions>.button{min-height:40px;padding-inline:16px}
-#recordDetailDialog .sw24-record-tabs{grid-column:1;grid-row:auto;margin:8px 0 0;display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);padding:0}
-#recordDetailDialog .sw24-record-tabs .sw24-tab{min-height:44px;font-size:13px;padding:10px 16px;font-weight:500;white-space:nowrap}
-#recordDetailDialog .record-detail-sections{grid-column:1;grid-row:auto;display:grid;grid-template-columns:minmax(0,1fr);margin:0;min-width:0;min-height:0}
-#recordDetailDialog .record-detail-sections>.record-fold{display:none;grid-column:1/-1;width:100%;min-width:0;margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px}
-#recordDetailDialog .record-detail-sections>.record-fold.sw24-active{display:block}
-#recordDetailDialog .record-detail-sections>.record-fold>summary{display:none}
-#recordDetailDialog .record-detail-sections .record-annotations{display:contents}
-#recordDetailDialog .record-detail-sections .record-annotations>.record-fold{display:none;grid-column:1/-1;width:100%;min-width:0;margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-#recordDetailDialog .record-detail-sections .record-annotations>.record-fold.sw24-active{display:block}
-#recordDetailDialog .record-detail-sections .record-fold-body{display:block;padding:20px;max-width:100%;min-width:0;overflow-wrap:anywhere}
-#recordDetailDialog .record-detail-sections #recordRecoveryFold:before{display:none}
-#recordDetailDialog .record-detail-sections #recordRecoveryFold{grid-column:auto;grid-row:auto;overflow:visible}
-#recordDetailDialog .record-detail-sections #recordRecoveryFold>.record-fold-body{display:block;padding:20px}
-#recordDetailDialog .record-detail-sections #recordRecoveryFold:not(.sw24-active){display:none}
-#recordDetailDialog .record-detail-sections #recordRecoveryFold .record-recovery-row{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:100%}
-#recordDetailDialog .record-detail-sections .record-detail-files{overflow-wrap:anywhere;word-break:break-word}
-#recordDetailDialog .record-detail-sections .jv-source-detail small{overflow-wrap:anywhere}
-.jv-record-action-menu{margin-left:auto;min-width:0;align-self:center}
-.jv-record-action-menu>summary{cursor:pointer;list-style:none;border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:10px 14px;font-size:13px;min-height:40px;white-space:nowrap}
-.jv-record-action-menu>summary:hover{background:var(--hover)}
-.jv-record-action-menu-items{position:absolute;top:calc(100% + 6px);right:0;z-index:15;width:224px;max-width:calc(100vw - 24px);display:grid;gap:4px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--dialog-bg);box-shadow:0 12px 24px rgba(0,0,0,.2)}
-.jv-record-action-menu:not([open])>.jv-record-action-menu-items{display:none}
-.jv-record-action-menu-items .button{width:100%;text-align:left;min-height:36px;white-space:normal;padding-inline:10px}
 
 @media(max-width:1000px){
   #view-integrity .jv-record-health-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -186,9 +125,6 @@
   #view-storage .storage-volume>div{border-bottom:1px solid var(--line)}
 }
 @media(max-width:700px){
-  #view-library .library-topline{align-items:start}
-  #view-library .library-topline-actions{width:100%}
-  #view-library .library-filters>.library-view-toggle{margin-left:auto}
   #view-integrity .jv-record-health-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   #view-integrity .jv-recovery-workbench{padding:16px}
   #view-integrity .jv-recovery-row{grid-template-columns:1fr;gap:8px}
@@ -199,57 +135,18 @@
   #view-storage .storage-filters .search{flex:1 1 180px;min-width:0}
   .jv-workspace-optional>summary{padding:14px 16px}
   .jv-workspace-optional .jv-optional-content{padding:12px 16px}
-  #recordDetailDialog{width:calc(100vw - 16px);max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:12px}
-  #recordDetailDialog .record-detail-head{padding:14px 16px;gap:12px}
-  #recordDetailDialog .record-detail-content.sw24-record-grid{padding:16px;gap:12px}
-  #recordDetailDialog .record-detail-main{grid-template-columns:1fr;padding:12px}
-  #recordDetailDialog .record-detail-main img{max-width:440px}
-  #recordDetailDialog .record-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  #recordDetailDialog .record-detail-actions>.button{flex:1 1 auto}
-  #recordDetailDialog .jv-record-action-menu{margin-left:0}
-  #recordDetailDialog .record-detail-sections .record-fold-body{padding:14px}
 }
 @media(max-width:420px){
   #view-storage .storage-volume{grid-template-columns:repeat(2,minmax(0,1fr))}
   #view-storage .storage-volume strong{font-size:18px}
-  #recordDetailDialog .sw24-record-tabs .sw24-tab{padding:10px 12px}
-  #recordDetailDialog .record-detail-head h2{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){
   #recordDetailDialog *,#view-library *,#view-integrity *,#view-storage *{scroll-behavior:auto;transition-duration:0s!important;animation-duration:0s!important}
 }
 
-/* When a thumbnail is missing, do not leave a blank media column. */
-#recordDetailDialog .record-detail-main.sw22-no-poster,
-#recordDetailDialog .record-detail-main:has(>img[hidden]){grid-template-columns:minmax(0,1fr)}
-
-/* 4.64.3 · Structural UX corrections grounded in actual screen defects.
-   Component widths, rhythm and status color stay based on active theme tokens. */
-#view-library{min-width:0}
-#view-library #libraryGrid.library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,206px),1fr));gap:16px;align-items:stretch}
-#view-library #libraryGrid.library-grid[hidden]{display:none!important}
-#view-library .library-card{display:flex;flex-direction:column;overflow:hidden;min-width:0;border-radius:12px;transition:background-color .3s var(--ux-motion),border-color .3s var(--ux-motion)}
-#view-library .library-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-#view-library .library-card-poster{position:relative;display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;background:var(--panel2);border-bottom:1px solid var(--line);isolation:isolate}
-#view-library .library-card-poster img{display:block;width:100%;height:100%;aspect-ratio:16/9;object-fit:cover}
-#view-library .library-card-poster img[hidden]{display:none!important}
 #view-library .library-card-poster.is-missing{aspect-ratio:16/9;height:auto;min-height:0}
-#view-library .library-card-poster-fallback{display:none;color:var(--dim);font-size:12px;line-height:16px;text-align:center;padding:16px}
-#view-library .library-card-poster.is-missing .library-card-poster-fallback{display:block}
-#view-library .library-card-content{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 12px 8px}
-#view-library .library-card-content>strong{display:block;min-height:20px;line-height:20px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#view-library .library-card-content>p{font-size:13px;line-height:20px;color:var(--muted);margin:0;min-height:40px;max-height:40px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-#view-library .library-card-meta{display:block;font-size:12px;line-height:16px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#view-library .library-card-state{display:flex;align-items:center;gap:8px;font-size:12px;line-height:20px;color:var(--muted);min-height:20px}
-#view-library .library-card-state::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dim);flex:none}
-#view-library .library-card-state[data-tone="attention"]{color:var(--warn)}
-#view-library .library-card-state[data-tone="attention"]::before{background:var(--warn)}
-#view-library .library-card-state[data-tone="live"]{color:var(--good)}
-#view-library .library-card-state[data-tone="live"]::before{background:var(--good)}
-#view-library .library-card-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);padding-top:8px;min-height:40px;margin-top:auto}
-#view-library .library-card-actions .jv-record-primary{min-height:36px;max-width:calc(100% - 44px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#view-library .jv-record-menu>summary{height:36px;width:36px}
-#view-library .library-topline,#view-library .library-filters{min-width:0}
+#view-library .library-card-state[data-tone="attention"]{color:#ffd282}
+#view-library .library-card-state[data-tone="live"]{color:#90edbc}
 #view-library .jv-history-session-title p{overflow-wrap:anywhere;text-wrap:pretty}
 #view-library .jv-history-session{min-width:0}
 #view-library #streamerHistoryStatus{max-width:100%;line-height:20px;font-size:12px;overflow-wrap:anywhere}
@@ -259,17 +156,6 @@
 #view-import .page-heading>div{min-width:0;flex:1 1 auto}
 #view-import .page-heading p{max-width:none;margin:4px 0 0;font-size:13px;line-height:20px;text-wrap:initial}
 #view-import .page-heading>.button{flex:none}
-#recordDetailDialog .record-detail-main{min-width:0;align-items:center;grid-template-columns:minmax(200px,35%) minmax(0,1fr);gap:20px;padding:16px;border-radius:12px}
-#recordDetailDialog .record-detail-main img{width:100%;max-width:100%;object-fit:cover}
-#recordDetailDialog .record-detail-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px}
-#recordDetailDialog .record-detail-stats>div{padding-bottom:8px;border-bottom:1px solid var(--line2)}
-#recordDetailDialog .record-detail-stats dt{font-size:12px;line-height:16px}
-#recordDetailDialog .record-detail-stats dd{font-size:14px;line-height:20px}
-#recordDetailDialog .sw24-record-tabs{gap:4px;scrollbar-width:thin}
-#recordDetailDialog .sw24-record-tabs .sw24-tab{font-size:13px;line-height:20px;min-height:40px;padding:8px 12px}
-#recordDetailDialog .record-detail-sections{min-height:0;grid-template-columns:minmax(0,1fr)}
-#recordDetailDialog .record-detail-sections .record-fold-body{padding:20px;min-width:0}
-#recordDetailDialog .record-detail-sections .record-detail-files{max-height:none;overflow-wrap:anywhere;word-break:break-word}
 #recordDetailDialog #recordMacFold .record-fold-body{min-width:0;max-width:none}
 #recordDetailDialog #recordMacFold .record-mac-report{max-width:100%;line-height:20px}
 #recordDetailDialog #recordMacFold .record-mac-actions{gap:8px;align-items:center}
@@ -277,7 +163,6 @@
 #recordDetailDialog .record-mac-explanation>summary{cursor:pointer;list-style:none;color:var(--muted);font-size:13px;line-height:20px;min-height:32px}
 #recordDetailDialog .record-mac-explanation>summary:hover{color:var(--text)}
 #recordDetailDialog .record-mac-explanation p{margin:8px 0 0;font-size:13px;line-height:20px;color:var(--muted);max-width:72ch;text-wrap:pretty}
-#recordDetailDialog .record-detail-files, #recordDetailDialog .jv-source-detail{font-variant-numeric:tabular-nums}
 #view-integrity .jv-record-health-kpis>div{min-width:0}
 #view-integrity .jv-record-health-actions{display:flex;align-items:center;gap:8px;justify-content:flex-start}
 #view-integrity .jv-record-health-actions .button{min-height:36px}
@@ -287,25 +172,9 @@
 @media (min-width:1120px){
   #view-import .page-heading p{white-space:nowrap}
 }
-@media (max-width:1100px){
-  #recordDetailDialog .record-detail-main{grid-template-columns:minmax(160px,36%) minmax(0,1fr)}
-  #recordDetailDialog .record-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 @media (max-width:720px){
-  #view-library #libraryGrid.library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,188px),1fr));gap:12px}
-  #recordDetailDialog .record-detail-main{grid-template-columns:minmax(0,1fr)}
-  #recordDetailDialog .record-detail-main img{max-width:520px}
-  #recordDetailDialog .record-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #recordDetailDialog .record-detail-head{padding:16px}
   #view-import .page-heading{align-items:flex-start;flex-wrap:wrap;gap:12px}
   #view-import .page-heading p{white-space:normal;max-width:100%}
-}
-@media(max-width:480px){
-  #view-library #libraryGrid.library-grid{grid-template-columns:minmax(0,1fr)}
-  #recordDetailDialog .record-detail-head h2{font-size:20px;line-height:28px}
-  #recordDetailDialog .record-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #recordDetailDialog .sw24-record-tabs .sw24-tab{white-space:nowrap}
-  #recordDetailDialog .record-detail-sections .record-fold-body{padding:12px}
 }
 @media(prefers-reduced-motion:reduce){
   #view-library .library-card{transition:none}
@@ -322,11 +191,6 @@
   .content{padding:24px 24px 48px}
 }
 
-/* 4.64.4 · Single-width record inspector; never two narrow columns inside tabs. */
-#recordDetailDialog .record-detail-sections > .record-fold.sw24-active,
-#recordDetailDialog .record-detail-sections .record-annotations > .record-fold.sw24-active{width:100%;min-width:0;grid-column:1/-1}
-#recordDetailDialog #recordDiagnosticFold .record-fold-body,
-#recordDetailDialog #recordEncodingFold .record-fold-body{width:100%;min-width:0}
 #recordDetailDialog .record-detail-diagnostic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 16px;width:100%;min-width:0;background:transparent;padding:0}
 #recordDetailDialog .record-diagnostic-item{min-width:0;padding:12px 0;border-bottom:1px solid var(--line2);overflow-wrap:anywhere}
 #recordDetailDialog .record-diagnostic-item dt{font-size:12px;line-height:20px;color:var(--muted)}
@@ -370,3 +234,175 @@
 .record-folder-content .dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:0;margin:0}
 .record-folder-content .dialog-actions .button{white-space:normal;text-align:center}
 @media(max-width:520px){.record-folder-content{padding:16px}.record-folder-location{grid-template-columns:minmax(0,1fr)}.record-folder-content .dialog-actions{justify-content:stretch}.record-folder-content .dialog-actions .button{flex:1 1 100%}}
+
+#recordChat button.jv-record-chat-user { display: inline; border: 0; background: none; font: inherit; font-weight: 700; color: var(--text); padding: 0; }
+#recordChat button.jv-record-chat-user:hover { text-decoration: underline; }
+#recordChatAuthor { max-width: 100%; overflow-wrap: anywhere; }
+
+#recordDetailDialog .record-chat-toolbar input { min-width: min(170px,100%); }
+#recordChat {
+  height: clamp(200px, 100dvh - 425px, 480px);
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#recordChatStatus { font-variant-numeric: tabular-nums; }
+#recordChat .jv-record-chat-badge { width: 18px; object-fit: contain; }
+
+/* Recording inspector. Header actions and file rows are separate layout regions. */
+#recordDetailDialog{
+  --inset: 24px;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(880px, 100vw - 48px);
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  background: var(--dialog-bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+#recordDetailDialog::backdrop { background: rgb(0 0 0 / 72%); }
+body:has(#recordDetailDialog[open]) { overflow: hidden; }
+.record-detail-content { min-width: 0; overflow-wrap: anywhere; }
+.record-intro {
+  position: relative;
+  padding: var(--inset);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px 24px;
+  align-items: center;
+}
+.record-intro:has(img:not([hidden])) { grid-template-columns: 33% minmax(0, 1fr); }
+.record-intro img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; grid-row: span 2; }
+.record-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.record-close:hover { background: var(--hover); color: var(--text); }
+.record-close svg { width: 20px; height: 20px; }
+.record-caption-block { padding-right: 32px; min-width: 0; align-self: end; }
+.record-caption-block h2 { margin: 5px 0 8px; font-size: 22px; font-weight: 650; line-height: 1.25; text-align: left; }
+.record-caption-block p { margin: 0; line-height: 1.5; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.record-commands, #recordDetailDialog .record-fold-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  align-self: start;
+}
+.record-commands .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; }
+.record-commands svg { width: 16px; height: 16px; }
+.record-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--dialog-bg);
+  padding-inline: var(--inset);
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.record-tabs button {
+  flex: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 10px 0 12px;
+  cursor: pointer;
+}
+.record-tabs button:hover, .record-tabs button[aria-selected="true"] { color: var(--text); }
+.record-tabs button[aria-selected="true"] { border-color: var(--accent); }
+#recordDetailDialog .record-tabs button:focus-visible { outline-offset: -2px; }
+.record-detail-sections {
+  padding: 0 var(--inset) var(--inset);
+}
+.record-detail-sections [role="tabpanel"] {
+  display: none;
+  width: 100%;
+  border: none;
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+}
+.record-detail-sections [role="tabpanel"].sw24-active { display: block; }
+.record-detail-sections [role="tabpanel"] > summary { display: none; }
+.record-detail-sections [role="tabpanel"] > .record-fold-body { border: none; padding: 20px 0 0; }
+#recordFilesFold > .record-fold-body { padding: 0; }
+.record-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding-block: 16px;
+}
+.record-file:not([hidden]) ~ .record-file, #recordDetailFiles:has(.record-file:not([hidden])) + #recordRawSources:not(:empty) { border-top: 1px solid var(--line2); }
+#recordRawSources:not(:has(.record-file)):not(:empty) { padding-top: 16px; color: var(--muted); font-size: 13px; }
+.record-file-info { display: grid; min-width: 0; gap: 5px; font-size: 13px; line-height: 1.45; }
+.record-file-info strong { font-size: 14px; font-weight: 600; }
+.record-file-info small { font-size: 12px; color: var(--dim); }
+.record-file-info .problem { display: block; color: var(--danger); }
+.record-location summary { color: var(--muted); cursor: pointer; list-style: none; }
+.record-location summary::after { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 4px 3px 9px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.record-location[open] summary::after { transform: rotate(225deg); margin-bottom: 0; }
+.record-location summary:hover { color: var(--text); }
+.record-location > div { user-select: all; margin-block: 6px; font-size: 12px; color: var(--muted); }
+#recordDetailDialog .record-fold-actions { margin: 0 0 16px; gap: 8px 12px; }
+#recordDetailDialog .record-detail-stats, #recordDetailDialog .record-detail-diagnostic {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  margin: 0;
+  gap: 0 16px;
+}
+#recordDetailDialog .record-detail-stats > div { min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--line2); }
+.record-detail-stats dt { font-size: 12px; color: var(--muted); }
+.record-detail-stats dd { font-size: 14px; margin: 4px 0 0; }
+#recordDetailDialog .record-recovery-row { grid-template-columns: minmax(0,1fr); }
+#recordDetailDialog :is(input, select, fieldset) { min-width: 0; max-width: 100%; }
+#recordDetailDialog :is(.record-chat-toolbar,.encode-action) { flex-wrap: wrap; }
+#recordDetailDialog .button { max-width: 100%; white-space: normal; }
+#recordDetailDialog .record-marker-form { grid-template-columns: minmax(0,1fr) 120px auto auto; }
+@media (max-width: 740px), (max-height: 610px) {
+  #recordDetailDialog { --inset: 16px; width: calc(100vw - 20px); max-height: calc(100dvh - 20px); }
+  .record-intro { gap: 14px; }
+  .record-intro:has(img:not([hidden])) { grid-template-columns: 29% minmax(0,1fr); }
+  .record-intro img { grid-row: auto; }
+  .record-caption-block { align-self: center; }
+  .record-caption-block h2 { font-size: 18px; }
+  .record-caption-block p { font-size: 12px; }
+  .record-commands { grid-column: 1/-1; }
+  .record-tabs { gap: 18px; }
+  #recordDetailDialog .record-detail-stats, #recordDetailDialog .record-detail-diagnostic { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #recordDetailDialog .record-marker-form { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+}
+@media (max-width: 520px) {
+  .record-tabs { gap: 14px; }
+  .record-tabs button { font-size: 12px; }
+  .record-close { top: 6px; right: 6px; }
+  .record-caption-block h2 { font-size: 17px; }
+  .record-intro:has(img:not([hidden])) { grid-template-columns: minmax(0,1fr); }
+  .record-intro img { display: none; }
+  .record-commands .button { flex: 1 1 auto; padding-inline: 8px; }
+  .record-file { grid-template-columns: minmax(0,1fr); gap: 10px; justify-items: start; }
+  #recordDetailDialog .record-detail-diagnostic { grid-template-columns: minmax(0,1fr); }
+  #recordDetailDialog .record-marker-form { grid-template-columns: minmax(0,1fr); }
+}

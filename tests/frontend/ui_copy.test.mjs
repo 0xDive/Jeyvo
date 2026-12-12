@@ -18,6 +18,7 @@ function isolatedUI() {
   };
   let copied = '';
   const context = {
+    localStorage: {getItem: key => key === 'jeyvo-library-view' ? 'table' : null},
     document: {getElementById: get},
     navigator: {clipboard: {writeText: async (s) => {copied = s;}}},
     setTimeout: () => 1,
@@ -25,7 +26,7 @@ function isolatedUI() {
   };
   // Evaluate functions without initializing real browser event handlers. The test
   // exercises the same rendering and copying functions shipped in app.js.
-  const source = script.split("$('newChannel').addEventListener(")[0] + `\n;
+  const source = script.split("document.querySelectorAll('[data-add-channel]')")[0] + `\n;
     globalThis.__ui = {
       setState(s) { appState = s; }, renderChannels, renderHistory, renderEvents, copyPaths,
       countLabel,
@@ -47,7 +48,7 @@ function state() { return {
 }; }
 
 test('Навигация и страницы без надзаголовков', () => {
-  for (const title of ['Обзор','Каналы','Записи','Обработка','Журнал','Система','Настройки']) {
+  for (const title of ['Каналы','Записи','Обработка','Журнал','Система','Настройки']) {
     assert.match(markup,new RegExp(`<h1>${title}</h1>`));
   }
   assert.doesNotMatch(markup, /page-kicker|РАБОЧАЯ ОБЛАСТЬ|СОСТОЯНИЕ СИСТЕМЫ|АРХИВ|КОНФИГУРАЦИЯ/);
@@ -59,17 +60,19 @@ test('Поиск не ломает копирование путей к запи
   const {ui,get,copied} = isolatedUI();
   ui.setState(state());
   ui.renderHistory();
-  assert.equal(get('recordingsCount').textContent,'3 записи');
+  assert.equal(get('recordingsCount').textContent,'3');
+  assert.equal(get('recordingsCount').title,'3 записи');
   get('recordingSearch').value='Архивные';
   ui.renderHistory();
-  assert.equal(get('recordingsCount').textContent,'Найдено в списке: 1');
+  assert.equal(get('recordingsCount').textContent,'1');
+  assert.equal(get('recordingsCount').title,'Найдено в списке: 1');
   assert.match(get('historyRows').innerHTML,/data-record="1"/); // original index, not filtered index
   assert.match(get('historyRows').innerHTML,/Копировать пути/);
   await ui.copyPaths(1);
   assert.equal(copied(),'/files/second-1.mp4\n/files/second-2.mp4');
   get('recordingSearch').value='нет такой записи';
   ui.renderHistory();
-  assert.match(get('historyRows').innerHTML,/Ничего не найдено/);
+  assert.match(get('archiveEmptyTitle').textContent,/Ничего не найдено/);
 });
 
 test('Количество записей соответствует данным, а не фиксированному заголовку', () => {
@@ -78,7 +81,8 @@ test('Количество записей соответствует данны�
   s.totals.count=43;
   ui.setState(s);
   ui.renderHistory();
-  assert.equal(get('recordingsCount').textContent,'Последние 3 из 43');
+  assert.equal(get('recordingsCount').textContent,'43');
+  assert.equal(get('recordingsCount').title,'Последние 3 из 43');
   assert.equal(ui.countLabel(1,'запись','записи','записей'),'1 запись');
   assert.equal(ui.countLabel(2,'запись','записи','записей'),'2 записи');
   assert.equal(ui.countLabel(5,'запись','записи','записей'),'5 записей');

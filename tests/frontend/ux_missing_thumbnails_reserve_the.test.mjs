@@ -10,8 +10,8 @@ test('missing thumbnails reserve the same 16:9 area as images, never a shorter s
   assert.doesNotMatch(css,/\.library-card-poster\.is-missing\{height:64px/);
 });
 test('all record detail tabs occupy full available grid width',()=>{
-  assert.match(css,/#recordDetailDialog \.record-detail-sections\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(css,/#recordDetailDialog \.record-detail-sections>\.record-fold\{[^}]*grid-column:1\/-1/);
+  assert.match(css,/\.record-detail-sections \[role="tabpanel"\] \{[^}]*width: 100%/);
+  assert.match(css,/\.record-detail-sections \[role="tabpanel"\]\.sw24-active \{ display: block/);
   assert.match(css,/#recordDetailDialog #recordEncodingFold \.encode-options\{[^}]*repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(css,/#recordDetailDialog \.record-detail-diagnostic\{[^}]*repeat\(3,minmax\(0,1fr\)\)/);
   assert.match(css,/@media\(max-width:700px\)\{[\s\S]*?#recordDetailDialog \.record-detail-diagnostic\{grid-template-columns:minmax\(0,1fr\)/);

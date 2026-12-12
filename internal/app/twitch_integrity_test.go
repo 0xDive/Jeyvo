@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/0xDive/jeyvo/internal/privatefile"
 	"github.com/0xDive/jeyvo/internal/webui"
 )
 
@@ -67,7 +68,7 @@ func TestTwitchIntegrityCachePermissionsAndSessionBinding(t *testing.T) {
 	if headers, ok := a.integrityHeaders(); !ok || headers["Client-Integrity"] != strings.Repeat("a", 128) || headers["Device-Id"] != strings.Repeat("b", 32) {
 		t.Fatal("wrong playback headers")
 	}
-	data, err := os.ReadFile(filepath.Join(root, "twitch_integrity.json"))
+	data, err := privatefile.Read(filepath.Join(root, "twitch_integrity.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

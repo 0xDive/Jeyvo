@@ -24,32 +24,12 @@ test('EventSub UI differentiates OAuth and actual websocket subscriptions', () =
   state=v({connected:true,connection_state:'error',error:'HTTP 401'});
   assert.equal(state.label,'Нет соединения');
   assert.match(state.explanation,/HTTP 401/);
+  const retry=v({connected:true,connection_state:'error',auth_state:'restored',error:'обновление EventSub OAuth: HTTP 400 (повторим позже)'});
+  assert.equal(retry.oauth,'Не удалось обновить токен');
+  assert.match(retry.explanation,/Гостевой вход/);
   assert.equal(v({connected:true,auth_state:'validated',connection_state:'error',error:'Twitch отклонил refresh token; требуется повторная авторизация'}).oauth,'Требуется повторный вход');
   assert.equal(v({connected:false,connection_state:'disconnected'}).label,'EventSub отключён');
   assert.equal(v({connected:false,last_connected:'0001-01-01T00:00:00Z'}).lastConnected,'Ещё не было');
-});
-
-test('overview preserves unchanged avatar nodes across polling updates',()=>{
-  const start=app.indexOf('// Replacing an <img> every polling cycle'),end=app.indexOf("$('liveRows').addEventListener",start);
-  assert.ok(start>=0 && end>start);
-  const nodes=new Map(), writes=new Map();
-  const get=id=>{
-    if(!nodes.has(id)) nodes.set(id,{set innerHTML(value){writes.set(id,(writes.get(id)||0)+1)},get innerHTML(){return ''}});
-    return nodes.get(id);
-  };
-  const source=app.slice(start,end)+`\nglobalThis.setState=(s)=>{appState=s};globalThis.draw=renderOverview;`;
-  const ctx={Date,Map,appState:null,$:get,
-    stateNames:{offline:'Не в эфире',recording:'Запись'},
-    platformName:()=> 'twitch.tv',
-    escapeHtml:String,
-    duration:()=> '00:00:42',bytes:()=> '3 МБ',dateTime:()=> ['19.10.2026']};
-  vm.runInNewContext(source,ctx);
-  const ch={id:'x',name:'Streamer',enabled:true,url:'https://twitch.tv/streamer',runtime:{state:'recording'}};
-  ctx.setState({channels:[ch],recordings:[]});
-  ctx.draw();ctx.draw();ctx.draw();
-  assert.equal(writes.get('liveRows'),1,'the active channel avatar must not be replaced every 4s');
-  ch.runtime.state='offline';ctx.draw();
-  assert.equal(writes.get('liveRows'),2,'status transitions must still render');
 });
 
 test('channel hub ignores byte-only refreshes to avoid resetting avatar network requests',()=>{

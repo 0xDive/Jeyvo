@@ -309,7 +309,11 @@ func TestBackupPortableWindowsPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !filepath.IsAbs(got.read().Settings.RecordingsDir) || got.read().Channels[0].Profile.RecordingsDir != "" {
+	wantProfile := ""
+	if filepath.IsAbs("D:\\Streams") {
+		wantProfile = "D:\\Streams"
+	}
+	if !filepath.IsAbs(got.read().Settings.RecordingsDir) || got.read().Channels[0].Profile.RecordingsDir != wantProfile {
 		t.Fatal("cross-system paths not normalized")
 	}
 }

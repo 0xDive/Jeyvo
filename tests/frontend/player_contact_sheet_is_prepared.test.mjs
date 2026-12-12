@@ -44,7 +44,7 @@ test('record details reuse graphical chat with safe badges, emotes, and clear pl
  assert.match(html,/id="recordChat" class="record-annotation-list jv-record-chat-history"/);
  assert.match(app,/function recordChatBadgeHTML/);
  assert.match(app,/function recordChatEmoteHTML/);
- assert.match(app,/loadRecordChatArtwork\(r.id\)/);
+ assert.match(app,/loadRecordChatArtwork\(id\)/);
  assert.match(app,/escapeHtml\(m\.user \|\| 'Viewer'\)/);
  assert.match(detail,/\.jv-record-chat-user\{font-weight:750;text-shadow:/);
 });

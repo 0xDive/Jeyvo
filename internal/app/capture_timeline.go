@@ -95,6 +95,12 @@ func newCaptureTimelineWriter(rec Record) (*captureTimelineWriter, error) {
 	if path == "" {
 		return nil, errors.New("неверный путь карты HLS")
 	}
+	// Reject an existing directory entry even when it is a dangling link.
+	if _, err := os.Lstat(path); err == nil {
+		return nil, os.ErrExist
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return nil, err

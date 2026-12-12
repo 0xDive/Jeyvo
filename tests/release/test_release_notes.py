@@ -30,6 +30,10 @@ class ReleaseNotesTests(unittest.TestCase):
         (self.root / 'feature.txt').write_text('A feature')
         self.commit('feat: add stream analytics')
         (self.root / 'bugfix.txt').write_text('A fix')
+        highlights = self.root / 'docs' / 'releases'
+        highlights.mkdir(parents=True)
+        (highlights / 'v1.0.0.md').write_text('Previous highlights')
+        (highlights / 'v1.1.0.md').write_text('New release highlights')
         self.commit('fix: restore Twitch event connection')
         subprocess.run(['git', '-C', str(self.root), 'tag', 'v1.1.0'], check=True)
         self.assets = self.root / 'assets'
@@ -59,6 +63,15 @@ class ReleaseNotesTests(unittest.TestCase):
         for field in ('SBOM.spdx.json', 'RELEASE-MANIFEST.json', 'SHA256SUMS',
                       'gh attestation verify', '## Integrity and provenance'):
             self.assertNotIn(field, notes)
+        self.assertIn('New release highlights', notes)
+        self.assertNotIn('Previous highlights', notes)
+        for row in notes.splitlines():
+            if row.startswith('| ') and '/releases/download/' in row:
+                _, _, bundled, system, _ = row.split('|')
+                self.assertIn('-bundled', bundled)
+                self.assertNotIn('-system', bundled)
+                self.assertIn('-system', system)
+                self.assertNotIn('-bundled', system)
         self.assertEqual(notes.count('## SHA-256'), 1)
         self.assertLess(notes.index('## Download Jeyvo'), notes.index("## What's Changed"))
         self.assertLess(notes.index("## What's Changed"), notes.index('## SHA-256'))

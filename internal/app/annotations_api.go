@@ -127,7 +127,7 @@ func (a *API) handleRecordAnnotations(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		page, err := readRecordChatPage(rec, offset, limit, r.URL.Query().Get("q"))
+		page, err := readFilteredChatPage(rec, offset, limit, r.URL.Query().Get("q"), r.URL.Query().Get("author"))
 		if err != nil {
 			httpapi.WriteError(w, 400, err.Error())
 			return

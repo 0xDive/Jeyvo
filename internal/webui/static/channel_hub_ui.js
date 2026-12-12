@@ -125,6 +125,10 @@
     });
     return filtered;
   };
+  function statusHint(rt) {
+    const detail = (rt.detail || '').trim();
+    return detail === stateNames[rt.state] || (rt.state === 'paused' && detail === 'Канал отключён') ? '' : detail;
+  }
   function updateLiveValues(state) {
     const byChannel = new Map((state?.channels||[]).map(ch=>[ch.id,ch]));
     for (const id of ['channelRows','channelCards']) {
@@ -141,7 +145,7 @@
         const cardBytes=row.querySelector('.hub-record-bytes');
         if (cardBytes) cardBytes.textContent=active?bytes(rt.bytes):'—';
         const hint=row.querySelector('.state-hint');
-        if (hint) {hint.textContent=rt.detail||'';hint.title=rt.detail||'';}
+        if (hint) hint.textContent = hint.title = statusHint(rt);
       }
     }
   }
@@ -192,7 +196,7 @@
       const link = /^https?:\/\//i.test(ch.url) ? `<a href="${escapeHtml(ch.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(ch.url)}</a>` : escapeHtml(ch.url);
       return `<div class="hub-identity"><button type="button" class="hub-avatar-action" data-action="edit" data-id="${escapeHtml(ch.id)}" aria-label="Редактировать ${escapeHtml(ch.name)}" title="Редактировать канал">${avatar(ch)}</button><div class="hub-identity-text"><button type="button" class="hub-channel-name" data-action="edit" data-id="${escapeHtml(ch.id)}" title="Изменить ${escapeHtml(ch.name)}">${escapeHtml(ch.name)}</button><div class="cell-secondary"><span class="platform-tag">${escapeHtml(p)}</span>${link}</div></div></div>`;
     };
-    const statusCell = (rt,ch) => `<button type="button" class="hub-status-jump" data-action="monitor" data-id="${escapeHtml(ch.id)}" title="Диагностика канала в мониторинге" aria-label="Мониторинг: ${escapeHtml(ch.name)}"><span class="state-badge ${escapeHtml(rt.state||'waiting')}">${escapeHtml(stateNames[rt.state]||rt.state||'Ожидание')}</span><span class="state-hint" title="${escapeHtml(rt.detail||'')}">${escapeHtml(rt.detail||'')}</span><span class="hub-status-arrow" aria-hidden="true">→</span></button>`;
+    const statusCell = (rt,ch) => `<button type="button" class="hub-status-jump" data-action="monitor" data-id="${escapeHtml(ch.id)}" title="Диагностика канала в мониторинге" aria-label="Мониторинг: ${escapeHtml(ch.name)}"><span class="state-badge ${escapeHtml(rt.state||'waiting')}">${escapeHtml(stateNames[rt.state]||rt.state||'Ожидание')}</span><span class="state-hint" title="${escapeHtml(statusHint(rt))}">${escapeHtml(statusHint(rt))}</span><span class="hub-status-arrow" aria-hidden="true">→</span></button>`;
     byId('channelRows').innerHTML = layout === 'table' ? (visiblePage.length ? visiblePage.map(ch=>{
       const rt=ch.runtime||{};
       return `<tr data-runtime-id="${escapeHtml(ch.id)}" class="${selected.has(ch.id)?'hub-selected-row':''}">
@@ -216,6 +220,7 @@
     byId('channelCards').hidden=layout!=='cards';
     byId('channelViewTable').setAttribute?.('aria-pressed', String(layout==='table'));
     byId('channelViewCards').setAttribute?.('aria-pressed', String(layout==='cards'));
+    byId('channelPagination').hidden = total <= pageSize;
     byId('channelPageInfo').textContent=total?`${page*pageSize+1}–${page*pageSize+visiblePage.length} из ${total}`:'Каналов нет';
     byId('channelPrev').disabled=page===0;
     byId('channelNext').disabled=(page+1)*pageSize>=total;

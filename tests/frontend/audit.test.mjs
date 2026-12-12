@@ -108,7 +108,7 @@ test('analytics renders real attention records and links without any chart',asyn
   env.get('analyticsDays').value='30';
   env.get('analyticsCalendarDays').value='7';
   const fetched=[];
-  const ctx={...env,currentView:'overview',appState:{channels:[]},
+  const ctx={...env,currentView:'library',appState:{channels:[]},
     bytes:n=>`${n} Б`,escapeHtml:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
     api:async path => {
       fetched.push(path);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const read = path => readFileSync(join(root, path), 'utf8');
@@ -16,7 +16,7 @@ test('all referenced web assets exist inside the Jeyvo bundle', () => {
   assert.ok(assets.length > 0, 'index.html should reference local assets');
   for (const asset of assets) {
     const file = resolve(root, 'internal/webui/static', asset);
-    assert.ok(file.startsWith(resolve(root, 'internal/webui/static') + '/'), `unsafe asset path: ${asset}`);
+    assert.ok(file.startsWith(resolve(root, 'internal/webui/static') + sep), `unsafe asset path: ${asset}`);
     assert.ok(statSync(file).isFile(), `missing static asset: ${asset}`);
   }
 });

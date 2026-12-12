@@ -8,10 +8,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"sync"
 	"time"
 )
+
+const chatIndexStride = 128
 
 // Chat replay only reads a recording's registered JSONL sidecar. The sparse
 // in-memory index avoids rescanning large chats for each video seek. It never
@@ -110,7 +113,7 @@ func buildChatReplayIndex(file *os.File, info os.FileInfo) (chatReplayIndex, err
 				if validCount > 0 && second < previous {
 					idx.Ordered = false
 				}
-				if validCount%128 == 0 {
+				if validCount%chatIndexStride == 0 {
 					idx.Offsets = append(idx.Offsets, chatOffset{Second: second, Byte: start})
 				}
 				previous = second
@@ -222,27 +225,22 @@ func recordChatWindow(rec Record, atSeconds float64) (ChatReplayWindow, error) {
 		return result, err
 	}
 	defer f.Close()
-	const historySeconds, futureSeconds = 45.0, 90.0
-	start := math.Max(0, atSeconds-historySeconds)
+	const historyCount, futureCount, futureSeconds = 80, 60, 90.0
 	end := atSeconds + futureSeconds
 	if idx.Ordered && len(idx.Offsets) > 1 {
-		pos := sort.Search(len(idx.Offsets), func(i int) bool { return idx.Offsets[i].Second > start })
-		// Index stride is 128 lines. Start one stride before the lower bound
-		// to avoid losing messages at the edge of the requested time window.
-		if pos > 0 {
-			pos--
-		}
-		if pos > 0 {
-			pos--
-		}
+		// A quiet chat may need many minutes of history. Include enough full
+		// blocks before the block containing the seek target, regardless of age.
+		const historyBlocks = (historyCount + chatIndexStride - 1) / chatIndexStride
+		next := sort.Search(len(idx.Offsets), func(i int) bool { return idx.Offsets[i].Second > atSeconds })
+		pos := max(0, next-1-historyBlocks)
 		if _, err := f.Seek(idx.Offsets[pos].Byte, io.SeekStart); err != nil {
 			return result, err
 		}
 	}
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 8192), 64*1024)
-	past := make([]TwitchChatMessage, 0, 80)
-	future := make([]TwitchChatMessage, 0, 60)
+	past := make([]TwitchChatMessage, 0, historyCount)
+	future := make([]TwitchChatMessage, 0, futureCount)
 	const maxScanned = 100000
 	scanned := 0
 	for scanner.Scan() {
@@ -255,9 +253,6 @@ func recordChatWindow(rec Record, atSeconds float64) (ChatReplayWindow, error) {
 		if json.Unmarshal(scanner.Bytes(), &msg) != nil || msg.User == "" || !finiteChatSecond(msg.AtSeconds) {
 			continue
 		}
-		if msg.AtSeconds < start {
-			continue
-		}
 		if msg.AtSeconds > end {
 			if idx.Ordered {
 				break
@@ -265,20 +260,28 @@ func recordChatWindow(rec Record, atSeconds float64) (ChatReplayWindow, error) {
 			continue
 		}
 		if msg.AtSeconds <= atSeconds {
-			if len(past) < 80 {
-				past = append(past, msg)
-			} else {
-				copy(past, past[1:])
-				past[len(past)-1] = msg
+			// Keep the newest messages by timestamp even for unordered archives.
+			pos := len(past)
+			if !idx.Ordered {
+				pos = sort.Search(len(past), func(i int) bool { return past[i].AtSeconds > msg.AtSeconds })
 			}
-		} else if len(future) < 60 {
+			past = slices.Insert(past, pos, msg)
+			if len(past) > historyCount {
+				past = past[1:]
+			}
+		} else if len(future) < futureCount {
 			future = append(future, msg)
+			if idx.Ordered && len(future) == futureCount {
+				break
+			}
 		}
 	}
 	if err := scanner.Err(); err != nil {
 		return result, err
 	}
+	if !idx.Ordered {
+		sort.SliceStable(future, func(i, j int) bool { return future[i].AtSeconds < future[j].AtSeconds })
+	}
 	result.Messages = append(past, future...)
-	sort.SliceStable(result.Messages, func(i, j int) bool { return result.Messages[i].AtSeconds < result.Messages[j].AtSeconds })
 	return result, nil
 }

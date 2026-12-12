@@ -27,6 +27,10 @@ these binaries: it uses existing system tools or explicit `JEYVO_FFMPEG` and
 `JEYVO_FFPROBE` paths. Recording source streams works without FFmpeg; media
 processing requires it.
 
+To include a short introduction and highlights, commit a Markdown file named
+`docs/releases/vX.Y.Z.md` before tagging. Only the exact tag's file is included,
+immediately below the download table.
+
 The page also displays the 40-character source commit SHA, the app version, the
 current platform signing status and **What's Changed**, generated from merged PRs
 or the Git history since the previous tag. A full changelog comparison link is

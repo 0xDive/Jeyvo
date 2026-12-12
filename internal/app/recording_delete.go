@@ -45,7 +45,7 @@ func (s *Store) removeRecord(id string) error {
 	s.data.Recordings = append(s.data.Recordings[:index:index], s.data.Recordings[index+1:]...)
 	// The old state.json snapshot may still contain the record if a process
 	// crashes. Remove the history document BEFORE writing the updated snapshot.
-	if err := os.Remove(historyFile); err != nil {
+	if err := os.Remove(historyFile); err != nil && !errors.Is(err, os.ErrNotExist) {
 		s.data.Recordings = append(s.data.Recordings, Record{})
 		copy(s.data.Recordings[index+1:], s.data.Recordings[index:])
 		s.data.Recordings[index] = previous
@@ -61,6 +61,34 @@ func (s *Store) removeRecord(id string) error {
 		return err
 	}
 	return nil
+}
+
+// Only inspect storage when opening the delete dialog. A library page
+// should not need to access every recording's disk or network share.
+func recordingFileIssue(rec Record, settings Settings) string {
+	if len(rec.Files) == 0 {
+		return "missing"
+	}
+	root := rootForRecord(rec, settings)
+	if info, err := os.Stat(root); err != nil || !info.IsDir() {
+		return "offline"
+	}
+	missing := 0
+	for _, part := range rec.Files {
+		if _, err := validateDeletePath(part.Path, root); errors.Is(err, os.ErrNotExist) {
+			missing++
+		} else if err != nil {
+			return "unavailable"
+		}
+	}
+	switch missing {
+	case 0:
+		return ""
+	case len(rec.Files):
+		return "missing"
+	default:
+		return "partial"
+	}
 }
 
 func (a *API) deleteRecording(id, mode string) (string, error) {
@@ -94,7 +122,7 @@ func (a *API) deleteRecording(id, mode string) (string, error) {
 		}
 	}
 	if mode == "history" {
-		return "Удалено из списка. Файлы остались на диске", a.store.removeRecord(id)
+		return "Карточка удалена из медиатеки. Файлы не изменены", a.store.removeRecord(id)
 	}
 	if mode != "disk" {
 		return "", errors.New("Недопустимый способ удаления")

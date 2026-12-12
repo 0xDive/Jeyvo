@@ -34,7 +34,7 @@ func TestPlayerChatIndexAndSeek(t *testing.T) {
 		t.Fatalf("bad summary %+v %v", summary, err)
 	}
 	page, err := recordChatWindow(rec, 80)
-	if err != nil || len(page.Messages) != 2 || page.Messages[0].User != "Second" || page.Messages[1].User != "Third" {
+	if err != nil || len(page.Messages) != 3 || page.Messages[0].User != "First" || page.Messages[1].User != "Second" || page.Messages[2].User != "Third" {
 		t.Fatalf("bad window %+v %v", page, err)
 	}
 	page, err = recordChatWindow(rec, 0)
@@ -42,7 +42,7 @@ func TestPlayerChatIndexAndSeek(t *testing.T) {
 		t.Fatalf("bad first window %+v %v", page, err)
 	}
 	page, err = recordChatWindow(rec, 290)
-	if err != nil || len(page.Messages) != 1 || page.Messages[0].User != "Fourth" {
+	if err != nil || len(page.Messages) != 4 || page.Messages[2].User != "Third" || page.Messages[3].User != "Fourth" {
 		t.Fatalf("bad later window %+v %v", page, err)
 	}
 	if _, err = recordChatWindow(rec, -1); err == nil {
@@ -198,6 +198,10 @@ func TestPlayerChatReplayAPI(t *testing.T) {
 	status, body := get("/api/recordings/player-replay/chat/summary")
 	if status != 200 || body["available"] != true || body["total_messages"] != float64(2) {
 		t.Fatalf("bad chat summary %d %+v", status, body)
+	}
+	status, body = get("/api/recordings/player-replay/chat?author=a")
+	if status != 200 || len(body["messages"].([]any)) != 1 || body["messages"].([]any)[0].(map[string]any)["user"] != "A" {
+		t.Fatalf("author filter included mentions: %d %+v", status, body)
 	}
 	status, body = get("/api/recordings/player-replay/chat/window?at=12")
 	if status != 200 || len(body["messages"].([]any)) != 2 {

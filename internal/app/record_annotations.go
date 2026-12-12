@@ -180,12 +180,17 @@ type ChatPage struct {
 }
 
 func readRecordChatPage(rec Record, offset, limit int, query string) (ChatPage, error) {
+	return readFilteredChatPage(rec, offset, limit, query, "")
+}
+
+func readFilteredChatPage(rec Record, offset, limit int, query, author string) (ChatPage, error) {
 	page := ChatPage{Messages: []TwitchChatMessage{}, Offset: offset, Limit: limit, NextOffset: offset}
 	if offset < 0 || offset > 10000000 || limit < 1 || limit > 500 {
 		return page, errors.New("неверная страница чата")
 	}
 	query = strings.ToLower(strings.TrimSpace(query))
-	if utf8.RuneCountInString(query) > 100 {
+	author = strings.TrimSpace(author)
+	if utf8.RuneCountInString(query) > 100 || utf8.RuneCountInString(author) > 100 {
 		return page, errors.New("слишком длинный поиск")
 	}
 	if rec.ChatFile == "" {
@@ -223,7 +228,7 @@ func readRecordChatPage(rec Record, offset, limit int, query string) (ChatPage, 
 			line++
 			continue
 		}
-		if len(page.Messages) >= limit || visited >= maxScan {
+		if (author == "" && len(page.Messages) >= limit) || visited >= maxScan {
 			page.HasMore = true
 			break
 		}
@@ -233,8 +238,18 @@ func readRecordChatPage(rec Record, offset, limit int, query string) (ChatPage, 
 		if json.Unmarshal(bytes.TrimSpace(scanner.Bytes()), &msg) != nil {
 			continue
 		}
+		if author != "" && !strings.EqualFold(msg.User, author) {
+			continue
+		}
 		if query != "" && !strings.Contains(strings.ToLower(msg.User+" "+msg.Text), query) {
 			continue
+		}
+		// For sparse author histories only advertise a next page when we
+		// find another match or reach the scan budget. Re-read that match.
+		if len(page.Messages) == limit {
+			page.HasMore = true
+			line--
+			break
 		}
 		page.Messages = append(page.Messages, msg)
 	}

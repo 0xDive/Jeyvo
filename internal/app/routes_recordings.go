@@ -69,9 +69,14 @@ func (a *API) routeRecordings(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	case r.Method == http.MethodGet && strings.HasPrefix(path, "/api/recordings/") && strings.Count(strings.TrimPrefix(path, "/api/recordings/"), "/") == 0:
 		id := strings.TrimPrefix(path, "/api/recordings/")
-		for _, record := range a.store.read().Recordings {
+		state := a.store.read()
+		for _, record := range state.Recordings {
 			if record.ID == id {
-				httpapi.WriteJSON(w, 200, map[string]any{"record": record})
+				result := map[string]any{"record": record}
+				if r.URL.Query().Get("check_files") == "1" {
+					result["file_issue"] = recordingFileIssue(record, state.Settings)
+				}
+				httpapi.WriteJSON(w, 200, result)
 				return true
 			}
 		}
@@ -275,8 +280,12 @@ func (a *API) routeRecordings(w http.ResponseWriter, r *http.Request) bool {
 		}
 		message, err := a.deleteRecording(id, mode)
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) {
+			// A missing index entry is a 404. A wrapped path error means
+			// the recording still exists and needs an explicit history delete.
+			if err == os.ErrNotExist {
 				httpapi.WriteError(w, 404, "Запись не найдена")
+			} else if errors.Is(err, os.ErrNotExist) {
+				httpapi.WriteError(w, 409, "Файл или папка недоступны. Проверьте диск или выберите «Только из базы»")
 			} else {
 				httpapi.WriteError(w, 409, err.Error())
 			}

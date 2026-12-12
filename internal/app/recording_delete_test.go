@@ -92,6 +92,61 @@ func TestDeleteRecordingHistoryOnlyPersistsAcrossRestart(t *testing.T) {
 		t.Fatal("deleted record resurrected on restart")
 	}
 }
+
+func TestDeleteRecordingWithMissingMedia(t *testing.T) {
+	st, _, srv, root := deleteFixture(t)
+	files := createRecording(t, st, root, "stale", "done", "a.mp4", "b.mp4")
+	check := func(want string) {
+		t.Helper()
+		resp, err := srv.Client().Get(srv.URL + "/api/recordings/stale?check_files=1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var data map[string]any
+		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != 200 || data["file_issue"] != want {
+			t.Fatalf("status %d, file_issue=%v, want %q", resp.StatusCode, data["file_issue"], want)
+		}
+	}
+	check("")
+	if err := os.Remove(files[0]); err != nil {
+		t.Fatal(err)
+	}
+	check("partial")
+	for _, mode := range []string{"disk", "trash"} {
+		if code, msg := requestDelete(t, srv, "stale", `{"mode":"`+mode+`"}`); code != 409 || msg == "Запись не найдена" {
+			t.Fatalf("%s: %d %s", mode, code, msg)
+		}
+	}
+	if err := os.Remove(files[1]); err != nil {
+		t.Fatal(err)
+	}
+	check("missing")
+	if err := os.Rename(root, root+"-offline"); err != nil {
+		t.Fatal(err)
+	}
+	check("offline")
+	if len(st.read().Recordings) != 1 {
+		t.Fatal("preflight or failed file deletion removed the record")
+	}
+	if err := os.Remove(filepath.Join(st.historyDir, historyFileName("stale"))); err != nil {
+		t.Fatal(err)
+	}
+	if code, msg := requestDelete(t, srv, "stale", `{"mode":"history"}`); code != 200 {
+		t.Fatalf("%d %s", code, msg)
+	}
+	restored, err := newStore(filepath.Dir(st.file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(restored.read().Recordings) != 0 {
+		t.Fatal("stale record reappeared after restart")
+	}
+}
+
 func TestDeleteRecordingDiskRemovesOnlyNamedFiles(t *testing.T) {
 	st, _, srv, root := deleteFixture(t)
 	paths := createRecording(t, st, root, "rec-disk", "done", "part01.mp4", "part02.mp4")

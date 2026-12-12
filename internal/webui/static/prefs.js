@@ -20,12 +20,12 @@
     const light = value === 'light' || value.endsWith('-light') || (value === 'system' && systemIsLight());
     root.style.colorScheme = light ? 'light' : 'dark';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if(meta) meta.content = light ? '#f8f9fb' : '#0d1017';
+    if(meta) meta.content = light ? '#f4f7f8' : '#0b0e12';
   }
   const initial=get('jeyvo.theme') || 'graphite';
   const width = Number(get('jeyvo.sidebarWidth'));
   root.style.setProperty('--sidebar-width', window.JeyvoLayout.clampWidth(width || 252)+'px');
-  root.dataset.sidebarCollapsed=get('jeyvo.sidebarCollapsed') === 'true' ? 'true':'false';
+  root.dataset.sidebarCollapsed=get('jeyvo.sidebarCollapsed') === 'false' ? 'false':'true';
   apply(initial);
   function set(value, persist=true) {
     apply(value);

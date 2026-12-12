@@ -11,11 +11,11 @@ test('sidebar no longer injects the dead settings gear',()=>{
 });
 
 test('record detail is centered and bounded, not an entire screen',()=>{
-  assert.match(css,/#recordDetailDialog\{[\s\S]*?margin:auto/);
-  assert.match(css,/#recordDetailDialog\{[\s\S]*?width:min\(1120px,calc\(100vw - 48px\)\)/);
-  assert.match(css,/#recordDetailDialog\{[\s\S]*?max-height:calc\(100dvh - 48px\)/);
+  assert.match(css,/#recordDetailDialog\{[^}]*inset: 0;[^}]*margin: auto;/);
+  assert.match(css,/width: min\(880px, 100vw - 48px\)/);
+  assert.match(css,/max-height: calc\(100dvh - 48px\)/);
   assert.doesNotMatch(css,/#recordDetailDialog\{\s*position:fixed;inset:0;width:100vw;height:100dvh/);
-  assert.match(css,/#recordDetailDialog \.record-detail-stats\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(css,/#recordDetailDialog \.record-detail-stats,[^{]+\{[^}]*grid-template-columns: repeat\(3,minmax\(0,1fr\)\)/);
 });
 
 test('archive uses balanced grid pages with a meaningful missing-poster state',()=>{
@@ -41,7 +41,7 @@ test('VOD description uses available width on desktop and wraps on mobile',()=>{
   assert.match(css,/#view-import \.page-heading p\{max-width:none/);
   assert.match(css,/@media \(min-width:1120px\)\{[\s\S]*?white-space:nowrap/);
   assert.match(css,/@media \(max-width:720px\)\{[\s\S]*?white-space:normal/);
-  assert.match(html,/Загрузка прошлых эфиров прямо в Jeyvo\. Собственный HLS-загрузчик Go — без сторонних программ\./);
+  assert.match(html,/<h1>Скачать VOD<\/h1><p>[^<]*Twitch[^<]*Kick[^<]*<\/p>/);
 });
 
 test('unused damage map is excluded from daily workflow; core integrity verification remains',()=>{

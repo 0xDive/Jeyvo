@@ -17,7 +17,7 @@ test('Мониторинг виден в главном меню и имеет �
  assert.match(html,/data-view="monitor"/);
  assert.match(html,/monitor_ui\.js/);
  assert.match(app,/monitor:'Мониторинг'/);
- assert.match(app,/if \(!\['overview', 'channels', 'library', 'integrity', 'import', 'processing', 'monitor', 'analytics', 'activity'/);
+ assert.match(app,/if \(!\['channels', 'library', 'integrity', 'import', 'processing', 'monitor', 'analytics', 'activity'/);
  assert.match(client,/\/api\/monitor\/snapshot/);
  assert.match(client,/\/api\/monitor\/history\?range=/);
  assert.match(client,/\/api\/monitor\/events/);

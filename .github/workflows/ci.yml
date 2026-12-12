@@ -82,6 +82,10 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+      # On macOS the default /var/folders path crosses a symlink.
+      - name: Resolve the macOS scratch directory
+        if: runner.os == 'macOS'
+        run: echo "TMPDIR=$(cd "$TMPDIR" && pwd -P)" >> "$GITHUB_ENV"
       - name: Run native Go and integration tests
         run: go test -count=1 -timeout 20m ./...
 
@@ -125,7 +129,11 @@ jobs:
         run: python -m pip install 'playwright==1.57.0'
       - name: Install browser and system libraries / Linux
         if: runner.os == 'Linux'
-        run: python -m playwright install --with-deps chromium
+        run: |
+          # The H.264/AAC fixtures require the runner's full Chrome build.
+          python -m playwright install-deps chromium
+          chrome="$(command -v google-chrome)"
+          echo "JEYVO_TEST_BROWSER=$chrome" >> "$GITHUB_ENV"
       - name: Install browser / Windows and macOS
         if: runner.os != 'Linux'
         run: python -m playwright install chromium
@@ -311,13 +319,18 @@ jobs:
           $bundle = (Get-ChildItem 'dist/installers/*-bundled-Setup.exe' | Select-Object -First 1).FullName
           $system = (Get-ChildItem 'dist/installers/*-system-Setup.exe' | Select-Object -First 1).FullName
           ./tests/release/windows_installer.ps1 -Installer $bundle -Edition bundled -SwitchInstaller $system -SwitchEdition system
+      - name: Stage Windows installers alongside portable packages
+        shell: pwsh
+        run: |
+          Copy-Item -Path 'dist/installers/Jeyvo-*.exe' -Destination 'dist/releases'
+          if ((Get-ChildItem 'dist/releases/Jeyvo-*' -File).Count -ne 4) {
+            throw 'Expected two Windows installers and two portable ZIPs'
+          }
       - uses: actions/upload-artifact@v7
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: release-windows
-          path: |
-            dist/releases/*.zip
-            dist/installers/*.exe
+          path: dist/releases/Jeyvo-*
           if-no-files-found: error
           retention-days: 7
 

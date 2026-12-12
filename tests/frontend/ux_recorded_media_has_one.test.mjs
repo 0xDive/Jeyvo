@@ -20,9 +20,10 @@ test('recorded media has one primary action and secondary actions in an overflow
 
 test('record details keep functional media workflows and accessible tabs',()=>{
   assert.match(html,/id="recordDetailDialog"/);
-  assert.match(html,/id="recordDetailMore"/);
-  assert.match(css,/#recordDetailDialog\{[\s\S]*?max-height:calc\(100dvh - 48px\)/);
-  assert.match(sw24,/sections\.append\(recovery\)/);
+  assert.match(html,/class="record-commands">[\s\S]*?id="recordRevealFolder"[\s\S]*?<\/header>/);
+  assert.doesNotMatch(html,/recordDetailMore/);
+  assert.match(html,/id="recordDiagnosticFold"[\s\S]*?id="recordVerifyFast"/);
+  assert.match(sw24,/setAttribute\('aria-controls',id\)/);
   assert.match(sw24,/selectRecordTab:setRecordTab/);
   assert.match(sw24,/\['recordRecoveryFold','Восстановление'\]/);
   assert.match(app,/const showRecoveryPanel = recoverable/);

@@ -29,7 +29,7 @@ func (w *worker) publishChannel(ch Channel) {
 // The session's immutable source/login is deliberately retained if someone
 // edits the channel URL while the original VOD is still being recorded.
 func (m *Manager) manageSessionChat(ctx context.Context, w *worker, rec Record, source Channel) {
-	if rec.ChatFile == "" || (m.eventsub == nil && m.testChatCapture == nil) {
+	if rec.ChatFile == "" {
 		return
 	}
 	var cancelChat context.CancelFunc
@@ -97,7 +97,7 @@ func (m *Manager) manageSessionChat(ctx context.Context, w *worker, rec Record, 
 			cancelChat = nil
 			chatDone = nil
 			if interruptedByUser {
-				m.setChatArchiveStatus(rec.ChannelID, rec.ID, "disabled", nil)
+				m.setChatArchiveStatus(rec.ChannelID, rec.ID, "disabled", "", nil)
 				failures = 0
 				retryAt = time.Time{}
 			} else {

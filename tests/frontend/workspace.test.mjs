@@ -26,7 +26,7 @@ class Element {
 function mock() {
   const ids=new Map();
   const get=(id)=>{if(!ids.has(id))ids.set(id,new Element(id));return ids.get(id);};
-  const navLabels=['Обзор','Каналы','Записи','Обработка','Мониторинг','Аналитика','Журнал','Хранилище','Система','Настройки'];
+  const navLabels=['Записи','Каналы','Проверка и ремонт','Обработка','Мониторинг','Аналитика','Журнал','Хранилище','Система','Настройки'];
   const navs=navLabels.map(label=>{const el=new Element(label);el.getAttribute=k=>k==='aria-label'?label:'';return el;});
   const document={
     documentElement:{dataset:{theme:'graphite'},style:{setProperty(){}}},

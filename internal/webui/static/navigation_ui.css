@@ -1,68 +1,122 @@
-/* Task-first navigation and interface refinement.
- * Audit method: Redesign Existing Projects — Elaya Design
- * https://github.com/elayadesign/redesign-skill
- * Existing theme variables and Jeyvo amber identity intentionally remain.
- * No image, font or icon CDN: offline operation stays supported.
- */
 :root{--ux-motion:cubic-bezier(0.22,1,0.36,1)}
-body{font-family:Manrope,Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .content{max-width:1600px}
-.page-heading h1,#view-library .library-title h1{font-weight:600;letter-spacing:-.025em;text-wrap:balance}
+.page-heading h1{font-weight:600;letter-spacing:-.025em;text-wrap:balance}
 .page-heading p,.jv-next-section-title p{max-width:65ch;text-wrap:pretty}
 :where(.view) :where(.empty){line-height:1.6}
 :where(button,select,input,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 :where(.button,.workspace-quick-repair,.sidebar-more-trigger,.ux-library-extra>summary){transition:background-color .3s var(--ux-motion),border-color .3s var(--ux-motion),color .3s var(--ux-motion)}
 :where(.button,.workspace-quick-repair):active{transform:translateY(1px)}
 
-/* The five operational destinations are always accessible. Less frequent
-   utilities sit behind progressive disclosure, but remain in Ctrl+K search. */
-.sidebar{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.sidebar .nav-group-label{padding-top:16px}
-.sidebar-more{min-width:0;margin:16px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
-.sidebar-more-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;margin:0 4px 8px;padding:0 12px;color:var(--muted);font-size:12px;font-weight:500;border-radius:8px;cursor:pointer;list-style:none}
-.sidebar-more-trigger::-webkit-details-marker{display:none}
-.sidebar-more-trigger:hover{color:var(--text);background:var(--hover)}
-.sidebar-more-trigger svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--ux-motion)}
-.sidebar-more[open] .sidebar-more-trigger svg{transform:rotate(180deg)}
-.sidebar-more .nav-secondary{padding:4px 0 12px}
-.sidebar .nav-settings{margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
-.sidebar .nav-link{min-height:40px;height:40px;font-size:14px}
-.sidebar .nav-link.active{box-shadow:inset 0 0 0 1px var(--line)}
-.sidebar .nav-link.active::before{top:12px;bottom:12px}
-.sidebar .nav-link.active svg.nav-glyph{stroke-width:1.8}
-.sidebar-foot{margin-top:auto}
-:root[data-sidebar-collapsed="true"] .sidebar-more-trigger{justify-content:center;margin-inline:0;padding:0;min-height:40px}
-:root[data-sidebar-collapsed="true"] .sidebar-more-trigger span{display:none}
-:root[data-sidebar-collapsed="true"] .sidebar-more-trigger svg{width:18px;height:18px}
-:root[data-sidebar-collapsed="true"] .sidebar .nav-settings{padding-top:8px}
-
-/* High-priority repair action stays visible without crowding tablet chrome. */
+/* Expanded navigation is also the phone drawer. */
+.sidebar { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.sidebar [hidden] { display: none !important; }
+.sidebar > * { flex-shrink: 0; }
+.sidebar .sidebar-foot { margin-top: 0; }
+.sidebar .server-mini { padding: 12px 0; }
+.sidebar .version-text { padding-top: 8px; }
+.sidebar .nav-link { height: 40px; min-height: 40px; font-size: 14px; color: var(--muted); }
+.sidebar .nav-link:hover { color: var(--text); }
+.sidebar .nav-link.active { color: var(--text); }
+.sidebar .nav-link.active .nav-glyph { color: var(--accent); }
+.sidebar .nav-count { border: 0; font-size: 12px; }
+.sidebar .nav-settings { border-top: 1px solid var(--line); padding-top: 12px; }
+.sidebar-more { padding: 12px 0; margin-top: 16px; border-top: 1px solid var(--line); }
+.sidebar-more-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 36px; padding: 0 12px; color: var(--muted); font-size: 13px;
+  border-radius: 8px; cursor: pointer; list-style: none;
+}
+.sidebar-more-trigger::-webkit-details-marker { display: none; }
+.sidebar-more-trigger:hover { color: var(--text); background: var(--hover); }
+.sidebar-more-trigger svg {
+  flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.sidebar-more[open] .sidebar-more-trigger svg { transform: rotate(180deg); }
+.sidebar-more .nav-secondary { padding: 4px 0 12px; }
+.sidebar-tools { display: flex; align-items: center; gap: 5px; padding: 6px 0 12px; justify-content: space-evenly; }
+.sidebar-tools :is(.workspace-icon-btn,.workspace-quick-repair) {
+  display: inline-flex; justify-content: center; width: 36px; height: 36px;
+  padding: 0; border: 0; color: var(--muted); background: transparent;
+}
+.sidebar-tools button:hover { color: var(--text); background: var(--hover); }
+.sidebar-tools .workspace-quick-repair span { display: none; }
+#workspaceSearch {
+  width: 100%; min-width: 0; border: 1px solid var(--line); background: transparent;
+  padding: 0 10px; gap: 8px; color: var(--muted); justify-content: flex-start; font-size: 13px;
+}
+#workspaceSearch:hover { background: var(--hover); }
+#workspaceSearch span { display: inline; }
+#workspaceSearch kbd { display: block; margin-left: auto; font-family: inherit; }
+@media (max-width: 900px) {
+  .workspace-topbar .workspace-topbar-status { display: flex; max-width: 150px; }
+  .workspace-topbar .workspace-path { margin-right: auto; gap: 6px; }
+  .workspace-topbar .workspace-path strong { font-size: 19px; letter-spacing: -.5px; }
+}
+@media (min-width: 901px) {
+  .content-shell > .workspace-topbar { display: none; }
+  .sidebar .nav-settings { margin-top: auto; }
+  :root[data-sidebar-collapsed="true"] .app-shell { display: block; }
+  :root[data-sidebar-collapsed="true"] .content-shell { min-height: calc(100dvh - 68px); }
+  :root[data-sidebar-collapsed="true"] #appSidebar {
+    position: sticky; top: 0; z-index: 20; height: 68px; width: 100%; overflow: visible;
+    flex-direction: row; align-items: center; gap: 6px; border: none; border-bottom: 1px solid var(--line2);
+    padding: 0 max(2.6vw, calc((100% - 1576px)/2));
+    background: var(--bg);
+    & .brand { display: flex; flex-direction: row; gap: 8px; padding: 0; margin-right: clamp(12px,2.4vw,48px); }
+    & .brand-name { display: block !important; color: var(--text); font-size: 21px; letter-spacing: -.5px; }
+    & .brand img { width: 30px; height: 30px; }
+    & .sidebar-toggle { margin: 0 0 0 4px; color: var(--dim); }
+    & .sidebar-toggle:hover { color: var(--text); background: var(--hover); }
+    & .nav-group-label, & #workspaceRecoveryQuick { display: none; }
+    & .sidebar-foot { order: 5; margin: 0 4px; padding: 0; border: 0; }
+    & .server-mini { border: 0; padding: 0; }
+    & .server-indicator { margin: 0; width: 8px; height: 8px; }
+    &:has(#updateNotice:not([hidden])) .nav-settings .nav-link {
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    & > .nav-list { flex-direction: row; align-items: center; padding: 0; margin: 0; gap: 2px; border: 0; }
+    & .nav-link { width: auto; padding: 0 13px; font-size: 14px; font-weight: 450; gap: 8px; justify-content: start; color: var(--dim); }
+    & .nav-link .nav-label { display: block !important; }
+    & > .nav-list:not(.nav-settings) .nav-glyph { display: none; }
+    & > .nav-list .nav-link.active { color: var(--text); background: none; font-weight: 600; }
+    & .nav-link:hover { color: var(--text); }
+    & .nav-link[data-view="library"] { order: -3; }
+    & .nav-link[data-view="channels"] { order: -2; }
+    & .nav-link[data-view="import"] { display: none; }
+    & .nav-count:not([hidden]).warn-count { display: inline-flex !important; }
+    & .sidebar-more { margin: 0; padding: 0; position: relative; border: 0; }
+    & .sidebar-more-trigger { gap: 5px; font-weight: 500; font-size: 14px; height: 40px; }
+    & .sidebar-more:has(.active) summary, & .sidebar-more[open] summary { color: var(--accent); }
+    & .nav-secondary {
+      position: absolute; top: 46px; right: 0; z-index: 10; min-width: 204px; padding: 6px; margin: 0;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 15px 40px #0003;
+    }
+    & #workspaceSearch { order: 2; margin-left: auto; width: auto; height: 36px; padding: 0 8px; border: 0; border-radius: 6px; }
+    & #workspaceSearch span { display: none; }
+    & #workspaceSearch kbd { background: none; color: var(--dim); border: none; padding: 0; }
+    & .sidebar-tools { order: 3; gap: 4px; padding: 0; }
+    & .nav-settings { order: 4; }
+    & .nav-settings .nav-link { width: 36px; height: 36px; padding: 0; justify-content: center; }
+    & .nav-settings .nav-link .nav-label { display: none !important; }
+  }
+  :root[data-sidebar-collapsed="true"] body:has(#view-watch.active.jv-player-theater) #appSidebar { display: none; }
+}
+@media (min-width: 901px) and (max-width: 1120px) {
+  :root[data-sidebar-collapsed="true"] #appSidebar {
+    & .nav-link { padding-inline: 8px; font-size: 13px; }
+    & #workspaceSearch kbd, & #workspaceDensityToggle { display: none; }
+    & .brand { margin-right: 6px; }
+  }
+}
+/* Recovery shortcut and mobile connection indicator. */
 .workspace-quick-repair{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;font-size:12px;font-weight:500;white-space:nowrap}
 .workspace-quick-repair:hover{border-color:var(--input-border);background:var(--hover);color:var(--text)}
 .workspace-quick-repair .chrome-icon{width:16px;height:16px}
 .workspace-topbar-status{max-width:160px}
 .workspace-topbar-status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* Library: search + state + favorites first. Advanced filters appear on demand. */
-#view-library .library-topline{margin-bottom:16px;padding-bottom:12px}
-#view-library .library-filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-#view-library .library-filters>.library-filter-select{order:0;flex:0 1 176px;max-width:240px}
-#view-library .library-filters>.library-favorite-toggle{order:1;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px}
-#view-library .library-filters>.library-favorite-toggle:has(input:checked){border-color:var(--accent);color:var(--text)}
-#view-library .library-filters>.library-view-toggle{order:3;min-height:40px;margin-left:auto}
-#view-library .ux-library-extra{order:2;min-width:0;position:relative}
-#view-library .ux-library-extra>summary{display:inline-flex;align-items:center;gap:8px;cursor:pointer;list-style:none;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:13px;font-weight:500;white-space:nowrap}
-#view-library .ux-library-extra>summary::-webkit-details-marker{display:none}
-#view-library .ux-library-extra>summary:hover,#view-library .ux-library-extra[open]>summary{background:var(--hover);color:var(--text)}
-#view-library .ux-library-extra>summary svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .5s var(--ux-motion)}
-#view-library .ux-library-extra[open]>summary svg{transform:rotate(180deg)}
-#view-library .ux-filter-count{min-width:20px;text-align:center;padding:0 4px;border:1px solid var(--line);border-radius:4px;color:var(--text);font-size:12px}
 #view-library .ux-library-extra[open]{flex:0 0 auto}
-#view-library .ux-library-extra-fields{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-#view-library .ux-library-extra-fields .library-filter-field{max-width:none;min-width:160px;flex:1 1 160px}
-#view-library .ux-library-extra-fields .library-filter-field :is(input,select){height:40px;font-size:13px}
-#view-library .ux-library-extra-fields #libraryResetFilters{flex:none;min-height:40px;margin-left:auto}
-#view-library .ux-library-extra-fields .library-favorites-quick{position:relative}
 
 /* Recovery is now the first actionable area. The ordered steps explain what
    will happen without pretending the server has already run a process. */
@@ -108,7 +162,6 @@ body{font-family:Manrope,Inter,system-ui,sans-serif;font-variant-numeric:tabular
 
 @media(max-width:1200px){.workspace-quick-repair>span{display:none}.workspace-quick-repair{width:36px;padding:0;justify-content:center}}
 @media(max-width:940px){
-  #view-library .library-filters>.library-view-toggle{margin-left:auto}
   .ux-recovery-steps{grid-template-columns:minmax(0,1fr);gap:8px}
 }
 @media(max-width:650px){
@@ -117,19 +170,11 @@ body{font-family:Manrope,Inter,system-ui,sans-serif;font-variant-numeric:tabular
   .sidebar .nav-link{min-height:44px;height:44px}
   .workspace-quick-repair{min-height:36px}
   .workspace-topbar-status{max-width:100px}
-  #view-library .library-filters>.library-filter-select{flex:1 1 150px}
-  #view-library .ux-library-extra{order:3;flex:0 0 auto}
-  #view-library .library-filters>.library-view-toggle{order:2}
-  #view-library .ux-library-extra-fields{padding:12px;gap:8px}
-  #view-library .ux-library-extra-fields .library-filter-field{flex-basis:100%;width:100%}
-  #view-library .ux-library-extra-fields #libraryResetFilters{width:100%;margin:0}
   #view-integrity .jv-recovery-workbench{padding:16px}
   .ux-recovery-dialog form{padding:24px}
   .ux-dialog-actions .button{flex:1}
 }
 @media(max-width:390px){
-  #view-library .library-filters>.library-view-toggle{margin-left:auto}
-  #view-library .library-filters>.library-favorite-toggle{padding-inline:8px}
   .workspace-topbar-status{max-width:70px}
 }
 @media(prefers-reduced-motion:reduce){
@@ -137,27 +182,4 @@ body{font-family:Manrope,Inter,system-ui,sans-serif;font-variant-numeric:tabular
   .sidebar-more-trigger svg,.ux-library-extra>summary svg,
   .button,.workspace-quick-repair,.sidebar-more-trigger,.ux-library-extra>summary{transition:none}
 }
-/* Keep display mode on the primary filter row; expanding additional filters
-   must not send the table/grid switch to a third independent row. */
-#view-library .library-filters>.library-view-toggle{order:2}
-#view-library .ux-library-extra{order:3}
-
-/* Stable filter toolbar (4.64.5): keep the disclosure button in place;
-   the additional fields form a separate row below it, not a giant flex item. */
-#view-library .library-filters{margin-bottom:8px;min-width:0}
-#view-library .ux-library-extra{order:3;flex:none;align-self:center}
-#view-library .ux-library-extra[open]{flex:none}
-#view-library .ux-library-extra-fields{
-  margin:0 0 16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;
-  align-items:center;gap:12px;padding:16px;min-width:0
-}
 #view-library .ux-library-extra-fields[hidden]{display:none!important}
-#view-library .ux-library-extra-fields .library-filter-field{min-width:0;max-width:none;width:100%}
-#view-library .ux-library-extra-fields .library-filter-field :is(input,select){min-width:0;width:100%}
-#view-library .ux-library-extra-fields #libraryResetFilters{margin:0;white-space:nowrap}
-@media(max-width:1150px){#view-library .ux-library-extra-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:650px){
-  #view-library .ux-library-extra{order:3;flex:0 0 auto}
-  #view-library .ux-library-extra-fields{grid-template-columns:minmax(0,1fr);gap:10px}
-  #view-library .ux-library-extra-fields .library-filter-field{width:100%}
-}

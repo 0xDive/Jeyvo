@@ -94,6 +94,14 @@ func TestChatPaginationSearchAndCorruptJSONL46(t *testing.T) {
 	if err != nil || len(last.Messages) != 0 || last.HasMore || last.NextOffset != 5 {
 		t.Fatalf("last: %+v %v", last, err)
 	}
+	author, err := readFilteredChatPage(rec, 0, 1, "", "alice")
+	if err != nil || len(author.Messages) != 1 || !author.HasMore || author.NextOffset != 3 {
+		t.Fatalf("author page: %+v %v", author, err)
+	}
+	rest, err := readFilteredChatPage(rec, author.NextOffset, 1, "", "ALICE")
+	if err != nil || len(rest.Messages) != 1 || rest.Messages[0].AtSeconds != 3 || rest.HasMore {
+		t.Fatalf("author continuation: %+v %v", rest, err)
+	}
 	raw, err := readRecordChatPage(rec, 0, 2, "")
 	if err != nil || len(raw.Messages) != 2 || raw.NextOffset != 3 {
 		t.Fatalf("skipped line broke offset: %+v %v", raw, err)

@@ -70,104 +70,25 @@
 .sw24-event-properties dd{margin:0;overflow-wrap:anywhere}
 .sw24-raw{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--input-bg);border:1px solid var(--line);border-radius:5px;padding:12px;max-height:350px;overflow:auto;font-size:11px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.6;margin:10px 0}
 .sw24-inspector-actions{display:flex;flex-wrap:wrap;gap:8px;padding:11px 15px;border-top:1px solid var(--line)}
-/* Record detail — full-width working surface; one recovery area, native
-   file/marker/chat controls retained and displayed as accessible tabs. */
-.record-detail-dialog{padding:0;width:min(1220px,97vw);max-width:97vw;max-height:94dvh;background:var(--dialog-bg)}
-.record-detail-head{padding:22px 25px 18px;border-bottom:1px solid var(--line);align-items:center;position:sticky;top:0;z-index:5;background:var(--dialog-bg)}
-.sw24-record-head-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-.sw24-record-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:12px;padding:20px 25px 25px;align-items:start}
-.sw24-record-grid .record-detail-main{grid-column:1;grid-row:1;margin:0;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:7px;grid-template-columns:minmax(140px,42%) minmax(0,1fr);gap:15px}
-.sw24-record-grid .record-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:11px}
-.sw24-record-grid .record-detail-main img{aspect-ratio:16/9;object-fit:cover}
-.sw24-record-grid .record-detail-actions{grid-column:1;grid-row:2;margin:0;align-items:center}
-.sw24-record-grid #recordRecoveryFold{grid-column:2;grid-row:1/3;display:block;border:1px solid var(--line);border-radius:7px;background:var(--panel);margin:0;overflow:hidden}
-.sw24-record-grid #recordRecoveryFold[hidden]{display:none}
-.sw24-record-grid #recordRecoveryFold>summary{display:none}
-.sw24-record-grid #recordRecoveryFold:before{content:attr(data-title);display:block;font-size:14px;font-weight:660;padding:13px 16px;border-bottom:1px solid var(--line)}
-.sw24-record-grid #recordRecoveryFold.sw24-recovery-error:before{box-shadow:inset 3px 0 var(--danger)}
-.sw24-record-grid #recordRecoveryFold.sw24-recovery-complete:before{box-shadow:inset 3px 0 var(--accent);color:var(--text)}
-.sw24-record-grid #recordRecoveryFold>.record-fold-body{display:block;padding:15px}
-.sw24-record-grid #recordRecoveryFold .record-recovery-row{display:grid;gap:9px;margin-top:12px;padding-top:12px}
-.sw24-record-grid #recordRecoveryFold #recordRecoveryEncoder{width:100%;min-width:0;max-width:100%}
-.sw24-record-grid #recordRecoveryFold .field-note{display:block;margin-top:9px;overflow-wrap:anywhere}
-.sw24-record-grid #recordRecoveryFold #recordRepair{justify-self:start}
+.record-detail-content #recordRecoveryFold>summary{display:none}
+#recordRecoveryFold:before{content:attr(data-title);display:block;margin-top:18px;font-size:15px;font-weight:600}
+#recordRecoveryFold.sw24-recovery-complete:before{color:var(--good)}
+#recordRecoveryFold.sw24-recovery-error:before{color:var(--danger)}
+#recordRecoveryFold.sw24-recovery-partial:before{color:var(--warn)}
+.record-detail-content #recordRecoveryFold .record-recovery-row{display:grid;gap:9px;margin-top:12px;padding-top:12px}
+.record-detail-content #recordRecoveryFold #recordRecoveryEncoder{width:100%;min-width:0;max-width:100%}
+.record-detail-content #recordRecoveryFold .field-note{display:block;margin-top:9px;overflow-wrap:anywhere}
+.record-detail-content #recordRecoveryFold #recordRepair{justify-self:start}
 .sw24-compare{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:5px;overflow:hidden;margin-bottom:13px}
 .sw24-compare>div{min-width:0;padding:12px}
 .sw24-compare>div+div{border-left:1px solid var(--line)}
 .sw24-compare small{display:block;font-size:10px;color:var(--muted);margin-bottom:6px}
 .sw24-compare strong{font-size:18px;font-weight:670;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sw24-compare .bad strong{color:var(--danger)}
-.sw24-record-grid .sw24-record-tabs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--line);padding:0 6px;grid-row:3;margin-top:12px}
-.sw24-record-grid .record-detail-sections{grid-column:1/-1;grid-row:4;min-width:0;margin:0;padding:0}
-.sw24-record-grid .record-detail-sections>.record-fold{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:7px;display:none}
-.sw24-record-grid .record-detail-sections>.record-fold.sw24-active{display:block}
-.sw24-record-grid .record-detail-sections>.record-fold>summary{display:none}
-.sw24-record-grid .record-detail-sections .record-fold-body{padding:17px;min-width:0}
-.sw24-record-grid .record-annotations{margin:0;border:0}
-.sw24-record-grid .record-detail-sections .record-annotations>.record-fold{display:none;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
-.sw24-record-grid .record-detail-sections .record-annotations>.record-fold.sw24-active{display:block}
-.sw24-record-grid .record-detail-sections .record-annotations>.record-fold>summary{display:none}
-.sw24-record-grid .record-detail-sections .record-annotations>.record-fold>.record-fold-body{padding:17px}
-/* The annotations are wrapped in a container, but its children are switched
-   by the tabs above — never display both chat and markers together. */
-.sw24-record-grid .record-detail-sections:has(.record-annotations>.sw24-active)>.record-fold{display:none}
-.sw24-record-grid .record-detail-sections .record-annotations{display:contents}
 @media(max-width:1200px){.sw24-journal-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.sw24-event-search{grid-column:span 2}.sw24-journal-area{grid-template-columns:minmax(0,1fr) minmax(270px,.65fr)}}
-@media(max-width:900px){.sw24-job-row,.sw24-operations .sw24-job-row{grid-template-columns:minmax(0,1fr) auto}.sw24-job-actions{grid-column:1/-1;justify-content:flex-start}.sw24-operations{padding-left:10px}.sw24-journal-area{grid-template-columns:1fr}.sw24-inspector{position:static}.sw24-record-grid{grid-template-columns:1fr}.sw24-record-grid .record-detail-main,.sw24-record-grid .record-detail-actions,.sw24-record-grid #recordRecoveryFold,.sw24-record-grid .sw24-record-tabs,.sw24-record-grid .record-detail-sections{grid-column:1;grid-row:auto}.sw24-record-grid #recordRecoveryFold{grid-row:auto}.sw24-record-grid .sw24-record-tabs{grid-row:auto}.sw24-record-grid .record-detail-sections{grid-row:auto}}
-@media(max-width:640px){.sw24-controls{grid-template-columns:1fr}.sw24-segments{width:max-content;max-width:100%}.sw24-processing-tabs{gap:5px}.sw24-tab{font-size:11px;padding:11px 8px}.sw24-job-row{padding:12px}.sw24-journal-controls{grid-template-columns:1fr 1fr}.sw24-event-search,.sw24-scope{grid-column:1/-1}.sw24-journal-controls>.sw24-channel{grid-column:1/-1}.sw24-event-row{grid-template-columns:minmax(120px,1fr) 55px 70px;gap:7px;padding:10px}.sw24-message{grid-column:1/-1}.record-detail-dialog{width:100vw;max-width:100vw;max-height:100dvh;border-radius:0}.record-detail-head{padding:15px;flex-wrap:wrap}.sw24-record-grid{padding:13px;gap:12px}.sw24-record-grid .record-detail-main{grid-template-columns:1fr}.sw24-record-grid .record-detail-main img{max-width:430px}.sw24-record-grid .sw24-record-tabs{gap:5px}.sw24-record-grid #recordRecoveryFold .record-recovery-row{width:100%}.sw24-record-head-actions{width:100%;justify-content:flex-start}.sw24-job-actions .button{min-height:34px}}
+@media(max-width:900px){.sw24-job-row,.sw24-operations .sw24-job-row{grid-template-columns:minmax(0,1fr) auto}.sw24-job-actions{grid-column:1/-1;justify-content:flex-start}.sw24-operations{padding-left:10px}.sw24-journal-area{grid-template-columns:1fr}.sw24-inspector{position:static}}
+@media(max-width:640px){.sw24-controls{grid-template-columns:1fr}.sw24-segments{width:max-content;max-width:100%}.sw24-processing-tabs{gap:5px}.sw24-tab{font-size:11px;padding:11px 8px}.sw24-job-row{padding:12px}.sw24-journal-controls{grid-template-columns:1fr 1fr}.sw24-event-search,.sw24-scope{grid-column:1/-1}.sw24-journal-controls>.sw24-channel{grid-column:1/-1}.sw24-event-row{grid-template-columns:minmax(120px,1fr) 55px 70px;gap:7px;padding:10px}.sw24-message{grid-column:1/-1}.sw24-job-actions .button{min-height:34px}}
 
-/* Keep record metadata and its buttons as one naturally sized column. */
-.sw24-record-grid>.sw24-record-left{grid-column:1;grid-row:1;display:grid;gap:10px;align-content:start;min-width:0}
-.sw24-record-grid .sw24-record-left>.record-detail-main{grid-column:auto;grid-row:auto}
-.sw24-record-grid .sw24-record-left>.record-detail-actions{grid-column:auto;grid-row:auto;margin:0;padding:2px 0;min-width:0}
-.sw24-record-grid #recordRecoveryFold{grid-column:2;grid-row:1}
-.sw24-record-grid .sw24-record-tabs{grid-row:2}
-.sw24-record-grid .record-detail-sections{grid-row:3}
-@media(max-width:900px){
-  .sw24-record-grid>.sw24-record-left{grid-column:1;grid-row:1}
-  .sw24-record-grid #recordRecoveryFold{grid-column:1;grid-row:2}
-  .sw24-record-grid .sw24-record-tabs{grid-column:1;grid-row:3}
-  .sw24-record-grid .record-detail-sections{grid-column:1;grid-row:4}
-}
-
-/* Overview 2.0: compact channel list and actionable recording issues. */
-.sw24-home .page-heading{margin-bottom:10px}
-.sw24-home-status{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;padding:8px 0 17px;margin-bottom:18px;border-bottom:1px solid var(--line)}
-.sw24-home-status .quiet-link{text-decoration:none;padding:0;color:var(--muted);font-size:12px}
-.sw24-home-status .quiet-link:hover{color:var(--accent)}
-.sw24-home-status .sw24-home-system{margin-left:auto;color:var(--accent)}
-.sw24-home-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);gap:14px;align-items:start}
-.sw24-home-panel{overflow:hidden;min-width:0}
-.sw24-home-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 17px;border-bottom:1px solid var(--line)}
-.sw24-home-head h2{font-size:14px;margin:0;font-weight:690}
-.sw24-home-head h2 span{font-weight:500;color:var(--dim);margin-left:4px}
-.sw24-home-head .quiet-link{font-size:12px;white-space:nowrap}
-.sw24-home-channel,.sw24-home-record{display:flex;align-items:center;gap:12px;width:100%;padding:11px 17px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);text-align:left;min-width:0}
-.sw24-home-channel:last-child,.sw24-home-record:last-child{border-bottom:0}
-.sw24-home-channel:hover,.sw24-home-record:hover,.sw24-home-issue:hover{background:var(--hover)}
-.sw24-home-avatar{flex:none;border-radius:50%;width:39px;height:39px;display:grid;place-items:center;background:var(--panel2);overflow:hidden}
-.sw24-home-avatar img{width:100%;height:100%;object-fit:cover}
-.sw24-home-channel-name,.sw24-home-record-name{flex:1;display:grid;gap:3px;min-width:0}
-.sw24-home-channel-name strong,.sw24-home-record-name strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sw24-home-channel-name small,.sw24-home-record-name small{color:var(--dim);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sw24-home-state,.sw24-home-result{color:var(--dim);font-size:11px;white-space:nowrap}
-.sw24-home-state.live,.sw24-home-result.good{color:var(--good)}
-.sw24-home-result.bad{color:var(--danger)}
-.sw24-home-arrow{color:var(--dim);flex:none}
-.sw24-home-ok{padding:22px 17px;color:var(--good);font-size:12px}
-.sw24-home-ok span{font-size:15px;margin-right:5px}
-.sw24-home-issue{width:100%;text-align:left;display:grid;gap:7px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);padding:16px 18px}
-.sw24-home-issue:last-child{border-bottom:0}
-.sw24-home-issue strong{font-size:12px}
-.sw24-home-issue>span{font-size:12px;color:var(--danger)}
-.sw24-home-issue small{font-size:11px;color:var(--dim);line-height:1.5}
-.sw24-home-issue b{font-size:11px;color:var(--accent);font-weight:600}
-.sw24-home-library{margin-top:16px}
-.sw24-home-thumb{flex:none;width:76px;height:43px;border-radius:5px;background:var(--panel2);overflow:hidden}
-.sw24-home-thumb img{width:100%;height:100%;object-fit:cover}
-.sw24-home .empty{padding:24px 17px;text-align:left;font-size:12px;color:var(--dim)}
-@media(max-width:860px){.sw24-home-grid{grid-template-columns:1fr}}
-@media(max-width:640px){.sw24-home-status{flex-wrap:wrap}.sw24-home-status .sw24-home-system{margin-left:0}.sw24-home-record,.sw24-home-channel{gap:8px;padding:10px}.sw24-home-result{font-size:10px;max-width:86px;white-space:normal;text-align:right}.sw24-home-thumb{width:62px;height:36px}}
 
 /* 4.22 UI polish — consistent color semantics across the whole workspace. */
 .state-badge.recording,.state-badge.ads {color:var(--good)}
@@ -175,37 +96,12 @@
 .state-badge.offline:before,.state-badge.paused:before {background:var(--dim);box-shadow:none}
 .state-badge.error,.state-badge.cooldown {color:var(--danger)}
 .state-badge.error:before,.state-badge.cooldown:before {background:var(--danger)}
-.sw24-home-state{display:inline-flex;align-items:center;gap:7px}
-.sw24-home-state:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;flex:none;background:var(--dim)}
-.sw24-home-state.recording {color:var(--good)}
-.sw24-home-state.recording:before{background:var(--good)}
-.sw24-home-state.error{color:var(--danger)}
-.sw24-home-state.error:before{background:var(--danger)}
-.sw24-home-state.disabled{color:var(--dim)}
 .plus-glyph{display:inline-flex;align-items:center;justify-content:center;line-height:1;font-size:17px;min-width:14px;min-height:16px;vertical-align:middle;transform:none}
 .hub-heading-actions>.button,.hub-heading-actions>.button.primary{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 .sw22-clickable-record{cursor:pointer}
-.sw22-clickable-record:hover,.library-card[data-record-open]:hover{background:var(--hover)}
-.sw22-clickable-record:focus-visible,.library-card[data-record-open]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.library-card[data-record-open]{cursor:pointer}
-/* Successful recordings are informational; recovery belongs only to errors.
-   One wide column avoids the empty strip that used to appear beside the file. */
-.sw24-record-grid.sw24-healthy-record{grid-template-columns:minmax(0,1fr)}
-.sw24-record-grid.sw24-healthy-record>.sw24-record-left{grid-column:1}
-.sw24-record-grid.sw24-healthy-record .record-detail-main{grid-template-columns:minmax(160px,34%) minmax(0,1fr)}
-.sw24-record-grid.sw24-healthy-record .record-detail-actions{margin:0}
-.sw24-record-grid.sw24-healthy-record .sw24-record-tabs,.sw24-record-grid.sw24-healthy-record .record-detail-sections{grid-column:1}
-.sw24-record-grid .sw24-record-tabs{gap:6px;flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding:0 0 0 2px;margin-top:4px}
-.sw24-record-grid .sw24-record-tabs .sw24-tab{flex:none;font-size:12px;padding:11px 13px}
-.sw24-record-grid .record-detail-sections>.record-fold.sw24-active,.sw24-record-grid .record-detail-sections .record-annotations>.record-fold.sw24-active{min-width:0;max-width:100%}
-.sw24-record-grid .record-detail-sections .record-fold-body{max-width:100%;overflow-wrap:anywhere}
-.sw24-record-grid .record-detail-sections .record-fold-body input,.sw24-record-grid .record-detail-sections .record-fold-body select{max-width:100%}
-.sw24-record-grid #recordRecoveryFold .record-recovery-message{font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-.sw24-record-grid #recordRecoveryFold .record-recovery-row{margin-top:10px;padding-top:0}
-.sw24-record-grid #recordRecoveryFold .field-note{font-size:11px;line-height:1.5}
+.sw22-clickable-record:hover{background:var(--hover)}
+.sw22-clickable-record:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #recordRecoveryGPUInfo[hidden]{display:none}
-@media(max-width:900px){.sw24-record-grid.sw24-healthy-record .record-detail-main{grid-template-columns:minmax(140px,37%) minmax(0,1fr)}}
-@media(max-width:640px){.sw24-record-grid.sw24-healthy-record .record-detail-main{grid-template-columns:1fr}.sw24-record-grid .sw24-record-tabs{gap:0}.sw24-record-grid .sw24-record-tabs .sw24-tab{font-size:11px;padding:12px 9px}}
 
 /* Analytics 4.25.2: compact report without fragile historical chart widgets. */
 .sw26-analytics{min-width:0}
@@ -280,6 +176,7 @@
 .hub-status-jump{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:6px;text-align:left;border:1px solid transparent;background:transparent;color:var(--text);border-radius:5px;padding:4px 7px 4px 0;max-width:100%;min-width:0}
 .hub-status-jump:hover,.hub-status-jump:focus-visible{background:var(--hover);border-color:var(--line)}
 .hub-status-jump .state-hint{width:100%}
+.hub-status-jump .state-hint:empty{display:none}
 .hub-status-arrow{position:absolute;right:4px;top:4px;opacity:0;color:var(--accent)}
 .hub-status-jump:hover .hub-status-arrow,.hub-status-jump:focus-visible .hub-status-arrow{opacity:1}
 
@@ -289,8 +186,6 @@
 .sw22-bars:has(.sw22-empty-chart) .sw22-empty-chart{height:auto}
 .sw22-outcome:has(>.empty){min-height:72px;padding:12px 16px}
 .sw22-outcome:has(>.empty)>.empty{padding:8px 0}
-.sw24-record-grid .record-detail-main.sw22-no-poster,
-.sw24-record-grid.sw24-healthy-record .record-detail-main.sw22-no-poster{grid-template-columns:minmax(0,1fr)}
 
 /* Journal 4.33: durable FFmpeg execution details, without new theme colors. */
 .sw24-live{margin:0 0 13px;padding:0;overflow:hidden}
@@ -318,20 +213,13 @@
 @media(max-width:640px){.sw24-live-head{flex-direction:column;gap:2px}.sw24-live-head span{text-align:left}}
 
 /* 4.34: keep manual recovery presets readable in compact sidebar. */
-.sw24-record-grid #recordRecoveryFold #recordRepairProfile{width:100%;max-width:100%;min-width:0}
-.sw24-record-grid #recordRecoveryFold .record-repair-hw{display:flex;align-items:flex-start;gap:8px;font-size:11.5px;line-height:1.5;cursor:pointer}
-.sw24-record-grid #recordRecoveryFold .record-repair-hw input{margin:3px 0 0;flex:none}
+.record-detail-content #recordRecoveryFold #recordRepairProfile{width:100%;max-width:100%;min-width:0}
+.record-detail-content #recordRecoveryFold .record-repair-hw{display:flex;align-items:flex-start;gap:8px;font-size:11.5px;line-height:1.5;cursor:pointer}
+.record-detail-content #recordRecoveryFold .record-repair-hw input{margin:3px 0 0;flex:none}
 
-.sw24-record-grid #recordRecoveryFold.sw24-recovery-complete .record-recovery-message{color:var(--text)}
+.record-detail-content #recordRecoveryFold.sw24-recovery-complete .record-recovery-message{color:var(--text)}
 /* 4.35: recoveries are not errors merely because capture and MP4 clocks differ. */
-.sw24-record-grid #recordRecoveryFold.sw24-recovery-partial:before{box-shadow:inset 3px 0 var(--warn);color:var(--warn)}
 .sw24-compare .sw24-partial strong{color:var(--warn)}
-.sw24-record-grid.sw24-healthy-record .record-detail-main{grid-template-columns:minmax(140px,32%) minmax(0,1fr)}
-.sw24-record-grid .record-detail-stats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:10px}
-.sw24-record-grid .record-detail-stats>div{padding:0 0 7px;min-width:0}
-.sw24-record-grid .record-detail-stats dt{font-size:10.5px}
-.sw24-record-grid .record-detail-stats dd{font-size:12px;line-height:1.42}
-@media(max-width:640px){.sw24-record-grid .record-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* EventSub outage deduplication is presentation-only; exported JSONL is raw. */
 .sw24-journal-repeat-toggle{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text);font-size:11.5px;cursor:pointer}
@@ -341,10 +229,10 @@
 
 /* The metadata chat tab shares the full viewer's compact Twitch presentation.
    It is a searchable message list, not another stack of tall admin cards. */
-.sw24-record-grid .jv-record-chat-history{display:block;max-height:480px;overflow-y:auto;overflow-x:hidden;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 8px;scrollbar-width:thin}
-.sw24-record-grid .jv-record-chat-row{display:flex;gap:6px;align-items:baseline;padding:4px 5px;border:0;line-height:1.45;font-size:12px;border-radius:4px}
-.sw24-record-grid .jv-record-chat-row:hover{background:var(--hover)}
-.sw24-record-grid .jv-record-chat-row+.jv-record-chat-row{border-top:0}
+.record-detail-content .jv-record-chat-history{display:block;max-height:480px;overflow-y:auto;overflow-x:hidden;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 8px;scrollbar-width:thin}
+.record-detail-content .jv-record-chat-row{display:flex;gap:6px;align-items:baseline;padding:4px 5px;border:0;line-height:1.45;font-size:12px;border-radius:4px}
+.record-detail-content .jv-record-chat-row:hover{background:var(--hover)}
+.record-detail-content .jv-record-chat-row+.jv-record-chat-row{border-top:0}
 .jv-record-chat-row .annotation-time{width:57px;flex:0 0 57px;font-variant-numeric:tabular-nums;font-size:10px}
 .jv-record-chat-message{min-width:0;flex:1;overflow-wrap:anywhere}
 .jv-record-chat-user{font-weight:750;text-shadow:0 1px 2px rgba(0,0,0,.72),0 0 3px rgba(0,0,0,.3)}
@@ -352,13 +240,13 @@
 .jv-record-chat-badge-placeholder{display:inline-flex;vertical-align:-3px;align-items:center;justify-content:center;width:16px;height:16px;margin-right:3px;color:var(--accent);border-radius:3px;border:1px solid var(--line);font-size:11px}
 .jv-record-chat-emote{display:inline-block;height:24px;max-width:110px;width:auto;object-fit:contain;vertical-align:-7px;margin:0 1px}
 .jv-record-chat-reply{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sw24-record-grid .jv-record-chat-row .annotation-actions .icon-button{opacity:.25;min-width:28px}
-.sw24-record-grid .jv-record-chat-row:hover .annotation-actions .icon-button,.sw24-record-grid .jv-record-chat-row:focus-within .annotation-actions .icon-button{opacity:1}
-@media(max-width:650px){.sw24-record-grid .jv-record-chat-row{gap:3px;padding:4px 2px;flex-wrap:nowrap}.jv-record-chat-row .annotation-time{width:47px;flex:0 0 47px}.jv-record-chat-row .annotation-actions .icon-button{font-size:10px;white-space:nowrap}}
+.record-detail-content .jv-record-chat-row .annotation-actions .icon-button{opacity:.25;min-width:28px}
+.record-detail-content .jv-record-chat-row:hover .annotation-actions .icon-button,.record-detail-content .jv-record-chat-row:focus-within .annotation-actions .icon-button{opacity:1}
+@media(max-width:650px){.record-detail-content .jv-record-chat-row{gap:3px;padding:4px 2px;flex-wrap:nowrap}.jv-record-chat-row .annotation-time{width:47px;flex:0 0 47px}.jv-record-chat-row .annotation-actions .icon-button{font-size:10px;white-space:nowrap}}
 
 /* 4.56: Compact QuickTime diagnostics under the existing recording tabs. */
-.sw24-record-grid #recordMacFold .record-mac-report{border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:12px 14px;margin:12px 0;line-height:1.5;font-size:12px;overflow-wrap:anywhere}
-.sw24-record-grid #recordMacFold .record-mac-report p{margin:8px 0 0}
-.sw24-record-grid #recordMacFold .record-mac-report ul{margin:8px 0;padding-left:18px}
-.sw24-record-grid #recordMacFold .record-mac-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-@media(max-width:480px){.sw24-record-grid #recordMacFold .record-mac-actions .button{flex:1 1 100%;justify-content:center}}
+.record-detail-content #recordMacFold .record-mac-report{border:1px solid var(--line);border-radius:7px;background:var(--panel2);padding:12px 14px;margin:12px 0;line-height:1.5;font-size:12px;overflow-wrap:anywhere}
+.record-detail-content #recordMacFold .record-mac-report p{margin:8px 0 0}
+.record-detail-content #recordMacFold .record-mac-report ul{margin:8px 0;padding-left:18px}
+.record-detail-content #recordMacFold .record-mac-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+@media(max-width:480px){.record-detail-content #recordMacFold .record-mac-actions .button{flex:1 1 100%;justify-content:center}}

@@ -39,7 +39,7 @@ test('Изменение периода не блокируется медлен
  let oldResolve, snapshotResolve;
  const requests=[];
  const scope={window:{addEventListener(){},devicePixelRatio:1},URLSearchParams,Date,
-  document:{hidden:false,documentElement:{}},currentView:'overview',$:elem,
+  document:{hidden:false,documentElement:{}},currentView:'library',$:elem,
   getComputedStyle(){return {getPropertyValue(){return '#aaa'}}},
   api(url){requests.push(url);
    if(url.endsWith('snapshot'))return new Promise(resolve=>{snapshotResolve=resolve});

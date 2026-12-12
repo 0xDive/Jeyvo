@@ -18,7 +18,10 @@ test('both Twitch connection methods share account tab and keep independent stat
     assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, `unique ${id}`);
   }
   assert.match(account, /Запись Twitch \(HLS\)/);
-  assert.match(account, /EventSub и архив чата/);
+  assert.match(account, /События Twitch \(EventSub\)/);
+  assert.match(account, /Запись чата \(IRC\)/);
+  assert.match(account, /в гостевом режиме без EventSub/);
+  assert.doesNotMatch(html, /Требуется действующий EventSub OAuth/);
   assert.match(account, /Отдельная авторизация Twitch OAuth/);
   assert.match(account, /Подключить EventSub/);
 });

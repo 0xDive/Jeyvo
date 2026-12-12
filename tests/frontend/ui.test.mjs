@@ -20,11 +20,11 @@ test('settings are real independent tabs, keeping all editable controls in a sin
   assert.doesNotMatch(html,/style="/i);
 });
 
-test('details dialog is wide, semantic, and every existing action is retained',()=>{
-  assert.match(css,/\.record-detail-dialog\{width:min\(1140px/);
+test('details dialog is bounded, semantic, and every existing action is retained',()=>{
+  assert.match(read('recordings_layout.css'),/width: min\(880px, 100vw - 48px\)/);
   for(const id of ['recordFilesFold','recordDiagnosticFold','recordEncodingFold','recordMarkersFold','recordChatFold','recordRecoveryFold']){
     assert.match(html,new RegExp(`<details class="record-fold" id="${id}"`));
-    assert.match(app,new RegExp(`['"]${id}['"]`));
+    assert.match(read('recording_pages.js'),new RegExp(`['"]${id}['"]`));
   }
   for(const id of ['recordDetailFiles','recordDetailDiagnostic','recordEncodingPanel','recordRecoveryRow','recordMarkers','recordChat','recordChatSearch','recordStartEncoding','recordRepair','recordVerifyFast','recordVerifyFull','recordDetailPreview','recordChatDownload','recordMarkersExport']){
     assert.match(html,new RegExp(`id="${id}"`));

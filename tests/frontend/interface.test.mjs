@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const ui = new URL('../../internal/webui/static/', import.meta.url);
 const html = readFileSync(new URL('index.html', ui), 'utf8');
-const css = readFileSync(new URL('design_unslop.css', ui), 'utf8');
+const css = readFileSync(new URL('interface.css', ui), 'utf8');
 const app = readFileSync(new URL('app.js', ui), 'utf8');
 const prefs = readFileSync(new URL('prefs.js', ui), 'utf8');
 function cssBlock(selector) {
@@ -24,22 +24,22 @@ function contrast(a, b) {
   return (l1 + 0.05) / (l2 + 0.05);
 }
 
-test('new design sheet is last, with no extra CDN scripts, and keeps app IDs', () => {
-  assert.match(html, /<link rel="stylesheet" href="\/design_unslop\.css">/);
-  assert.ok(html.indexOf('/design_unslop.css') > html.indexOf('/sidebar_icons.css'));
+test('interface styles load after icons, with no extra CDN scripts, and keeps app IDs', () => {
+  assert.match(html, /<link rel="stylesheet" href="\/interface\.css">/);
+  assert.ok(html.indexOf('/interface.css') > html.indexOf('/sidebar_icons.css'));
   for (const id of ['appSidebar', 'workspaceThemeToggle', 'workspaceDensityToggle',
-      'view-overview', 'view-channels', 'view-library', 'view-processing', 'view-monitor',
-      'view-settings', 'liveRows', 'recentRecords', 'newChannel']) {
+      'view-channels', 'view-library', 'view-processing', 'view-monitor',
+      'view-settings']) {
     assert.ok(html.includes(`id="${id}"`), id);
   }
   assert.doesNotMatch(html, /<script[^>]+src="https?:\/\//);
 });
 
 test('graphite and light accents meet accessible contrast', () => {
-  assert.ok(contrast('#e7b852', '#22201b') >= 4.5, 'amber primary on graphite');
-  assert.ok(contrast('#885919', '#ffffff') >= 4.5, 'amber on light surface');
-  assert.ok(contrast('#969791', '#171819') >= 4.5, 'muted text on graphite');
-  assert.ok(contrast('#686b65', '#faf9f6') >= 4.5, 'muted text on light surface');
+  assert.ok(contrast('#5fe0c3', '#08241e') >= 4.5, 'teal primary on graphite');
+  assert.ok(contrast('#006c5d', '#ffffff') >= 4.5, 'teal on light surface');
+  assert.ok(contrast('#96a4b0', '#0b0e12') >= 4.5, 'muted text on graphite');
+  assert.ok(contrast('#526372', '#f4f7f8') >= 4.5, 'muted text on light surface');
 });
 
 test('theme choices, mobile drawer and reduced-motion remain supported', () => {
@@ -55,10 +55,10 @@ test('theme choices, mobile drawer and reduced-motion remain supported', () => {
   assert.ok(prefs.includes('clampWidth(width || 252)'));
 });
 
-test('recording overview shows only real capture bytes, not a fake progress', () => {
-  assert.ok(app.includes('const captured = Number(ch.runtime?.bytes)'));
-  assert.ok(app.includes('live && Number.isFinite(captured) && captured > 0'));
-  assert.ok(app.includes('${escapeHtml(platform)}${captureNote}'));
+test('removed overview leaves no menu, status counters or polling renderer', () => {
+  assert.doesNotMatch(html, /view-overview|data-view="overview"|layout-dashboard|id="recentRecords"/);
+  assert.doesNotMatch(app, /renderOverview|overviewService|overviewQueueText|statChannels|liveRows/);
+  assert.match(html, /data-add-channel/);
 });
 
 test('header controls use unified inline SVG, not unrelated unicode glyphs', () => {
@@ -74,11 +74,11 @@ test('header controls use unified inline SVG, not unrelated unicode glyphs', () 
 test('tablet settings and theme thumbnails use the new visual system', () => {
   assert.match(css, /@media \(min-width: 651px\) and \(max-width: 960px\)/);
   assert.match(css, /#view-settings \.settings-layout \{ display: flex; flex-direction: column/);
-  assert.match(css, /\.workspace-search-trigger > span, \.workspace-search-trigger kbd \{ display: none; \}/);
+  assert.match(css, /\.workspace-search-trigger \{ display: flex;/);
   for (const part of ['.jv-theme-option[data-theme-choice="graphite"]',
       '.jv-theme-option[data-theme-choice="graphite-light"]']) {
     assert.ok(css.includes(part), part);
   }
-  assert.match(css, /--tp-accent: #e7b852/);
-  assert.match(css, /--tp-accent: #885919/);
+  assert.match(css, /--tp-accent: #5fe0c3/);
+  assert.match(css, /--tp-accent: #006c5d/);
 });

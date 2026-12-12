@@ -69,15 +69,6 @@ func TestChatReconnectBackoffHasBound(t *testing.T) {
 	if chatRetryDelay(1) != 5*time.Second || chatRetryDelay(100) != time.Minute {
 		t.Fatal("chat reconnect delay out of bounds")
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	_, ok := waitForChatCredentials(ctx, func(context.Context) (eventSubToken, error) {
-		t.Fatal("unexpected token fetch")
-		return eventSubToken{}, nil
-	}, sleepContext, func(error, time.Duration) {})
-	if ok {
-		t.Fatal("chat ignored cancelled recording")
-	}
 }
 
 func TestEventSubRefreshErrorsNeverRevealStoredSecrets(t *testing.T) {

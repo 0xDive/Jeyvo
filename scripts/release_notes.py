@@ -103,8 +103,8 @@ def present_assets(assets, tag, repository):
     rows = [
         ("Windows (x64)",
          link("windows-amd64-bundled-Setup.exe", "Installer + FFmpeg (.exe)") + " · "
-         + link("windows-amd64-system-Setup.exe", "Installer (.exe)"),
-         link("windows-amd64-bundled.zip", "Portable + FFmpeg (.zip)") + " · "
+         + link("windows-amd64-bundled.zip", "Portable + FFmpeg (.zip)"),
+         link("windows-amd64-system-Setup.exe", "Installer (.exe)") + " · "
          + link("windows-amd64-system.zip", "Portable (.zip)")),
         ("macOS (Apple Silicon / Intel)",
          link("macos-universal-bundled-Setup.pkg", "Installer + FFmpeg (.pkg)") + " · "
@@ -155,13 +155,15 @@ def create_notes(root, tag, repository, directory, github_notes=None, workflow_r
                   if previous else f"https://github.com/{repository}/commits/{tag}")
     sha = git_head(root)
     checksum_lines = "\n".join(f"{item['sha256']}  {item['name']}" for item in assets)
+    highlights = root / "docs" / "releases" / f"{tag}.md"
     notes = [
         "## Download Jeyvo", "", table, "",
+        *([highlights.read_text(encoding="utf-8").strip(), ""] if highlights.is_file() else []),
         f"**Source:** [`{sha}`](https://github.com/{repository}/commit/{sha})  ",
         f"**Version:** `{version}` · **FFmpeg:** two editions per platform  ",
-        "**Bundled:** includes FFmpeg and FFprobe; **System:** requires separate FFmpeg "
-        "installation for transcoding and media analysis. Original stream recording works without FFmpeg.  ",
-        "**Signing:** Windows installer unsigned; macOS .app ad-hoc signed, PKG unsigned, not notarized. ",
+        "**Bundled** includes FFmpeg and FFprobe. **System** uses your own installation for "
+        "transcoding and media analysis. Original stream recording works without FFmpeg.  ",
+        "The Windows installer and macOS PKG are unsigned. The macOS app has an ad-hoc signature and is not notarized.",
         "Windows SmartScreen and macOS Gatekeeper may show warnings.", "",
         changes.strip(), "",
         f"[Full changelog]({comparison})", "",

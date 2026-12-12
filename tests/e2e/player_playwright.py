@@ -139,6 +139,8 @@ def run():
             page.keyboard.press('f')
             page.wait_for_timeout(150)
             assert page.evaluate('document.fullscreenElement') is None
+            assert page.locator('#playerChatPanel').is_hidden(), 'A recording without chat should open with a wider video'
+            page.locator('#playerChatToggle').click()
             page.locator('#playerChatSearchToggle').click()
             page.locator('#playerChatSearch').fill('abc')
             page.locator('#playerChatSearch').press('k')
@@ -146,7 +148,15 @@ def run():
             page.locator('#playerChatSearch').blur()
             # Confirm no visible full-width sync footnote after chat.
             assert page.locator('.jv-player-footer-note').count() == 0
-            for width, height in ((1024, 768), (390, 844)):
+            page.locator('#playerChatToggle').click()
+            assert not page.locator('#playerChatPanel').is_visible()
+            page.locator('#playerChatToggle').click()
+            assert page.locator('#playerChatPanel').is_visible()
+            page.locator('#playerTheater').click()
+            assert not page.locator('#appSidebar').is_visible()
+            page.locator('#playerTheater').click()
+            assert page.locator('#appSidebar').is_visible()
+            for width, height in ((1220, 800), (1024, 768), (390, 844), (320, 680)):
                 page.set_viewport_size({'width': width, 'height': height})
                 page.wait_for_timeout(140)
                 bounds = page.evaluate('''() => {
@@ -156,6 +166,15 @@ def run():
                 }''')
                 assert 0 <= bounds['stageLeft'] and bounds['stageRight'] <= width + 2, f'Stage overflow {width}: {bounds}'
                 assert bounds['controlLeft'] >= bounds['stageLeft']-2 and bounds['controlRight'] <= bounds['stageRight']+2, f'Controls overflow {width}: {bounds}'
+                assert page.locator(".jv-player-control-group").evaluate_all(
+                    "groups => groups.every(group => group.scrollWidth <= group.clientWidth + 1)"
+                ), f'Overlapping controls at {width}px'
+                if width <= 390:
+                    frame = video.bounding_box()
+                    play = page.locator('#playerBigPlay').bounding_box()
+                    controls = page.locator('.jv-player-controls').bounding_box()
+                    assert frame['y'] + frame['height'] <= controls['y'] + 1
+                    assert abs(play['y'] + play['height']/2 - frame['y'] - frame['height']/2) < 1
             browser.close()
             assert not page_errors, f'Unhandled browser exceptions: {page_errors[:3]}'
             print('Chromium real-MP4 mouse, keyboard, fullscreen, and hidden-controls tests passed')

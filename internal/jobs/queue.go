@@ -260,6 +260,26 @@ func (q *Queue) Get(id string) (Job, error) {
 	}
 	return j, nil
 }
+
+// RemoveFinished removes only the operation inspected by the caller. A retry
+// or a new operation with the same ID must not be deleted in its place.
+func (q *Queue) RemoveFinished(expected Job) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	job, ok := q.items[expected.ID]
+	if !ok {
+		return os.ErrNotExist
+	}
+	if job != expected || (job.State != Failed && job.State != Done) {
+		return errors.New("Состояние задачи изменилось")
+	}
+	if err := os.Remove(filepath.Join(q.dir, job.ID+".json")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	delete(q.items, job.ID)
+	return nil
+}
+
 func (q *Queue) Complete(id string) error {
 	return q.transition(id, func(j *Job) error {
 		if j.State != Running {

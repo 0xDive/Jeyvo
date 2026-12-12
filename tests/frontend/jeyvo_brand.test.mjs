@@ -15,8 +15,8 @@ test('Jeyvo branding is consistent in title and sidebar',()=>{
 
 test('Jeyvo icon ships locally and contains no external dependencies',()=>{
  const icon=read('favicon.svg');
- assert.match(icon, /viewBox="0 0 64 64"/);
- assert.match(icon, /#f5b92e/i);
+ assert.match(icon, /viewBox="0 0 40 40"/);
+ assert.match(icon, /#50dec2/i);
  assert.doesNotMatch(icon, /(?:href=|<script|<image)/i);
 });
 
