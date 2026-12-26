@@ -293,7 +293,7 @@
             <div><span>Активных записей</span><strong id="monLive">—</strong></div>
             <div><span>Поток данных</span><strong id="monRate">—</strong></div>
             <div><span>CPU приложения</span><strong id="monCPU">—</strong></div>
-            <div><span>Свободно на диске</span><strong id="monDisk">—</strong></div>
+            <div><span>Свободно на диске</span><strong id="monDisk">—</strong><small id="monDiskEstimate"></small></div>
             <div><span>Проблемных каналов</span><strong id="monIssues">—</strong></div>
           </div>
           <section class="jeyvo-monitor-jobs surface" aria-label="Активная обработка видео">
@@ -553,11 +553,13 @@
                 <div class="jv-update-actions">
                   <button type="button" id="updateCheck" class="button secondary">Проверить версию</button>
                   <button type="button" id="updateDownload" class="button secondary" hidden>Скачать обновление</button>
+                  <button type="button" id="updateLater" class="button secondary" hidden>После завершения задач</button>
                   <button type="button" id="updateInstall" class="button" hidden>Установить обновление</button>
                   <a id="updateSaveArchive" class="button secondary" href="/api/updates/file" download hidden>Сохранить проверенный архив</a>
                   <a id="updateReleaseLink" class="quiet-link" href="https://github.com/0xDive/jeyvo/releases" target="_blank" rel="noopener noreferrer">Открыть GitHub Releases ↗</a>
                 </div>
                 <p class="field-note">Новые версии проверяются автоматически каждые 8 часов. Автоскачивание можно включить выше; установка всегда требует подтверждения и завершения активных задач. Загрузка проверяется по SHA-256 из описания релиза. Установка запускается только с локального компьютера и не прерывает активную запись или обработку видео.</p>
+                <details id="updateChanges" hidden><summary>Что изменилось</summary><pre id="updateChangesText"></pre></details>
                 <p class="field-note" id="updateInstallHint">Windows: установщик перезапустит приложение. Linux-служба: обновление с откатом при ошибке. AppImage: замена после завершения процесса с сохранением предыдущей версии. macOS: откроется стандартный установщик PKG.</p>
               </section>
               <section class="settings-section" id="settings-files"><div class="settings-section-header"><div><h2>Файлы</h2></div></div>
@@ -666,12 +668,14 @@
                 </div>
               </section>
               <section class="settings-section" id="settings-ads"><div class="settings-section-header"><div><h2>Реклама Twitch</h2></div></div>
+                <label class="checkbox-label" for="autoFillVOD"><input id="autoFillVOD" type="checkbox"><span>Восстанавливать пропуски из Twitch VOD</span></label>
+                <p class="field-note">Через две минуты после сборки Jeyvo поищет архив канала. Если доступны исходные TS и карта времени, программа попробует собрать отдельный MP4. Оригинал сохранится.</p>
                 <label class="checkbox-label" for="twitchSkipAds"><input id="twitchSkipAds" type="checkbox"><span>Пропускать рекламу Twitch</span></label>
                 <p class="field-note">Приложение пропускает помеченные Twitch рекламные сегменты. Видео, недоступное во время рекламы, восстановить нельзя.</p>
               </section>
               <section class="settings-section" id="settings-video"><div class="settings-section-header"><div><h2>Обработка видео</h2></div></div>
                 <div class="field"><label for="videoMode">После завершения эфира</label><select id="videoMode"><option value="copy">Сохранить исходное качество</option><option value="h264">Перекодировать в H.264 (GPU)</option><option value="hevc">Перекодировать в H.265 (GPU)</option></select></div>
-                <div class="field"><label for="verifyMode">Проверка готового видео</label><select id="verifyMode"><option value="fast">Быстрая — структура и FFprobe</option><option value="full">Полная — декодирование FFmpeg</option></select><p class="field-note">Полная проверка может занять много времени, но не останавливает мониторинг эфиров.</p></div>
+                <div class="field"><label for="verifyMode">Проверка готового видео</label><select id="verifyMode"><option value="smart">Умная — полная при сбоях</option><option value="fast">Быстрая — метаданные и перемотка</option><option value="full">Полная — декодирование FFmpeg</option></select><p class="field-note">Для прямых эфиров. Умная проверка декодирует все кадры при пропусках, переподключении, склейке или перекодировании. Восстановление и импорт с FFmpeg проходят полную проверку.</p></div>
                 <div class="field"><label for="gpuBackend">Кодировщик</label><select id="gpuBackend"><option value="auto">Автовыбор</option><option value="nvenc">NVIDIA NVENC</option><option value="videotoolbox">Apple VideoToolbox</option></select></div><div class="field"><label for="encodeProfile">Скорость кодирования</label><select id="encodeProfile"><option value="fast">Быстро · немного больше размер</option><option value="balanced">Сбалансированно</option><option value="quality">Максимальное качество · медленнее</option></select></div><div class="field"><label><input id="hardwareDecode" type="checkbox"> Пробовать аппаратное декодирование</label><p class="field-note">Для NVENC/VideoToolbox; обработка кадров и фильтры могут по-прежнему использовать CPU. Если драйвер не поддерживает декодирование, процесс завершится с ошибкой, исходники сохранятся.</p></div>
                 <div class="hardware-info"><span class="hardware-dot"></span><div><strong>Доступные кодировщики</strong><p id="gpuCapabilities">Проверка FFmpeg…</p></div><button class="quiet-link" id="refreshGPU" type="button">Обновить</button></div>
                 <label class="checkbox-label" for="joinEncode"><input id="joinEncode" type="checkbox" checked><span>Объединять несовместимые части в один MP4</span></label>
@@ -1148,7 +1152,13 @@
             </div>
           </details>
         </div>
-        <details class="record-fold" id="recordRecoveryFold" hidden><summary>Исправление и восстановление <span class="record-fold-hint">Оригиналы сохраняются</span></summary><div class="record-fold-body"><p class="record-recovery-message" id="recordRecoveryHelp">Восстановление создаёт новый файл без замены оригинала.</p><div id="recordRecoveryRow" class="record-recovery-row" hidden><label for="recordRecoveryEncoder">Способ восстановления</label><select id="recordRecoveryEncoder"><option value="auto">Автоматически · сначала copy, затем GPU при необходимости</option><option value="copy">Без перекодирования · сначала попробовать</option><option value="libx264">H.264 CPU · спасение кадров (с потерями)</option><option value="h264_nvenc">NVIDIA H.264 (NVENC) · GPU</option><option value="hevc_nvenc">NVIDIA H.265 (NVENC)</option><option value="h264_videotoolbox">Apple H.264 (VideoToolbox) · GPU</option><option value="hevc_videotoolbox">Apple H.265 (VideoToolbox)</option></select><label for="recordRepairProfile">Режим кодирования</label><select id="recordRepairProfile"><option value="fast">Быстро</option><option value="balanced" selected>Сбалансированно</option><option value="quality">Максимальное качество</option></select><label class="record-repair-hw"><input id="recordRepairHWDecode" type="checkbox"> Аппаратное декодирование (если поддерживается)</label><button id="recordRepair" type="button" class="button primary">Начать исправление</button></div><p class="field-note" id="recordRecoveryGPUInfo" hidden></p><p class="field-note">Нужен FFmpeg и место для второго видеофайла. Исходный MP4 и сохранённые части никогда не перезаписываются. После сборки Jeyvo проверит метаданные и перемотку. При восстановлении одного TS или MP4 программа также полностью декодирует результат.</p></div></details>
+        <details class="record-fold" id="recordRecoveryFold" hidden><summary>Исправление и восстановление <span class="record-fold-hint">Оригиналы сохраняются</span></summary><div class="record-fold-body"><div class="record-recovery-row" id="recordVodFill" hidden>
+            <label for="recordVodUrl">Восстановить пропуски из Twitch VOD</label>
+            <input id="recordVodUrl" type="text" maxlength="320" placeholder="Номер, ссылка или автопоиск">
+            <p class="field-note">Оставьте поле пустым для поиска по времени эфира. Jeyvo проверит канал и границы, затем создаст отдельную запись.</p>
+            <button type="button" class="button secondary" id="recordFillStart">Дополнить запись из VOD</button>
+          </div>
+          <p class="record-recovery-message" id="recordRecoveryHelp">Восстановление создаёт новый файл без замены оригинала.</p><div id="recordRecoveryRow" class="record-recovery-row" hidden><label for="recordRecoveryEncoder">Способ восстановления</label><select id="recordRecoveryEncoder"><option value="auto">Автоматически · copy → GPU → CPU</option><option value="copy">Без перекодирования · сначала попробовать</option><option value="libx264">H.264 CPU · спасение кадров (с потерями)</option><option value="h264_nvenc">NVIDIA H.264 (NVENC) · GPU</option><option value="hevc_nvenc">NVIDIA H.265 (NVENC)</option><option value="h264_videotoolbox">Apple H.264 (VideoToolbox) · GPU</option><option value="hevc_videotoolbox">Apple H.265 (VideoToolbox)</option></select><label for="recordRepairProfile">Режим кодирования</label><select id="recordRepairProfile"><option value="fast">Быстро</option><option value="balanced" selected>Сбалансированно</option><option value="quality">Максимальное качество</option></select><label class="record-repair-hw"><input id="recordRepairHWDecode" type="checkbox"> Аппаратное декодирование (если поддерживается)</label><button id="recordRepair" type="button" class="button primary">Начать исправление</button></div><p class="field-note" id="recordRecoveryGPUInfo" hidden></p><p class="field-note">Нужен FFmpeg и место для второго видеофайла. Исходный MP4 и сохранённые части никогда не перезаписываются. После восстановления Jeyvo проверит метаданные и полностью декодирует результат.</p></div></details>
       </div>
     </div>
   </dialog>

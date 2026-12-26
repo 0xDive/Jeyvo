@@ -75,3 +75,33 @@ func TestOverlongRemuxedMP4CannotPassAsVerified(t *testing.T) {
 		t.Fatalf("small fixture should tolerate rounded EXTINF seconds: %v", err)
 	}
 }
+
+func TestLongCaptureDurationAndDecodeCache(t *testing.T) {
+	for _, delta := range []float64{-52, 52} {
+		if verifyDurationTolerance(11621+delta, 11621) == nil {
+			t.Fatalf("missed %.1fs drift", delta)
+		}
+	}
+	if verifyDurationTolerance(11621.4, 11621) != nil {
+		t.Fatal("failed normal rounding")
+	}
+	ctx := WithDecodeCache(context.Background())
+	path := filepath.Join(t.TempDir(), "movie.mp4")
+	if err := os.WriteFile(path, []byte("file"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx.Value(decodeKey{}).(*decodedFiles).files[path] = info
+	if !DecodeVerified(ctx, path) || DecodeVerified(WithDecodeCache(ctx), path) {
+		t.Fatal("cache scope")
+	}
+	if err = os.WriteFile(path, []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if DecodeVerified(ctx, path) {
+		t.Fatal("accepted changed file")
+	}
+}

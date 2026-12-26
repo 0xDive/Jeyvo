@@ -75,10 +75,10 @@ func integrityState(rec Record, inspectFile bool) IntegrityRecord {
 	case rec.Verification.Status != "verified":
 		row.State = "pending"
 		row.Note = "Проверка ещё не выполнялась"
-	case strings.Contains(rec.Verification.Warning, "Полная проверка декодирования FFmpeg пройдена") || strings.Contains(rec.Verification.Warning, "полное декодирование результата пройдено"):
+	case rec.Verification.FullyDecoded() || strings.Contains(rec.Verification.Warning, "полное декодирование результата пройдено"):
 		row.State = "full"
 		row.Note = "Полное декодирование пройдено"
-	case strings.Contains(rec.Verification.Warning, "контрольные перемотки"):
+	case rec.Verification.SeekChecks > 0 || strings.Contains(rec.Verification.Warning, "контрольные перемотки"):
 		row.State = "seek"
 		row.Note = "Проверены отдельные перемотки, не все кадры"
 	default:

@@ -8,14 +8,15 @@
   let last = null;
   let actionPending = false;
   let seenVersion = '';
+  let deferred = '';
   const readable = n => {
     if (!Number.isFinite(n) || n < 0) return '—';
     return n > 1024 * 1024 ? (n / (1024 * 1024)).toFixed(1) + ' МБ' : (n / 1024).toFixed(0) + ' КБ';
   };
-  async function request(path, method='GET') {
+  async function request(path, method='GET', expected='') {
     const response = await fetch(path, {
       method, cache:'no-store', credentials:'same-origin',
-      headers:method==='POST'?{'Content-Type':'application/json'}:{},
+      headers:method==='POST'?{'Content-Type':'application/json', ...(expected ? {'X-Jeyvo-Package':expected} : {})}:{},
       ...(method==='POST'?{body:'{}'}:{})
     });
     const payload = await response.json().catch(() => ({}));
@@ -57,8 +58,21 @@
     $('updateSaveArchive').hidden = u.state !== 'ready' || u.install_method !== 'manual';
     if (!data.install_safe && u.state === 'ready')
       status.textContent += ' Дождитесь завершения всех записей и заданий обработки.';
+    const key=u.latest+'|'+u.asset;
+    if(deferred && (deferred!==key || u.state!=='ready')) deferred='';
+    $('updateLater').hidden = $('updateInstall').hidden || (data.install_safe && !deferred);
+    $('updateLater').textContent=deferred?'Отменить отложенную установку':'После завершения задач';
+    if(deferred){
+      status.textContent='Установка '+u.latest+' начнётся после завершения задач. Оставьте вкладку открытой.';
+      if(data.install_safe && !busy){
+        deferred='';
+        void action('install');
+      }
+    }
+    $('updateChanges').hidden=!u.changes;
+    $('updateChangesText').textContent=u.changes||'';
     const link = $('updateReleaseLink');
-    const good = /^https:\/\/github\.com\/0xDive\/jeyvo\/releases\/tag\/v[0-9]+\.[0-9]+\.[0-9]+$/.test(u.release_url || '');
+    const good = /^https:\/\/github\.com\/0xDive\/[Jj]eyvo\/releases\/tag\/v[0-9]+\.[0-9]+\.[0-9]+$/.test(u.release_url || '');
     link.href = good ? u.release_url : 'https://github.com/0xDive/jeyvo/releases';
     const available = ['available','downloading','ready'].includes(u.state);
     $('updateNotice').hidden = !available;
@@ -77,9 +91,12 @@
   async function action(endpoint) {
     if (actionPending) return;
     actionPending = true;
-    try { await request('/api/updates/' + endpoint, 'POST'); }
-    catch(e) { status.textContent = e.message; status.classList.add('is-error'); }
+    const expected = endpoint === 'install' ? last.update.latest+'|'+last.update.asset : '';
+    let failure;
+    try { await request('/api/updates/' + endpoint, 'POST', expected); }
+    catch(e) { failure = e.message; }
     finally { actionPending = false; await refresh(); }
+    if (failure) { status.textContent = failure; status.classList.add('is-error'); }
   }
   $('updateAutoDownload').addEventListener('change', async event => {
     const checkbox = event.target;
@@ -99,6 +116,11 @@
   });
   $('updateCheck').addEventListener('click', () => action('check'));
   $('updateDownload').addEventListener('click', () => action('download'));
+  $('updateLater').addEventListener('click',()=>{
+    if(deferred) deferred='';
+    else if(last?.update?.state==='ready' && window.confirm('Установить Jeyvo '+last.update.latest+' после завершения всех записей и задач? Для ожидания оставьте эту вкладку открытой.')) deferred=last.update.latest+'|'+last.update.asset;
+    if(last) render(last);
+  });
   $('updateInstall').addEventListener('click', () => {
     const onMac = last?.update?.install_method === 'macos-installer';
     const message = onMac ? 'Открыть установщик PKG? Перед установкой закройте Jeyvo.'
@@ -112,8 +134,8 @@
   });
   refresh();
   setInterval(() => {
-    if (!document.hidden && (last?.update?.state === 'downloading' || last?.update?.state === 'checking' ||
-      !last || !$('view-settings').hidden)) refresh();
+    if (deferred || (!document.hidden && (last?.update?.state === 'downloading' || last?.update?.state === 'checking' ||
+      !last || !$('view-settings').hidden))) refresh();
   }, 2500);
   // The notification also updates when the user stays on another page.
   setInterval(() => { if (!document.hidden) refresh(); }, 30000);

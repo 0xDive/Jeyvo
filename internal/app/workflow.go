@@ -16,12 +16,12 @@ import (
 type processingSettings = postprocess.Options
 
 func snapshotProcessing(s Settings) processingSettings {
-	return processingSettings{OutputContainer: s.OutputContainer, KeepSourceTS: s.KeepSourceTS, DisableJoinEncode: s.DisableJoinEncode, VideoMode: s.VideoMode, GPUBackend: s.GPUBackend, VerifyMode: s.VerifyMode, EncodeProfile: s.EncodeProfile, HardwareDecode: s.HardwareDecode}
+	return processingSettings{MinFreeGB: s.MinFreeGB, OutputContainer: s.OutputContainer, KeepSourceTS: s.KeepSourceTS, DisableJoinEncode: s.DisableJoinEncode, VideoMode: s.VideoMode, GPUBackend: s.GPUBackend, VerifyMode: s.VerifyMode, EncodeProfile: s.EncodeProfile, HardwareDecode: s.HardwareDecode}
 }
 
 func processingRuntime(o processingSettings) Settings {
 	o = o.WithDefaults()
-	return Settings{OutputContainer: o.OutputContainer, KeepSourceTS: o.KeepSourceTS, DisableJoinEncode: o.DisableJoinEncode, VideoMode: o.VideoMode, GPUBackend: o.GPUBackend, VerifyMode: o.VerifyMode, EncodeProfile: o.EncodeProfile, HardwareDecode: o.HardwareDecode}
+	return Settings{MinFreeGB: o.MinFreeGB, OutputContainer: o.OutputContainer, KeepSourceTS: o.KeepSourceTS, DisableJoinEncode: o.DisableJoinEncode, VideoMode: o.VideoMode, GPUBackend: o.GPUBackend, VerifyMode: o.VerifyMode, EncodeProfile: o.EncodeProfile, HardwareDecode: o.HardwareDecode}
 }
 
 func finalizeID(id string) string { return "finalize_" + id }
@@ -48,6 +48,8 @@ func (m *Manager) runFinalize(ctx context.Context, j jobs.Job) error {
 	if err := json.Unmarshal([]byte(j.Body), &opts); err != nil {
 		return fmt.Errorf("параметры обработки: %w", err)
 	}
+	// Also honor a larger live reserve and older queue entries without a snapshot.
+	opts.MinFreeGB = max(opts.MinFreeGB, m.store.read().Settings.MinFreeGB)
 	var rec Record
 	found := false
 	for _, r := range m.store.read().Recordings {
@@ -62,6 +64,7 @@ func (m *Manager) runFinalize(ctx context.Context, j jobs.Job) error {
 	}
 	if rec.Status == "done" || rec.Status == "stopped" {
 		// Processing may have succeeded before a crash that prevented task ACK.
+		m.scheduleFill(rec)
 		if err := m.enqueueAutoFullVerify(rec, opts); err != nil {
 			return err
 		}
@@ -96,6 +99,7 @@ func (m *Manager) runFinalize(ctx context.Context, j jobs.Job) error {
 		if err := m.store.updateRecord(rec); err != nil {
 			return err
 		}
+		m.scheduleFill(rec)
 		if err := m.enqueueAutoFullVerify(rec, opts); err != nil {
 			return err
 		}
@@ -144,6 +148,7 @@ func (m *Manager) runFinalize(ctx context.Context, j jobs.Job) error {
 	}
 	// A requested full verification is durable and idempotent; the automatic
 	// verifier never decodes the original file while it is still being muxed.
+	m.scheduleFill(rec)
 	if len(rec.RemuxErrors) == 0 {
 		if err := m.enqueueAutoFullVerify(rec, opts); err != nil {
 			return err

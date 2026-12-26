@@ -82,7 +82,12 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 		temporary string
 	)
 	gpuMode := settings.VideoMode != "" && settings.VideoMode != VideoCopy && output != "ts"
+	didEncode := gpuMode
 	joinParts := func() (int64, error) {
+		if err := ensureRemuxFreeSpace(paths, target, settings.MinFreeGB); err != nil {
+			return 0, err
+		}
+		didEncode = true
 		if output == "mp4" && (len(paths) > 1 || allTS) && !settings.DisableJoinEncode && settings.VideoMode != VideoHEVC {
 			return encodeJoinedMP4(ctx, paths, target, settings, m.hardware, func(stage string) {
 				m.logEvent("info", "%s: %s", rec.Name, stage)
@@ -115,7 +120,9 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 			size, err = remuxWithFFmpegCopy(copyCtx, paths, target, output)
 		}
 	case allTS && output == "ts":
-		size, err = postprocess.Concatenate(ctx, paths, target)
+		if err = ensureRemuxFreeSpace(paths, target, settings.MinFreeGB); err == nil {
+			size, err = postprocess.Concatenate(ctx, paths, target)
+		}
 	case allTS && !gpuMode:
 		// Prefer FFmpeg's standard MP4 muxer for QuickTime compatibility.
 		// It copies H.264/AAC without transcoding. Native mux is an alternate
@@ -137,7 +144,7 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 			gpuSettings.OutputContainer = output
 			size, _, err = transcodeGPUCached(ctx, temporary, target, gpuSettings, m.hardware)
 			cancel()
-		} else {
+		} else if errors.Is(err, errJoinNeedsEncoding) {
 			size, err = joinParts()
 		}
 	case allFMP4 && !gpuMode:
@@ -155,7 +162,7 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 			gpuSettings.OutputContainer = output
 			size, _, err = transcodeGPUCached(ctx, temporary, target, gpuSettings, m.hardware)
 			cancel()
-		} else {
+		} else if errors.Is(err, errJoinNeedsEncoding) {
 			size, err = joinParts()
 		}
 	case gpuMode:
@@ -199,7 +206,7 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 		}
 		// FFprobe parses metadata but cannot show that the browser can seek.
 		// Require actual decoded frames at independent MP4 seek points BEFORE
-		// deleting irreplaceable HLS chunks. A full decode is mandatory below.
+		// deleting irreplaceable HLS chunks. Cleanup still requires a full decode.
 		if result.Status != "verified" {
 			return result, errors.New("проверка перемотки невозможна без FFprobe; исходные части должны остаться")
 		}
@@ -218,22 +225,26 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 		if statErr != nil || !before.Mode().IsRegular() {
 			return result, errors.New("проверяемый файл недоступен или не является обычным файлом")
 		}
+		result.SeekChecks = checks
+		deep := needsFullDecode(settings.VerifyMode, *rec, didEncode, result)
 		var deepErr error
-		if sink, ok := progressReporter(ctx); ok {
-			publish := func(seconds float64) {
-				p := Progress{Variant: "Контроль качества", Stage: "Полное декодирование кадров", Seconds: seconds, DurationSeconds: result.DurationSeconds, UpdatedAt: time.Now().UTC()}
-				if result.DurationSeconds > 0 {
-					p.Percent = 100 * seconds / result.DurationSeconds
-					if p.Percent > 99.9 {
-						p.Percent = 99.9
+		if deep {
+			if sink, ok := progressReporter(ctx); ok {
+				publish := func(seconds float64) {
+					p := Progress{Variant: "Контроль качества", Stage: "Полное декодирование кадров", Seconds: seconds, DurationSeconds: result.DurationSeconds, UpdatedAt: time.Now().UTC()}
+					if result.DurationSeconds > 0 {
+						p.Percent = 100 * seconds / result.DurationSeconds
+						if p.Percent > 99.9 {
+							p.Percent = 99.9
+						}
 					}
+					sink.Report(p)
 				}
-				sink.Report(p)
+				publish(0)
+				deepErr = mediaverify.VerifyDeepWithProgress(ctx, target, publish)
+			} else {
+				deepErr = mediaverify.VerifyDeep(ctx, target)
 			}
-			publish(0)
-			deepErr = mediaverify.VerifyDeepWithProgress(ctx, target, publish)
-		} else {
-			deepErr = mediaverify.VerifyDeep(ctx, target)
 		}
 		if deepErr != nil {
 			return result, fmt.Errorf("полное декодирование перед публикацией: %w", deepErr)
@@ -248,6 +259,11 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 			return result, errors.New("файл изменился во время декодирования; исходники сохранены")
 		}
 		result.CheckedAt = time.Now().UTC()
+		result.DeepVerified = deep
+		if !deep {
+			result.Warning = fmt.Sprintf("FFprobe и %d контрольные перемотки пройдены. Исходники сохранены", checks)
+			return result, nil
+		}
 		result.Warning = fmt.Sprintf("Полная проверка декодирования FFmpeg пройдена; FFprobe и %d контрольные перемотки пройдены", checks)
 		return result, nil
 	}
@@ -280,7 +296,7 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 		return nil
 	}
 	rec.Verification = verification
-	m.logDiagnostic("info", "processing", rec.ChannelID, rec.ID, "media_seek_verified", "%s: FFprobe, перемотка и полное декодирование итогового видео пройдены", rec.Name)
+	m.logDiagnostic("info", "processing", rec.ChannelID, rec.ID, "media_seek_verified", "%s: %s", rec.Name, verification.Warning)
 	// A shutdown must not report a successful finalization, but leave the
 	// completed target for non-destructive reconciliation on next startup.
 	if err := ctx.Err(); err != nil {
@@ -399,4 +415,14 @@ func (m *Manager) fallbackParts(rec *Record, _ Settings, issue error) {
 	} else {
 		m.logEvent("warning", "Часть исходных фрагментов не удалось переместить в %s; их прежние пути сохранены в истории", stem+" - parts")
 	}
+}
+
+func needsFullDecode(mode string, rec Record, encoded bool, result mediaverify.Result) bool {
+	if mode == "fast" {
+		return false
+	}
+	if mode != "smart" {
+		return true
+	}
+	return encoded || len(rec.Files) != 1 || rec.MissingSegments > 0 || rec.Reconnects > 0 || rec.SegmentRetries > 0 || rec.CaptureEndState == "incomplete" || rec.AdsFiltered > 0 || result.VideoSeconds == 0 || result.AudioSeconds == 0 || result.VideoSeconds-result.AudioSeconds > 1 || result.AudioSeconds-result.VideoSeconds > 1
 }

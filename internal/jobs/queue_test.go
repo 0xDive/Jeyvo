@@ -229,3 +229,18 @@ func TestTranscodeQueuePriorityCancellationAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestMediaRankRespectsUserPriority(t *testing.T) {
+	earlier := Job{Kind: Transcode, CreatedAt: time.Unix(1, 0)}
+	for _, k := range []Kind{Repair, ImportVOD, Finalize} {
+		later := Job{Kind: k, CreatedAt: earlier.CreatedAt.Add(time.Minute)}
+		if !mediaLess(later, earlier) || mediaLess(earlier, later) {
+			t.Fatalf("wrong rank for %v", k)
+		}
+		earlier.Priority++
+		if mediaLess(later, earlier) || !mediaLess(earlier, later) {
+			t.Fatal("ignored user priority")
+		}
+		earlier = later
+	}
+}

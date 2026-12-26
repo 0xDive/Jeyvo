@@ -7,10 +7,10 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/0xDive/jeyvo/internal/jobs"
+	"github.com/0xDive/jeyvo/internal/mediaverify"
 )
 
 type vodSourceStatus struct {
@@ -100,7 +100,7 @@ func vodCanDiscardSource(rec Record) error {
 	if rec.RecoveryPartial || len(rec.RemuxErrors) > 0 {
 		return errors.New("Запись неполная или её сборка завершилась с ошибками")
 	}
-	if rec.Verification.Status != "verified" || !strings.Contains(rec.Verification.Warning, "Полная проверка декодирования FFmpeg пройдена") {
+	if rec.Verification.Status != "verified" || !rec.Verification.FullyDecoded() {
 		return errors.New("Сначала выполните полную проверку декодирования MP4 через FFmpeg")
 	}
 	if rec.Verification.CheckedAt.IsZero() {
@@ -113,7 +113,7 @@ func vodCanDiscardSource(rec Record) error {
 	// Never delete the source when the MP4 is significantly shorter.
 	imported := rec.SourceFiles[0].Duration
 	verified := rec.Verification.DurationSeconds
-	if imported <= 0 || math.Abs(imported-verified) > math.Max(10, imported*0.015) {
+	if imported <= 0 || math.Abs(imported-verified) > mediaverify.DurationTolerance(imported) {
 		return errors.New("Длительность MP4 не совпадает с архивом исходных сегментов")
 	}
 	return nil

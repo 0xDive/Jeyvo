@@ -54,6 +54,9 @@ func (a *API) queueVerification(id, mode string) error {
 	return err
 }
 func (a *API) queueRecovery(id, encoder string, extra ...encodeOptions) error {
+	return a.queueRepair(id, encoder, "", extra...)
+}
+func (a *API) queueRepair(id, encoder, vod string, extra ...encodeOptions) error {
 	options := encodeOptions{Profile: EncodeBalanced}
 	if len(extra) > 0 {
 		options = extra[0]
@@ -87,6 +90,21 @@ func (a *API) queueRecovery(id, encoder string, extra ...encodeOptions) error {
 	}
 	if len(rec.Files) == 0 {
 		return errors.New("У записи нет исходных частей")
+	}
+	if vod != "" {
+		if a.remote || !strings.EqualFold(rec.Platform, "twitch") || rec.ImportVODID != "" || rec.MissingSegments == 0 || encoder != "auto" {
+			return errors.New("восстановление из VOD доступно локально для эфиров Twitch с пропусками")
+		}
+		if vod != "auto" {
+			archive, err := twitchArchive(vod)
+			if err != nil {
+				return err
+			}
+			vod = archive.ID
+		}
+		if _, err := fillSources(rec, rootForRecord(rec, state.Settings)); err != nil {
+			return err
+		}
 	}
 	if encoder == "mac_h264" || encoder == "mac_copy" {
 		if len(rec.Files) != 1 {
@@ -124,7 +142,7 @@ func (a *API) queueRecovery(id, encoder string, extra ...encodeOptions) error {
 	if err != nil {
 		return err
 	}
-	body, _ := json.Marshal(map[string]any{"encoder": encoder, "profile": options.Profile, "hardware_decode": options.HardwareDecode})
+	body, _ := json.Marshal(map[string]any{"vod": vod, "encoder": encoder, "profile": options.Profile, "hardware_decode": options.HardwareDecode})
 	_, err = a.manager.queue.Enqueue(jobs.Job{ID: taskID, Kind: jobs.Repair, RecordID: id, Body: string(body)})
 	return err
 }
@@ -170,6 +188,7 @@ func (m *Manager) verifyRecording(ctx context.Context, job jobs.Job) error {
 			m.setJobProgress(job.ID, progress)
 		})
 		if err == nil {
+			result.DeepVerified = true
 			result.Warning = "Полная проверка декодирования FFmpeg пройдена"
 		}
 	} else if err == nil && data.Mode == "fast" && result.Status == "verified" {
@@ -177,6 +196,7 @@ func (m *Manager) verifyRecording(ctx context.Context, job jobs.Job) error {
 		var checked int
 		checked, err = mediaverify.VerifySeek(ctx, rec.Files[0].Path, result.DurationSeconds)
 		if err == nil {
+			result.SeekChecks = checked
 			result.Warning = fmt.Sprintf("FFprobe и %d контрольные перемотки пройдены; полное декодирование не проводилось", checked)
 		}
 	}
@@ -205,6 +225,7 @@ func (m *Manager) verifyRecording(ctx context.Context, job jobs.Job) error {
 }
 func (m *Manager) repairRecord(ctx context.Context, job jobs.Job) error {
 	var opts struct {
+		VOD            string `json:"vod"`
 		Encoder        string `json:"encoder"`
 		Profile        string `json:"profile"`
 		HardwareDecode bool   `json:"hardware_decode"`
@@ -244,6 +265,9 @@ func (m *Manager) repairRecord(ctx context.Context, job jobs.Job) error {
 	root, err := filepath.Abs(rootForRecord(rec, state.Settings))
 	if err != nil {
 		return err
+	}
+	if opts.VOD != "" {
+		return m.fillFromVOD(ctx, job, rec, state.Settings, opts.VOD)
 	}
 	var paths []string
 	allTS, allMP4 := true, true
@@ -311,6 +335,12 @@ func (m *Manager) repairRecord(ctx context.Context, job jobs.Job) error {
 	if result.Status != "verified" {
 		return errors.New("для подтверждения восстановления нужен FFprobe")
 	}
+	if err = mediaverify.VerifyDeep(ctx, dest); err != nil {
+		_, _, _ = quarantineUnverifiedOnce(dest, paths)
+		return fmt.Errorf("восстановленный MP4 не прошёл декодирование: %w", err)
+	}
+	result.DeepVerified = true
+	result.Warning = "Полная проверка декодирования FFmpeg пройдена"
 	rec.SourceFiles = mergeSourceProvenance(rec.SourceFiles, rec.Files)
 	rec.Files = []Part{{Path: dest, Bytes: size, Duration: result.DurationSeconds}}
 	rec.Bytes = size

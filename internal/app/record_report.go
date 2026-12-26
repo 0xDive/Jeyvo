@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"time"
 )
 
@@ -56,8 +57,30 @@ func (a *API) recordReport(recordID string) ([]byte, error) {
 	}
 	verification := rec.Verification
 	verification.Warning = redactDiagnostics(verification.Warning)
+	settings := a.store.read().Settings
+	env := map[string]any{"os": runtime.GOOS, "arch": runtime.GOARCH, "cpu_threads": runtime.GOMAXPROCS(0), "reserve_gib": settings.MinFreeGB, "verify_mode": settings.VerifyMode, "gpu_backend": settings.GPUBackend, "encode_profile": settings.EncodeProfile, "hardware_decode": settings.HardwareDecode}
+	if free, e := availableDiskSpace(rootForRecord(*rec, settings)); e == nil {
+		env["free_bytes"] = free
+	}
+	if a.updates != nil {
+		env["version"] = a.updates.Snapshot().Current
+	}
+	if cache := a.manager.hardware; cache != nil {
+		cache.mu.Lock()
+		saved := cache.saved
+		cache.mu.Unlock()
+		if !saved.CheckedAt.IsZero() {
+			caps := saved.Capabilities
+			env["tools_checked_at"] = saved.CheckedAt
+			env["ffmpeg"] = caps.FFmpegPresent
+			env["ffprobe"] = caps.FFprobePresent
+			env["nvenc_h264"] = caps.NVENCH264
+			env["videotoolbox_h264"] = caps.VideoToolbox264
+		}
+	}
 	if err = put("recording.json", map[string]any{
-		"id": rec.ID, "status": rec.Status, "capture_end_state": rec.CaptureEndState,
+		"environment": env,
+		"id":          rec.ID, "status": rec.Status, "capture_end_state": rec.CaptureEndState,
 		"started_at": rec.StartedAt, "ended_at": rec.EndedAt, "duration_seconds": rec.DurationSeconds,
 		"bytes": rec.Bytes, "missing_segments": rec.MissingSegments, "segment_retries": rec.SegmentRetries,
 		"recovered_segments": rec.RecoveredSegments, "reconnects": rec.Reconnects, "verification": verification,

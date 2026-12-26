@@ -2,10 +2,15 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"runtime"
+	"strings"
 	"time"
 
+	"github.com/0xDive/jeyvo/internal/ffmpeg"
 	"github.com/0xDive/jeyvo/internal/jobs"
+	"github.com/0xDive/jeyvo/internal/mediaverify"
 )
 
 // processMediaJobs is the only consumer of CPU/disk-intensive operations.
@@ -49,6 +54,9 @@ func (m *Manager) executeMediaJob(ctx context.Context, job jobs.Job) {
 }
 
 func mediaRetryPolicy(job jobs.Job, err error) (time.Duration, int) {
+	if job.Kind == jobs.Repair && errors.Is(err, errArchivePending) && strings.HasPrefix(job.ID, "fill_") {
+		return 5 * time.Minute, 4
+	}
 	if job.Kind == jobs.Finalize {
 		if errors.Is(err, errNeedsAttention) {
 			return 0, job.Attempts // explicit retry after a media assembly problem
@@ -61,6 +69,22 @@ func mediaRetryPolicy(job jobs.Job, err error) (time.Duration, int) {
 
 func (m *Manager) runMediaJob(ctx context.Context, job jobs.Job) error {
 	ctx = m.withJobMediaDiagnostics(ctx, job)
+	ctx = mediaverify.WithDecodeCache(ctx)
+	reserve := m.store.read().Settings.MinFreeGB
+	limits := ffmpeg.Resources{}
+	if job.Kind == jobs.Finalize {
+		var opts processingSettings
+		if json.Unmarshal([]byte(job.Body), &opts) == nil {
+			reserve = max(reserve, opts.MinFreeGB)
+		}
+	}
+	if reserve > 0 {
+		limits.CheckSpace = func(path string) error { return requireDiskSpace(path, reserve, availableDiskSpace) }
+	}
+	if active, queued := m.captureGate.Counts(); active+queued > 0 {
+		limits.Threads = max(1, runtime.GOMAXPROCS(0)/2)
+	}
+	ctx = ffmpeg.WithResources(ctx, limits)
 	switch job.Kind {
 	case jobs.Finalize:
 		m.logJobDiagnostic("info", "processing", job.RecordID, job.ID, "started", "Обработка записи %s: задача запущена", job.RecordID)

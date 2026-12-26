@@ -22,6 +22,7 @@ import (
 	"github.com/0xDive/jeyvo/internal/atomicfile"
 	"github.com/0xDive/jeyvo/internal/httpapi"
 	"github.com/0xDive/jeyvo/internal/jobs"
+	"github.com/0xDive/jeyvo/internal/mediaverify"
 )
 
 type sourceCleanupItem struct {
@@ -101,10 +102,10 @@ func (a *API) safeSourceCandidate(rec Record, state DiskState, all []Record) (so
 	if rec.Status != "done" || len(rec.Files) != 1 || len(rec.SourceFiles) < 1 || rec.RecoveryPartial || rec.MissingSegments > 0 || len(rec.RemuxErrors) > 0 || rec.CaptureEndState == "incomplete" {
 		return out, errors.New("Неполная запись или исходников нет")
 	}
-	if rec.Verification.Status != "verified" || rec.Verification.CheckedAt.IsZero() || !strings.Contains(rec.Verification.Warning, "Полная проверка декодирования FFmpeg пройдена") {
+	if rec.Verification.Status != "verified" || rec.Verification.CheckedAt.IsZero() || !rec.Verification.FullyDecoded() {
 		return out, errors.New("Нет полного FFmpeg-декодирования")
 	}
-	if rec.Verification.DurationSeconds <= 0 || rec.DurationSeconds <= 0 || math.Abs(rec.DurationSeconds-rec.Verification.DurationSeconds) > math.Max(12, rec.DurationSeconds*0.015) {
+	if rec.Verification.DurationSeconds <= 0 || rec.DurationSeconds <= 0 || math.Abs(rec.DurationSeconds-rec.Verification.DurationSeconds) > mediaverify.DurationTolerance(rec.DurationSeconds) {
 		return out, errors.New("Длительности расходятся")
 	}
 	root, err := filepath.Abs(rootForRecord(rec, state.Settings))
@@ -225,7 +226,7 @@ func (a *API) getSourceCandidates(limit int, ignoreRetention bool) ([]sourceCand
 			counts.Incomplete++
 			continue
 		}
-		if rec.Verification.Status != "verified" || !strings.Contains(rec.Verification.Warning, "Полная проверка декодирования FFmpeg пройдена") || rec.Verification.CheckedAt.IsZero() {
+		if rec.Verification.Status != "verified" || !rec.Verification.FullyDecoded() || rec.Verification.CheckedAt.IsZero() {
 			counts.NotFullyVerified++
 			continue
 		}

@@ -250,3 +250,9 @@
 .record-detail-content #recordMacFold .record-mac-report ul{margin:8px 0;padding-left:18px}
 .record-detail-content #recordMacFold .record-mac-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 @media(max-width:480px){.record-detail-content #recordMacFold .record-mac-actions .button{flex:1 1 100%;justify-content:center}}
+
+#recordVodFill:not([hidden]){display:grid;gap:10px;padding:14px;border:1px solid var(--border);border-radius:12px;margin-bottom:16px}
+#recordVodFill[hidden]{display:none}
+#recordVodUrl{min-width:0;width:100%}
+#recordFillStart{justify-self:start;white-space:normal}
+#updateChangesText{white-space:pre-wrap;overflow-wrap:anywhere;max-height:16rem;overflow:auto;font:inherit;line-height:1.55}

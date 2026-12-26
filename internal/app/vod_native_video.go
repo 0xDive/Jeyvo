@@ -247,6 +247,9 @@ func chooseNativeVODVariant(vars []Variant, quality string) (Variant, error) {
 	}
 	return Variant{}, errors.New("Не найден вариант H.264 в выбранном разрешении")
 }
+
+var errVODUnfinished = errors.New("VOD пока не завершён: отсутствует EXT-X-ENDLIST")
+
 func nativeResolveVODPlaylist(ctx context.Context, client *http.Client, source nativeVODSource, quality, referer string) (string, Playlist, error) {
 	target := source.Playlist
 	for i := 0; i < 4; i++ {
@@ -266,7 +269,7 @@ func nativeResolveVODPlaylist(ctx context.Context, client *http.Client, source n
 				return "", Playlist{}, errors.New("Архив HLS пуст")
 			}
 			if !p.EndList {
-				return "", Playlist{}, errors.New("VOD пока не завершён: отсутствует EXT-X-ENDLIST")
+				return "", Playlist{}, errVODUnfinished
 			}
 			if len(p.Segments) > 130000 {
 				return "", Playlist{}, errors.New("Архив превышает ограничение на количество сегментов")
@@ -576,7 +579,7 @@ func verifyNativeImportedMP4(ctx context.Context, path string) (mediaverify.Resu
 		vr = mediaverify.Result{Status: "basic", CheckedAt: time.Now().UTC(), Warning: "Проверена структура MP4; внешняя проверка метаданных/кадров недоступна или завершилась ошибкой"}
 	}
 	if vr.Status == "verified" {
-		if _, err = mediaverify.VerifySeek(ctx, path, vr.DurationSeconds); err != nil {
+		if vr.SeekChecks, err = mediaverify.VerifySeek(ctx, path, vr.DurationSeconds); err != nil {
 			if errors.Is(err, mediaverify.ErrSeekCheckUnavailable) {
 				vr.Status = "basic"
 				vr.Warning = "MP4 проверен по контейнеру и метаданным; проверка кадров не выполнялась (FFmpeg не установлен)"
@@ -600,6 +603,7 @@ func verifyNativeImportedMP4(ctx context.Context, path string) (mediaverify.Resu
 		if err := mediaverify.VerifyAppleCodecEnvelope(ctx, path); err != nil {
 			return vr, fmt.Errorf("VOD несовместим с типичным профилем QuickTime: %w", err)
 		}
+		vr.DeepVerified = true
 		vr.Warning = "Полное декодирование FFmpeg и профиль H.264/AAC для QuickTime проверены; воспроизведение на Mac требует проверки на устройстве"
 	} else {
 		vr.Status = "basic"

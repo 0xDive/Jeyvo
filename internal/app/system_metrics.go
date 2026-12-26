@@ -84,7 +84,8 @@ func (s *systemStats) Snapshot(m *Manager) map[string]any {
 	return map[string]any{
 		"cpu_percent": usage, "cpu_sampled": sampled,
 		"memory_heap_bytes": mem.Alloc, "goroutines": runtime.NumGoroutine(), "num_cpu": runtime.NumCPU(),
-		"disk_free_bytes": diskFree, "disk_available": diskErr == nil, "disk_path": records.Settings.RecordingsDir,
+		"disk_reserve_bytes": uint64(max(0, records.Settings.MinFreeGB)) << 30,
+		"disk_free_bytes":    diskFree, "disk_available": diskErr == nil, "disk_path": records.Settings.RecordingsDir,
 		"recording_bps": totalRate, "recording_channels": recording, "jobs": counts, "time": now.UTC(),
 	}
 }

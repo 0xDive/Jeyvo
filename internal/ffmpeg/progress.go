@@ -8,6 +8,8 @@ import (
 	"io"
 	"math"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -139,14 +141,47 @@ func EmitProgress(ctx context.Context, kv map[string]string, args ...map[string]
 
 // Run keeps stdout separate from stderr and publishes structured progress
 // without running a shell or storing potentially sensitive FFmpeg output in logs.
+type resourceKey struct{}
+type Resources struct {
+	CheckSpace func(string) error
+	Threads    int
+}
+
+var ErrDiskReserve = errors.New("недостаточно свободного места для обработки")
+
+func WithResources(ctx context.Context, v Resources) context.Context {
+	return context.WithValue(ctx, resourceKey{}, v)
+}
+func ResourceLimits(ctx context.Context) Resources {
+	v, _ := ctx.Value(resourceKey{}).(Resources)
+	return v
+}
+
 func Run(ctx context.Context, cmd *exec.Cmd) (string, error) {
+	limits := ResourceLimits(ctx)
+	output := cmd.Args[len(cmd.Args)-1]
+	check := func() error {
+		if limits.CheckSpace != nil && filepath.IsAbs(output) {
+			if err := limits.CheckSpace(filepath.Dir(output)); err != nil {
+				return fmt.Errorf("%w: %w", ErrDiskReserve, err)
+			}
+		}
+		return nil
+	}
+	if err := check(); err != nil {
+		return "", err
+	}
+	if limits.Threads > 0 && slices.Contains(cmd.Args, "libx264") {
+		cmd.Args = slices.Insert(cmd.Args, len(cmd.Args)-1, "-threads:v", strconv.Itoa(limits.Threads))
+	}
+
 	started := mediadiag.Start(ctx, cmd.Path, cmd.Args[1:])
 	var stderr mediadiag.Tail
 	cmd.Stderr = &stderr
 	_, hasProgress := Reporter(ctx)
 	diagnosticsEnabled := mediadiag.HasSink(ctx)
 	_, hasTimelineGuard := ctx.Value(ffmpegTimelineGuardKey{}).(float64)
-	if !hasProgress && !diagnosticsEnabled && !hasTimelineGuard {
+	if !hasProgress && !diagnosticsEnabled && !hasTimelineGuard && limits.CheckSpace == nil {
 		// FFmpeg is not expected to emit media to stdout; discard progress
 		// text instead of accumulating it, especially on hours-long files.
 		cmd.Stdout = io.Discard
@@ -167,6 +202,7 @@ func Run(ctx context.Context, cmd *exec.Cmd) (string, error) {
 	if cmd.Process != nil {
 		meta["pid"] = strconv.Itoa(cmd.Process.Pid)
 	}
+	lastSpace := started
 	lastDiagnostic := time.Time{}
 	var timelineErr error
 	scanner := bufio.NewScanner(pipe)
@@ -180,6 +216,13 @@ func Run(ctx context.Context, cmd *exec.Cmd) (string, error) {
 		}
 		kv[line[:pos]] = line[pos+1:]
 		if line[:pos] == "progress" {
+			if time.Since(lastSpace) > 2*time.Second {
+				lastSpace = time.Now()
+				if timelineErr = check(); timelineErr != nil {
+					_ = cmd.Process.Kill()
+					break
+				}
+			}
 			if timelineErr = TimelineViolation(ctx, kv); timelineErr != nil {
 				// Cancel the runaway *output* before it fills the disk, without
 				// touching original HLS chunks or another FFmpeg job.

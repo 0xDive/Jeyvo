@@ -188,3 +188,26 @@ func TestAutoDownloadPreferencesPersistAcrossRestarts(t *testing.T) {
 		t.Fatalf("unsafe settings permissions: %v %v", info, err)
 	}
 }
+
+func TestOfficialRepositoryCaseAndNotes(t *testing.T) {
+	r, _ := makeRelease("5.1.0", "appimage", "linux", "arm64", "system", bytes.Repeat([]byte("Jeyvo"), 100))
+	r.URL = strings.Replace(r.URL, repository, "0xDive/Jeyvo", 1)
+	r.Assets[0].URL = strings.Replace(r.Assets[0].URL, repository, "0xDive/Jeyvo", 1)
+	if _, _, err := chooseAsset(r, "5.0.0", "system", "appimage", "linux", "arm64"); err != nil {
+		t.Fatal(err)
+	}
+	r.URL = strings.Replace(r.URL, "/tag/", "/TAG/", 1)
+	if _, _, err := chooseAsset(r, "5.0.0", "system", "appimage", "linux", "arm64"); err == nil {
+		t.Fatal("accepted wrong release path")
+	}
+	if got := releaseChanges("## What's Changed\nИсправления\n" + r.Body); got != "Исправления" {
+		t.Fatal(got)
+	}
+}
+
+func TestDelayedUpdateRequiresApprovedPackage(t *testing.T) {
+	s := &Service{state: Status{State: "ready", Latest: "1.3.1", Asset: "new.exe"}}
+	if _, _, _, err := s.VerifiedPackageFor("1.3.0|old.exe"); err == nil || !strings.Contains(err.Error(), "изменился") {
+		t.Fatalf("unexpected result: %v", err)
+	}
+}
