@@ -4,6 +4,21 @@ Each `vMAJOR.MINOR.PATCH` tag publishes **one GitHub Release** containing both F
 editions of every supported package. The release is named **Jeyvo vX.Y.Z** and is
 published only after the Go, frontend, browser E2E and native packaging checks pass.
 
+## CI coverage
+
+Pull requests select checks from the merge-base diff. Documentation changes
+only run selection and the required **CI Passed** status. Frontend changes
+run JavaScript checks and Chromium tests. Go changes run native tests on
+Linux and Windows, the race detector, and macOS cross-compilation or native
+tests. Changes to platform packaging exercise that platform. CI changes,
+shared tooling, unknown files and unavailable diffs trigger the full suite.
+
+Pushes to main run all native and browser tests for code changes. Packaging
+runs for affected platforms. Use **Actions → CI and releases → Run workflow**
+for a full check of any branch. Only a **push** of a version tag publishes
+a release. The required status rejects failed, cancelled and unexpectedly
+skipped jobs.
+
 ## Release page
 
 The release description begins with a simple **Download Jeyvo** table. Each platform
