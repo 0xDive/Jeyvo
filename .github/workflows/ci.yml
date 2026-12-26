@@ -412,6 +412,9 @@ jobs:
       - name: Run Go tests and browser smoke in parallel
         shell: bash
         run: |
+          # macOS aliases /var to /private/var. Backup and import reject symlink ancestors.
+          TMPDIR="$(cd "$TMPDIR" && pwd -P)"
+          export TMPDIR
           go test -count=1 -timeout 20m ./... &
           native=$!
           python -m pip install --disable-pip-version-check -r tests/e2e/requirements.txt
