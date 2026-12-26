@@ -172,9 +172,27 @@ func IsMedia(kind Kind) bool {
 	return kind == Finalize || kind == Repair || kind == PrepareSources || kind == Transcode || kind == Verify || kind == ImportVOD || kind == QualityMap || kind == Clip
 }
 
+// User priorities take precedence. Within one priority, prefer finishing
+// live recordings and fetching time-sensitive archives over conversions.
+func mediaRank(k Kind) int {
+	switch k {
+	case Finalize:
+		return 3
+	case ImportVOD:
+		return 2
+	case Repair, PrepareSources:
+		return 1
+	default:
+		return 0
+	}
+}
+
 func mediaLess(a, b Job) bool {
 	if a.Priority != b.Priority {
 		return a.Priority > b.Priority
+	}
+	if mediaRank(a.Kind) != mediaRank(b.Kind) {
+		return mediaRank(a.Kind) > mediaRank(b.Kind)
 	}
 	if !a.CreatedAt.Equal(b.CreatedAt) {
 		return a.CreatedAt.Before(b.CreatedAt)

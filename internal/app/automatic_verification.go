@@ -2,18 +2,15 @@ package app
 
 import (
 	"encoding/json"
-	"strings"
 
 	"github.com/0xDive/jeyvo/internal/jobs"
 )
 
 // enqueueAutoFullVerify runs ONLY for an explicitly chosen 'full' setting.
-// Fast verification still takes place before publishing the MP4; FFmpeg's
-// resource-intensive full decode is processed by the same durable, serial
-// media worker as remux/repair/transcoding, never in a second competing worker.
+// Reconciled files that have not yet been decoded use the same serial worker.
 // A deterministic ID ensures retries/crashes never enqueue duplicates.
 func (m *Manager) enqueueAutoFullVerify(rec Record, opts processingSettings) error {
-	if opts.VerifyMode != "full" || len(rec.Files) != 1 || rec.Verification.Status != "verified" || strings.Contains(rec.Verification.Warning, "Полная проверка декодирования FFmpeg пройдена") {
+	if opts.VerifyMode != "full" || len(rec.Files) != 1 || rec.Verification.Status != "verified" || rec.Verification.FullyDecoded() {
 		return nil
 	}
 	if m.queue == nil {

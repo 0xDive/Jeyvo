@@ -82,7 +82,7 @@ func VerifyAssembledDuration(ctx context.Context, sources []string, outputSecond
 	}
 	// Allow short timestamp rounding and container padding while preventing
 	// severe truncation or a broken timeline from being called "verified".
-	tolerance := math.Max(0.25, expected*0.07)
+	tolerance := min(DurationTolerance(expected), math.Max(0.25, expected*0.07))
 	if math.Abs(outputSeconds-expected) > tolerance {
 		return fmt.Errorf("сумма частей %.1f с, но результат %.1f с — объединение неполное или временная шкала повреждена", expected, outputSeconds)
 	}
@@ -108,7 +108,7 @@ func CheckNativeCopyParts(ctx context.Context, parts []string) error {
 
 // VerifyRepairedMovie verifies both media metadata and real decoded frames at
 // different seek points before allowing a repair job to update the library.
-// This is not a substitute for a separate full FFmpeg decode of every frame.
+// It also requires a full FFmpeg decode and compatible codec parameters.
 func VerifyRepairedMovie(ctx context.Context, movie string, sources []string) error {
 	result, err := Verify(ctx, movie, 0)
 	if err != nil {

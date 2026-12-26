@@ -223,15 +223,20 @@ func (a *API) routeRecordings(w http.ResponseWriter, r *http.Request) bool {
 				return true
 			}
 		} else {
-			var encoder string
+			var encoder, vod string
 			options := encodeOptions{Profile: EncodeBalanced}
-			if len(body) < 1 || len(body) > 3 || json.Unmarshal(body["encoder"], &encoder) != nil {
+			if len(body) < 1 || len(body) > 4 || json.Unmarshal(body["encoder"], &encoder) != nil {
 				httpapi.WriteError(w, 400, "Выберите способ восстановления")
 				return true
 			}
 			for key, val := range body {
 				switch key {
 				case "encoder":
+				case "vod":
+					if json.Unmarshal(val, &vod) != nil || strings.TrimSpace(vod) == "" {
+						httpapi.WriteError(w, 400, "Укажите Twitch VOD или автопоиск")
+						return true
+					}
 				case "profile":
 					if json.Unmarshal(val, &options.Profile) != nil {
 						httpapi.WriteError(w, 400, "Неверный профиль кодирования")
@@ -247,7 +252,7 @@ func (a *API) routeRecordings(w http.ResponseWriter, r *http.Request) bool {
 					return true
 				}
 			}
-			if err := a.queueRecovery(parts[0], encoder, options); err != nil {
+			if err := a.queueRepair(parts[0], encoder, vod, options); err != nil {
 				httpapi.WriteError(w, 409, err.Error())
 				return true
 			}

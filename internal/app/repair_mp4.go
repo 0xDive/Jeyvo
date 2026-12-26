@@ -56,23 +56,7 @@ func recoverSavedMP4(ctx context.Context, parts []string, target, encoder string
 		if copyErr == nil {
 			return size, false, nil
 		}
-		if ctx.Err() != nil {
-			return 0, false, ctx.Err()
-		}
-		gpu, err := automaticRepairGPU(ctx)
-		if err != nil {
-			return 0, false, fmt.Errorf("быстрая сборка: %v; %w", copyErr, err)
-		}
-		reportAutomaticRepairChoice(ctx, gpu)
-		size, err = mediaprocess.MergePartsWithFFmpeg(ctx, parts, target, gpu)
-		if err != nil {
-			return 0, false, fmt.Errorf("быстрая сборка: %v; GPU %s: %w", copyErr, gpu, err)
-		}
-		if err = mediaverify.VerifyRepairedMovie(ctx, target, parts); err != nil {
-			_, _, _ = quarantineUnverifiedOnce(target, parts)
-			return 0, false, fmt.Errorf("GPU результат не прошёл проверку: %w", err)
-		}
-		return size, true, nil
+		return retryEncoding(ctx, parts, target, copyErr)
 	}
 
 	if first, checkErr := firstRejectedOutput(target); checkErr != nil {
@@ -129,5 +113,5 @@ func recoverSavedMP4(ctx context.Context, parts []string, target, encoder string
 	if ffmpegErr == nil {
 		return size, false, nil
 	}
-	return 0, false, fmt.Errorf("объединение MP4 без перекодирования не удалось: нативный сборщик: %v; FFmpeg: %v; диагностика: %s; оригинальные части сохранены; для самостоятельно читаемых MP4 попробуйте --merge-encoder libx264", nativeErr, ffmpegErr, diagnoseCaptureParts(ctx, parts))
+	return 0, false, fmt.Errorf("объединение MP4 без перекодирования не удалось: нативный сборщик: %v; FFmpeg: %w; диагностика: %s; оригинальные части сохранены; для самостоятельно читаемых MP4 попробуйте --merge-encoder libx264", nativeErr, ffmpegErr, diagnoseCaptureParts(ctx, parts))
 }

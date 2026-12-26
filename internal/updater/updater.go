@@ -52,6 +52,7 @@ type release struct {
 // Status has no filesystem paths or attacker-controlled HTML. Its ReleaseURL
 // is validated against the pinned official repository before it is exposed.
 type Status struct {
+	Changes       string    `json:"changes,omitempty"`
 	Current       string    `json:"current"`
 	Latest        string    `json:"latest,omitempty"`
 	Edition       string    `json:"edition"`
@@ -292,11 +293,26 @@ func readChecksums(body string) map[string]string {
 	return sums
 }
 
+func officialURL(raw, suffix string) bool {
+	const prefix = "https://github.com/"
+	return len(raw) == len(prefix)+len(repository)+len(suffix) && strings.HasPrefix(raw, prefix) && strings.EqualFold(raw[len(prefix):len(prefix)+len(repository)], repository) && strings.HasSuffix(raw, suffix)
+}
+
+func releaseChanges(body string) string {
+	_, tail, ok := strings.Cut(body, "## What's Changed")
+	if !ok {
+		return ""
+	}
+	notes, _, _ := strings.Cut(tail, "## SHA-256")
+	runes := []rune(strings.TrimSpace(notes))
+	return string(runes[:min(3000, len(runes))])
+}
+
 func chooseAsset(r release, current, edition, method, goos, arch string) (Asset, string, error) {
 	if r.Draft || r.Prerelease || !Newer(r.Tag, current) {
 		return Asset{}, "", errors.New("подходящая новая стабильная версия отсутствует")
 	}
-	if r.URL != "https://github.com/"+repository+"/releases/tag/"+r.Tag {
+	if !officialURL(r.URL, "/releases/tag/"+r.Tag) {
 		return Asset{}, "", errors.New("неверный URL релиза")
 	}
 	expected := PackageName(strings.TrimPrefix(r.Tag, "v"), edition, method, goos, arch)
@@ -319,8 +335,8 @@ func chooseAsset(r release, current, edition, method, goos, arch string) (Asset,
 	if matches != 1 || selected.Size < 128 || selected.Size > maxAsset {
 		return Asset{}, "", errors.New("требуемый пакет отсутствует или имеет недопустимый размер")
 	}
-	canonical := "https://github.com/" + repository + "/releases/download/" + r.Tag + "/" + expected
-	if selected.URL != canonical || checkURL(selected.URL) != nil {
+	canonical := "/releases/download/" + r.Tag + "/" + expected
+	if !officialURL(selected.URL, canonical) || checkURL(selected.URL) != nil {
 		return Asset{}, "", errors.New("недоверенный адрес пакета")
 	}
 	if selected.Digest != "" && selected.Digest != "sha256:"+digest {
@@ -370,8 +386,9 @@ func (s *Service) Check(ctx context.Context) (err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.state.CheckedAt = time.Now().UTC()
+	s.state.Changes = ""
 	if e != nil {
-		if !Newer(r.Tag, current) && ParseTagValid(r.Tag) && !r.Draft && !r.Prerelease && r.URL == "https://github.com/"+repository+"/releases/tag/"+r.Tag {
+		if !Newer(r.Tag, current) && ParseTagValid(r.Tag) && !r.Draft && !r.Prerelease && officialURL(r.URL, "/releases/tag/"+r.Tag) {
 			// An up-to-date or ahead-of-release build is normal, not an error.
 			s.asset, s.hash, s.staged = Asset{}, "", ""
 			s.state.Latest, s.state.Asset, s.state.ReleaseURL = strings.TrimPrefix(r.Tag, "v"), "", r.URL
@@ -384,6 +401,7 @@ func (s *Service) Check(ctx context.Context) (err error) {
 	if s.asset.Name != asset.Name || s.hash != hash {
 		s.staged = ""
 	}
+	s.state.Changes = releaseChanges(r.Body)
 	s.asset, s.hash = asset, hash
 	s.state.Latest = strings.TrimPrefix(r.Tag, "v")
 	s.state.Asset, s.state.ReleaseURL, s.state.Total = asset.Name, r.URL, asset.Size
@@ -511,7 +529,16 @@ func fileHash(filename string) (string, error) {
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 func (s *Service) VerifiedPackage() (path, method, digest string, err error) {
+	return s.VerifiedPackageFor("")
+}
+
+// VerifiedPackageFor binds a delayed install to the release the user approved.
+func (s *Service) VerifiedPackageFor(expected string) (path, method, digest string, err error) {
 	s.mu.Lock()
+	if expected != "" && expected != s.state.Latest+"|"+s.state.Asset {
+		s.mu.Unlock()
+		return "", "", "", errors.New("пакет обновления изменился, подтвердите установку заново")
+	}
 	if s.busy {
 		s.mu.Unlock()
 		return "", "", "", errors.New("обновление ещё выполняется")

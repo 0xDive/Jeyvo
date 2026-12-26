@@ -1,3 +1,4 @@
+import vm from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,4 +19,48 @@ test('updates have a local-only settings tab with a genuine install workflow', (
  assert.match(script,/install_safe/);
  assert.match(script,/window\.confirm/);
  assert.doesNotMatch(script,/innerHTML|insertAdjacentHTML|eval\(/);
+});
+
+test('delayed installation pins the release and waits for idle even in a hidden tab', async () => {
+  const elements = new Map(), posts = [], timers = [];
+  function getElementById(id) {
+    if (!elements.has(id)) elements.set(id, {
+      addEventListener(type, cb) { this[type] = cb; },
+      classList: { toggle(){}, add(){} }
+    });
+    return elements.get(id);
+  }
+  const update = {state:'ready', current:'1.2.1', latest:'1.3.0', asset:'jeyvo.exe', changes:'<b>notes</b>'};
+  let safe = false;
+  vm.runInNewContext(read('updates_ui.js'), {
+    document:{getElementById,hidden:true}, window:{confirm:()=>true},
+    setInterval:cb=>timers.push(cb),
+    fetch:async (url, opts)=>{
+      if(opts.method==='POST') posts.push([url,opts.headers['X-Jeyvo-Package']]);
+      return {ok:true,json:async()=>({update:{...update},install_safe:safe})};
+    }
+  });
+  const flush = ()=>new Promise(resolve=>setImmediate(resolve));
+  await flush();
+  assert.equal(getElementById('updateChangesText').textContent,update.changes);
+  const later=getElementById('updateLater');
+  later.click();
+  timers[0]();
+  await flush();
+  assert.equal(posts.length,0);
+  update.latest='1.3.1';
+  timers[0]();
+  await flush();
+  safe=true;
+  timers[0]();
+  await flush();
+  assert.equal(posts.length,0);
+  safe=false;
+  later.click();
+  safe=true;
+  timers[0]();
+  await flush();
+  timers[0]();
+  await flush();
+  assert.deepEqual(posts,[['/api/updates/install','1.3.1|jeyvo.exe']]);
 });

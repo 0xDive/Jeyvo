@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/0xDive/jeyvo/internal/ffmpeg"
 	"github.com/0xDive/jeyvo/internal/mediaverify"
 	"github.com/0xDive/jeyvo/internal/postprocess"
 )
@@ -180,7 +181,13 @@ func writeVODRange(ctx context.Context, source *os.File, start, end int64, input
 		return err
 	}
 	reader := io.NewSectionReader(source, start, end-start)
+	check := ffmpeg.ResourceLimits(ctx).CheckSpace
 	for start < end && err == nil {
+		if check != nil {
+			if err = check(filepath.Dir(input)); err != nil {
+				break
+			}
+		}
 		if err = ctx.Err(); err != nil {
 			break
 		}

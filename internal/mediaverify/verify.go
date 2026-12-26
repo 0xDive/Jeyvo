@@ -22,6 +22,12 @@ import (
 )
 
 type Result struct {
+	DeepVerified bool    `json:"deep_verified,omitempty"`
+	SeekChecks   int     `json:"seek_checks,omitempty"`
+	VideoSeconds float64 `json:"video_seconds,omitempty"`
+	AudioSeconds float64 `json:"audio_seconds,omitempty"`
+	VideoFrames  int64   `json:"video_frames,omitempty"`
+
 	Status          string    `json:"status"` // verified, basic, failed
 	VideoCodec      string    `json:"video_codec,omitempty"`
 	AudioCodec      string    `json:"audio_codec,omitempty"`
@@ -30,6 +36,11 @@ type Result struct {
 	Height          int       `json:"height,omitempty"`
 	CheckedAt       time.Time `json:"checked_at"`
 	Warning         string    `json:"warning,omitempty"`
+}
+
+// FullyDecoded accepts the legacy marker only for pre-migration records.
+func (r Result) FullyDecoded() bool {
+	return r.Status == "verified" && (r.DeepVerified || strings.HasPrefix(r.Warning, "Полная проверка декодирования FFmpeg пройдена"))
 }
 
 func Native(path string) error {
@@ -126,7 +137,7 @@ func Verify(ctx context.Context, path string, expectedDuration float64) (Result,
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, probe, "-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height", "-of", "json", path)
+	cmd := exec.CommandContext(ctx, probe, "-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,duration,nb_frames", "-of", "json", path)
 	hideCommandWindow(cmd)
 	started := mediadiag.Start(ctx, cmd.Path, cmd.Args[1:])
 	var probeStderr mediadiag.Tail
@@ -149,6 +160,8 @@ func Verify(ctx context.Context, path string, expectedDuration float64) (Result,
 	var info struct {
 		Streams []struct {
 			CodecType string `json:"codec_type"`
+			Duration  string `json:"duration"`
+			Frames    string `json:"nb_frames"`
 			CodecName string `json:"codec_name"`
 			Width     int    `json:"width"`
 			Height    int    `json:"height"`
@@ -165,12 +178,15 @@ func Verify(ctx context.Context, path string, expectedDuration float64) (Result,
 		case "video":
 			if result.VideoCodec == "" {
 				result.VideoCodec = stream.CodecName
+				result.VideoSeconds = durationNumber(stream.Duration)
+				result.VideoFrames, _ = strconv.ParseInt(stream.Frames, 10, 64)
 				result.Width = stream.Width
 				result.Height = stream.Height
 			}
 		case "audio":
 			if result.AudioCodec == "" {
 				result.AudioCodec = stream.CodecName
+				result.AudioSeconds = durationNumber(stream.Duration)
 			}
 		}
 	}
@@ -182,6 +198,9 @@ func Verify(ctx context.Context, path string, expectedDuration float64) (Result,
 	}
 	if result.DurationSeconds <= 0 {
 		return result, errors.New("FFprobe не определил длительность видео")
+	}
+	if result.VideoSeconds > 0 && result.AudioSeconds > 0 && math.Abs(result.VideoSeconds-result.AudioSeconds) > DurationTolerance(result.VideoSeconds) {
+		return result, fmt.Errorf("длительность дорожек расходится: видео %.2f с, звук %.2f с", result.VideoSeconds, result.AudioSeconds)
 	}
 	if err := verifyDurationTolerance(result.DurationSeconds, expectedDuration); err != nil {
 		return result, err
@@ -195,11 +214,13 @@ func Verify(ctx context.Context, path string, expectedDuration float64) (Result,
 // Captured HLS EXTINF durations are approximate, but a muxed movie must not
 // invent extra hours of playback due to a non-contiguous timebase. Compare
 // both sides; previously only abnormally short files were rejected.
+func DurationTolerance(seconds float64) float64 { return max(2.5, min(15, seconds*0.001)) }
+
 func verifyDurationTolerance(actual, expected float64) error {
 	if expected <= 0 || actual <= 0 {
 		return nil
 	}
-	tolerance := math.Max(30, expected*0.15)
+	tolerance := DurationTolerance(expected)
 	if actual+tolerance < expected {
 		return fmt.Errorf("длительность меньше ожидаемой: %.1f из %.1f сек", actual, expected)
 	}

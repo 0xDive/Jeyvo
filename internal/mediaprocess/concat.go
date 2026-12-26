@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -153,7 +154,17 @@ func MergePartsWithFFmpeg(ctx context.Context, sources []string, target, encoder
 	// Each input gets its own demuxer and decoder. In particular, part03's
 	// High profile must not inherit part01's Main-profile avcC extradata.
 	options := ffmpeg.EncodingOptions(ctx)
+	// Avoid starting a full decoder thread pool for every input in a
+	// multi-gap capture. The concat filter reads these parts in sequence.
+	limit := ffmpeg.ResourceLimits(ctx).Threads
+	if limit > 0 {
+		args = append(args, "-filter_complex_threads", strconv.Itoa(limit))
+	}
+	decodeThreads := concatDecoderThreads(len(sourcesAbs), runtime.GOMAXPROCS(0), limit)
 	for _, source := range sourcesAbs {
+		if decodeThreads > 0 {
+			args = append(args, "-threads:v", strconv.Itoa(decodeThreads))
+		}
 		// Hardware decode is an opt-in. Do not request CUDA surfaces: the
 		// concat/setpts graph expects software-visible frames. FFmpeg may
 		// transfer decoded frames to RAM before filtering/encoding.
@@ -199,6 +210,9 @@ func MergePartsWithFFmpeg(ctx context.Context, sources []string, target, encoder
 	cmd.WaitDelay = 5 * time.Second
 	output, err := ffmpeg.Run(ctx, cmd)
 	if err != nil {
+		if errors.Is(err, ffmpeg.ErrDiskReserve) || errors.Is(err, ffmpeg.ErrTimelineExceeded) || strings.Contains(strings.ToLower(output), "no space left") {
+			return 0, err
+		}
 		message := strings.TrimSpace(output)
 		if len(message) > 1800 {
 			message = message[len(message)-1800:]
@@ -273,4 +287,17 @@ func concatFilterGraph(dimensions [][2]int, width, height int, hasAudio bool) st
 		fmt.Fprintf(&graph, "%sconcat=n=%d:v=1:a=0[v]", labels.String(), len(dimensions))
 	}
 	return graph.String()
+}
+
+// Concat normally consumes one video input at a time. Dividing the CPU count
+// by the number of files starves the active decoder on a long sequence. Bound
+// idle decoder pools separately and keep the tighter live recording limit.
+func concatDecoderThreads(inputs, cpus, liveLimit int) int {
+	if inputs <= 1 {
+		return liveLimit
+	}
+	if liveLimit > 0 {
+		return max(1, min(liveLimit, 2*liveLimit/inputs))
+	}
+	return max(1, min(4, cpus, 32/inputs))
 }

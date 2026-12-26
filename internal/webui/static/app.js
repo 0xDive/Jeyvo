@@ -113,12 +113,12 @@ function age(s) {
 function recordDurationDrift(rec) {
   const captured = Number(rec?.duration_seconds) || 0;
   const inFile = Number(rec?.verification?.duration_seconds) || 0;
-  return !!(captured && inFile && Math.abs(captured - inFile) > Math.max(30, captured * 0.15));
+  return !!(captured && inFile && Math.abs(captured - inFile) > Math.max(2.5, Math.min(15, captured * 0.001)));
 }
 function recordHasRecoveredOutput(rec) {
   // source_files alone does not prove recovery: capturers also retain raw TS.
   const path = String(rec?.files?.[0]?.path || '');
-  return /(?: - repaired|_repaired| - macOS H264| - quicktime-remux)\.(mp4|mov)$/i.test(path) ||
+  return /(?: - repaired|_repaired| - macOS H264| - quicktime-remux| - VOD [0-9]+)\.(mp4|mov)$/i.test(path) ||
     /^(?:Повторная сборка MP4 завершена|Частичное спасение MP4)/i.test(String(rec?.reason || ''));
 }
 function recordRecoveryState(rec) {
@@ -605,6 +605,7 @@ function fillSettings(s) {
   $('outputContainer').value = s.output_container || 'mp4';
   $('keepSourceTS').checked = !!s.keep_source_ts;
   $('joinEncode').checked = !s.disable_join_encode;
+  $('autoFillVOD').checked=!!s.auto_fill_vod;
   $('twitchSkipAds').checked = !!s.twitch_skip_ads;
   $('videoMode').value = s.video_mode || 'copy';
   $('verifyMode').value = s.verify_mode || 'fast';
@@ -750,7 +751,7 @@ async function saveSettings(event) {
       remote_access_origin: $('remoteAccessOrigin').value.trim(),
       remote_tailscale_ip: $('remoteTailscaleIP').value.trim(),
       recordings_dir: $('recordingsDir').value.trim(), output_container: $('outputContainer').value,
-      keep_source_ts: $('keepSourceTS').checked, twitch_skip_ads: $('twitchSkipAds').checked, video_mode: $('videoMode').value,
+      auto_fill_vod:$('autoFillVOD').checked, keep_source_ts: $('keepSourceTS').checked, twitch_skip_ads: $('twitchSkipAds').checked, video_mode: $('videoMode').value,
       disable_join_encode: !$('joinEncode').checked,
       gpu_backend: $('gpuBackend').value, encode_profile: $('encodeProfile').value, hardware_decode: $('hardwareDecode').checked, verify_mode:$('verifyMode').value, poll_interval: Number($('pollInterval').value),
       max_concurrent_captures: Number($('maxConcurrentCaptures').value), end_grace: Number($('endGrace').value), stall_timeout: Number($('stallTimeout').value),
@@ -950,7 +951,7 @@ $('settingsForm').addEventListener('input', markServerSettingsDirty);
 $('settingsForm').addEventListener('change', markServerSettingsDirty);
 const trackedServerSettings = new Set([
   'remoteAccessMode','remoteAccessPort','remoteAccessOrigin','remoteTailscaleIP',
-  'recordingsDir','outputContainer','keepSourceTS','joinEncode','twitchSkipAds','videoMode',
+  'recordingsDir','outputContainer','keepSourceTS','joinEncode','autoFillVOD','twitchSkipAds','videoMode',
   'gpuBackend','encodeProfile','hardwareDecode','verifyMode','pollInterval',
   'maxConcurrentCaptures','endGrace','stallTimeout','maxUncertain','minFreeGB',
   'trashRetention','scratchRetention','telegramChat','telegramToken','notifyStart',
@@ -1588,7 +1589,7 @@ async function refreshRecoveryGPU(recordID,singleMP4){
       }
     }
     const available=[caps.nvenc_h264?'NVIDIA NVENC':'',caps.videotoolbox_h264?'Apple VideoToolbox':''].filter(Boolean);
-    info.textContent=available.length?'GPU H.264: '+available.join(', ')+'. При восстановлении кодирование выполнит GPU, а анализ меток и декодирование могут использовать CPU. Драйвер проверяется во время обработки.':'GPU H.264 не обнаружен в FFmpeg. Без перекодирования можно использовать copy; CPU-кодирование только по явному выбору.';
+    info.textContent=available.length?'GPU H.264: '+available.join(', ')+'. При ошибке GPU автоматическое восстановление может перейти на CPU. Драйвер проверяется во время обработки.':'GPU H.264 не обнаружен в FFmpeg. Без перекодирования можно использовать copy; при автоматическом восстановлении возможно кодирование на CPU.';
     // Auto keeps the verified stream-copy attempt ahead of GPU re-encoding.
   }catch(err){if(focusedRecordId===recordID)info.textContent='GPU недоступен: '+err.message;}
 }
@@ -1616,12 +1617,15 @@ async function openRecordDetail(id, onMissing){
   poster.src='/api/recordings/'+encodeURIComponent(r.id)+'/poster?size=cover';
   const mediaLength=Number(r.verification?.duration_seconds)||0;
   const captureLength=Number(r.duration_seconds)||0;
-  const timelineWrong=mediaLength>0 && captureLength>0 &&
-    (mediaLength>captureLength+Math.max(30,captureLength*0.15) || mediaLength+Math.max(30,captureLength*0.15)<captureLength);
+  const timelineWrong=recordDurationDrift(r);
   const verificationText = r.verification?.status === 'failed' ? 'Ошибка проверки' :
-    r.verification?.status === 'verified' ? (/полная проверка|полное декодирование/i.test(r.verification?.warning||'') ? 'Декодирование пройдено' : 'Проверено') :
+    r.verification?.status === 'verified' ? (r.verification.deep_verified || /^(?:Полная проверка декодирования FFmpeg пройдена|Полное декодирование FFmpeg и профиль)/i.test(r.verification?.warning||'') ? 'Декодирование пройдено' : 'Проверено') :
     r.verification?.status === 'basic' ? 'Только контейнер' : 'Не проводилась';
   const details=[['Состояние',recordStates[r.status]||r.status],['Восстановление',recordState === 'recovered' ? 'Готово' : recordState === 'partial' ? 'Частичное' : recordState === 'failed' ? 'Ошибка проверки' : recordState === 'timeline_mismatch' ? 'Неясная временная шкала' : 'Не требовалось'],['Время захвата',duration(r.duration_seconds)],['Длительность MP4',mediaLength>0?duration(mediaLength):'—'],['Размер',bytes(r.bytes)],['Части',String((r.source_files?.length||0) || (r.files?.length||0))],['Исходный контейнер',(()=>{const fs=[...(r.source_files||[]),...(r.files||[])];if(!fs.length)return 'Не определён';const kinds=new Set(fs.map(f=>/\.ts(?:\.part)?$/i.test(f.path||'')?'MPEG-TS':/\.(mp4|m4s|mov)$/i.test(f.path||'')?'fMP4/MP4':'Другой'));return [...kinds].join(', ');})()],['Кодек',r.verification?.video_codec||'Не определён'],['Разрешение',r.verification?.width?`${r.verification.width} × ${r.verification.height}`:'—'],['Звук',r.verification?.audio_codec||'Не определён'],['Проверка',verificationText]];
+  const mediaCheck=r.verification||{};
+  if(mediaCheck.video_seconds && mediaCheck.audio_seconds) details.push(['Видео / звук',duration(mediaCheck.video_seconds)+' / '+duration(mediaCheck.audio_seconds)],['Разница длительности',Math.abs(mediaCheck.video_seconds-mediaCheck.audio_seconds).toFixed(2)+' с']);
+  if(mediaCheck.video_frames) details.push(['Кадры',Number(mediaCheck.video_frames).toLocaleString('ru-RU')]);
+  if(mediaCheck.seek_checks) details.push(['Перемотки',String(mediaCheck.seek_checks)]);
   const resolution = r.verification?.width && r.verification?.height ? r.verification.width + ' × ' + r.verification.height : '';
   $('recordMediaInfo').textContent = [recordStates[r.status] || r.status, duration(mediaLength || captureLength), resolution, bytes(r.bytes)].filter(Boolean).join('  ·  ');
   $('recordRevealFolder').hidden = !(r.files?.length || r.source_files?.length);
@@ -1656,8 +1660,12 @@ async function openRecordDetail(id, onMissing){
   $('recordRepairPrimary').hidden = !recoverable || repairedAny;
   $('recordRepairPrimary').textContent = rebuildFromParts ? `Пересобрать из ${partsCount} частей` : 'Исправить MP4';
   $('recordRecoveryRow').hidden = !recoverable || repairedAny;
-  const showRecoveryPanel = recoverable && (requiresRepair || repairedPartial || rebuildFromParts || (r.remux_errors||[]).length>0 || ['incomplete','interrupted'].includes(r.status));
-  $('recordRepairPrimary').hidden = !showRecoveryPanel || repairedAny;
+  const canFill = recoverable && r.platform?.toLowerCase()==='twitch' && !r.import_vod_id && r.missing_segments>0 && [...(r.files||[]),...(r.source_files||[])].some(p=>/\.ts$/i.test(p.path||''));
+  $('recordVodUrl').value='';
+  $('recordVodFill').hidden=!canFill;
+  const showRecoveryPanel = recoverable && (canFill || requiresRepair || repairedPartial || rebuildFromParts || (r.remux_errors||[]).length>0 || ['incomplete','interrupted'].includes(r.status));
+  $('recordRepairPrimary').hidden = !showRecoveryPanel || (repairedAny && !canFill);
+  if(canFill) $('recordRepairPrimary').textContent='Восстановить из VOD';
   $('recordRecoveryFold').hidden=!showRecoveryPanel;
   $('recordRecoveryFold').dataset.title = repairedHealthy ? 'Восстановлено' : repairedPartial ? 'Восстановлено частично' : requiresRepair ? 'Проблема с видео' : 'Дополнительная обработка';
   $('recordRecoveryFold').classList.toggle('sw24-recovery-complete', repairedAny);
@@ -1669,7 +1677,7 @@ async function openRecordDetail(id, onMissing){
     (repairedHealthy ? 'Эта запись уже восстановлена и проверена. Исходный файл сохранён. Повторное исправление не требуется.' :
       repairedPartial ? 'Сохранившаяся часть видео восстановлена и проверена, но длительность меньше времени захвата. Это не означает повреждение текущего MP4. Оригинал сохранён; повторное кодирование не вернёт потерянные кадры.' :
       r.recovery_partial ? 'Сохранены доступные кадры, но часть записи утрачена. Оригинал находится в разделе «Файлы». Перекодирование не восстановит отсутствующие кадры.' :
-      'Сначала проверь архив исходных частей. Если их нет, попробуй H.264 на GPU (NVENC/VideoToolbox) или быструю сборку copy без перекодирования. CPU H.264 доступен только при явном выборе. Потерянные кадры восстановить нельзя.') :
+      'Сначала проверь архив исходных частей. Если их нет, попробуй H.264 на GPU (NVENC/VideoToolbox) или быструю сборку copy без перекодирования. В автоматическом режиме после ошибки GPU возможен переход на CPU. Потерянные кадры восстановить нельзя.') :
     partsCount===1 ? 'Jeyvo соберёт MP4 из сохранённого TS. В режиме «Автоматически» сначала попробует копирование без потерь, при повреждении пакетов — GPU, затем CPU. Пропущенные сегменты вернуть нельзя. Исходник сохранится.' :
     `Jeyvo повторно соберёт ${partsCount} исходных частей в отдельный MP4. Начни с «Без перекодирования» — исходники останутся на месте. Для результата потребуется примерно столько же свободного места, сколько занимают части (${bytes(r.files?.reduce((sum, part) => sum + Number(part.bytes || 0), 0))}), плюс резерв.`;
   for (const option of $('recordRecoveryEncoder').options) {
@@ -1864,6 +1872,12 @@ async function recordTask(path,data,msg){
  try{await api('/api/recordings/'+encodeURIComponent(id)+path,'POST',data);toast(msg);$('recordDetailDialog').close();switchView('processing');loadJobs()}
  catch(e){toast(e.message,true)}
 }
+$('recordFillStart').addEventListener('click',async()=>{
+ const button=$('recordFillStart');
+ button.disabled=true;
+ try{await recordTask('/recover',{encoder:'auto',vod:$('recordVodUrl').value.trim()||'auto'},'Восстановление из VOD поставлено в очередь')}
+ finally{button.disabled=false}
+});
 $('recordVerifyFast').addEventListener('click',()=>recordTask('/verify',{mode:'fast'},'Проверка поставлена в очередь'));
 $('recordVerifyFull').addEventListener('click',()=>recordTask('/verify',{mode:'full'},'Полная проверка поставлена в очередь'));
 window.JeyvoOpenRecordDetail = async (id, expandRecovery=false) => {
@@ -1878,7 +1892,7 @@ $('recordRepairPrimary').addEventListener('click',()=>{
   window.JeyvoRecordingPages?.selectRecordTab?.('recordRecoveryFold');
   $('recordRecoveryFold').open=true;
   $('recordRecoveryFold').scrollIntoView({behavior:'smooth',block:'nearest'});
-  $('recordRecoveryEncoder').focus({preventScroll:true});
+  ($('recordVodFill').hidden?$('recordRecoveryEncoder'):$('recordVodUrl')).focus({preventScroll:true});
 });
 function refreshRecoveryCodecControls(){
   const copyOnly=$('recordRecoveryEncoder').value==='copy';

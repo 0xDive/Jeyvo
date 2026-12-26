@@ -92,7 +92,7 @@ func (a *API) routeUpdates(w http.ResponseWriter, r *http.Request) bool {
 			httpapi.WriteError(w, 409, "Идёт запись или обработка видео. Завершите активные задачи перед установкой обновления")
 			return true
 		}
-		file, method, checksum, err := a.updates.VerifiedPackage()
+		file, method, checksum, err := a.updates.VerifiedPackageFor(r.Header.Get("X-Jeyvo-Package"))
 		if err != nil {
 			httpapi.WriteError(w, 409, err.Error())
 			return true
@@ -101,6 +101,10 @@ func (a *API) routeUpdates(w http.ResponseWriter, r *http.Request) bool {
 		// update. Portable ZIP files are downloaded for manual replacement.
 		if method == "manual" {
 			httpapi.WriteError(w, 409, "Portable ZIP: обновление требует ручной установки (данные остаются в прежней папке)")
+			return true
+		}
+		if !a.canInstallUpdate() {
+			httpapi.WriteError(w, 409, "Пока проверялся пакет, началась запись или обработка")
 			return true
 		}
 		stopAfterResponse, err := updater.Launch(file, method, checksum)

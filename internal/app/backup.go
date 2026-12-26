@@ -56,7 +56,7 @@ func validatedBackupState(d *DiskState) error {
 	if s.RecordingsDir == "" || !portableAbsoluteBackupPath(s.RecordingsDir) || len(s.RecordingsDir) > 4096 || strings.ContainsAny(s.RecordingsDir, "\x00\r\n") ||
 		(s.OutputContainer != "mp4" && s.OutputContainer != "mov" && s.OutputContainer != "ts") ||
 		(s.VideoMode != "copy" && s.VideoMode != "h264" && s.VideoMode != "hevc") ||
-		(s.VerifyMode != "fast" && s.VerifyMode != "full") ||
+		(s.VerifyMode != "fast" && s.VerifyMode != "full" && s.VerifyMode != "smart") ||
 		(s.GPUBackend != "auto" && s.GPUBackend != "nvenc" && s.GPUBackend != "videotoolbox") ||
 		!validEncodeProfile(s.EncodeProfile) ||
 		(s.VideoMode != "copy" && s.OutputContainer == "ts") ||

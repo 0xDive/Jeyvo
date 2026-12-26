@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	ff "github.com/0xDive/jeyvo/internal/ffmpeg"
+	"github.com/0xDive/jeyvo/internal/mediaprocess"
 	"github.com/0xDive/jeyvo/internal/mediaverify"
 	"github.com/0xDive/jeyvo/internal/postprocess"
 )
@@ -42,7 +44,7 @@ func archivedRepairParts(rec Record, original, root string) ([]string, error) {
 		}
 		return paths, nil
 	}
-	if len(rec.SourceFiles) >= 2 {
+	if len(rec.SourceFiles) >= 2 || (len(rec.SourceFiles) == 1 && strings.EqualFold(filepath.Ext(rec.SourceFiles[0].Path), ".ts")) {
 		paths := make([]string, 0, len(rec.SourceFiles))
 		allTS, allMP4 := true, true
 		for _, source := range rec.SourceFiles {
@@ -142,17 +144,15 @@ func (m *Manager) repairFinishedMP4(ctx context.Context, rec Record, original, r
 			requested = "copy"
 		}
 		size, result, partial, err = remuxSingleMP4(ctx, original, dest, requested, rec.DurationSeconds)
-		if err != nil && encoder == "auto" && ctx.Err() == nil {
+		if encoder == "auto" && errors.Is(err, errJoinNeedsEncoding) && ctx.Err() == nil {
 			copyErr := err
-			gpu, detectErr := automaticRepairGPU(ctx)
-			if detectErr != nil {
-				err = fmt.Errorf("без перекодирования: %v; %w", copyErr, detectErr)
-			} else {
-				reportAutomaticRepairChoice(ctx, gpu)
-				size, result, partial, err = remuxSingleMP4(ctx, original, dest, gpu, rec.DurationSeconds)
-				if err != nil {
-					err = fmt.Errorf("без перекодирования: %v; GPU %s: %w", copyErr, gpu, err)
-				}
+			size, err = tryJoinEncoders(ctx, repairSettings(ctx), probeVideoCapabilities(ctx), repairDecision(ctx), func(runCtx context.Context, mode string) (int64, error) {
+				n, vr, part, e := remuxSingleMP4(runCtx, original, dest, mode, rec.DurationSeconds)
+				result, partial = vr, part
+				return n, e
+			})
+			if err != nil {
+				err = errors.Join(copyErr, err)
 			}
 		}
 	}
@@ -181,6 +181,7 @@ func (m *Manager) repairFinishedMP4(ctx context.Context, rec Record, original, r
 	rec.SourceFiles = sources
 	rec.Files = []Part{{Path: dest, Bytes: size, Duration: result.DurationSeconds}}
 	rec.Bytes = size
+	result.DeepVerified = true
 	rec.Verification = result
 	rec.RecoveryPartial = partial
 	if encoder == "mac_h264" {
@@ -322,8 +323,8 @@ func remuxSingleMP4(ctx context.Context, original, dest, encoder string, expecte
 	defer cancel()
 	args := []string{"-hide_banner", "-nostdin", "-loglevel", "warning", "-progress", "pipe:1", "-nostats",
 		"-fflags", "+genpts+discardcorrupt", "-err_detect", "ignore_err"}
-	if encoder == "mac_h264" || encoder == "mac_copy" {
-		// In compatibility mode, fail on damaged inputs rather than encoding
+	if encoder == "copy" || encoder == "mac_h264" || encoder == "mac_copy" {
+		// In lossless or compatibility mode, fail on damaged inputs rather than encoding
 		// concealed green reference frames into a seemingly valid new movie.
 		args = []string{"-hide_banner", "-nostdin", "-loglevel", "warning", "-progress", "pipe:1", "-nostats", "-fflags", "+genpts", "-err_detect", "explode", "-xerror"}
 	}
@@ -368,6 +369,18 @@ func remuxSingleMP4(ctx context.Context, original, dest, encoder string, expecte
 	cmd.WaitDelay = 5 * time.Second
 	ffmpegOutput, err := runFFmpeg(ctx, cmd)
 	if err != nil {
+		if ctx.Err() != nil {
+			return 0, empty, false, ctx.Err()
+		}
+		if errors.Is(err, ff.ErrDiskReserve) || strings.Contains(strings.ToLower(ffmpegOutput), "no space left") {
+			return 0, empty, false, err
+		}
+		if encoder == "copy" && (fatalCopyMuxWarning(ffmpegOutput) != "" || strings.Contains(ffmpegOutput, "Invalid data found")) {
+			err = errors.Join(err, errJoinNeedsEncoding)
+		}
+		if encoder == "h264_nvenc" || encoder == "h264_videotoolbox" {
+			err = errors.Join(err, mediaprocess.ErrJoinEncoder)
+		}
 		excerpt := strings.Join(strings.Fields(ffmpegOutput), " ")
 		if len(excerpt) > 600 {
 			excerpt = excerpt[len(excerpt)-600:]
@@ -381,6 +394,11 @@ func remuxSingleMP4(ctx context.Context, original, dest, encoder string, expecte
 		after, statErr := os.Stat(original)
 		if statErr != nil || !os.SameFile(originalStat, after) || after.Size() != originalStat.Size() || !after.ModTime().Equal(originalStat.ModTime()) {
 			return 0, empty, false, errors.New("исходный MP4 изменился во время обработки; результат не опубликован")
+		}
+	}
+	if encoder == "copy" {
+		if reason := fatalCopyMuxWarning(ffmpegOutput); reason != "" {
+			return 0, empty, false, fmt.Errorf("%w: %s", errJoinNeedsEncoding, reason)
 		}
 	}
 	stat, err := os.Stat(tempPath)
@@ -415,13 +433,13 @@ func remuxSingleMP4(ctx context.Context, original, dest, encoder string, expecte
 		}
 	}
 	if expected > 0 {
-		tolerance := math.Max(30, expected*0.15)
+		tolerance := mediaverify.DurationTolerance(expected)
 		if result.DurationSeconds > expected+tolerance {
-			return 0, empty, false, fmt.Errorf("пересборка не исправила длительность: получено %s вместо захваченных %s; оригинал сохранён", formatRepairTime(result.DurationSeconds), formatRepairTime(expected))
+			return 0, empty, false, fmt.Errorf("%w: пересборка не исправила длительность: получено %s вместо захваченных %s; оригинал сохранён", errJoinNeedsEncoding, formatRepairTime(result.DurationSeconds), formatRepairTime(expected))
 		}
 		if result.DurationSeconds+tolerance < expected {
 			if encoder == "copy" || encoder == "mac_copy" {
-				return 0, empty, false, fmt.Errorf("без перекодирования удалось получить лишь %s из %s. Для восстановления временной шкалы выберите H.264 NVENC / VideoToolbox при наличии GPU или явно CPU H.264; оригинал сохранён", formatRepairTime(result.DurationSeconds), formatRepairTime(expected))
+				return 0, empty, false, fmt.Errorf("%w: без перекодирования удалось получить лишь %s из %s. Для восстановления временной шкалы выберите H.264 NVENC / VideoToolbox при наличии GPU или явно CPU H.264; оригинал сохранён", errJoinNeedsEncoding, formatRepairTime(result.DurationSeconds), formatRepairTime(expected))
 			}
 			partial = true
 		}

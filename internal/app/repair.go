@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/0xDive/jeyvo/internal/mediadiag"
 	"github.com/0xDive/jeyvo/internal/mediaprocess"
 	"github.com/0xDive/jeyvo/internal/mediaverify"
 	"github.com/0xDive/jeyvo/internal/postprocess"
@@ -35,44 +34,14 @@ func recoverSavedTS(ctx context.Context, paths []string, target, container, enco
 		if err != nil {
 			return 0, false, err
 		}
-		return verifyEncodedTS(ctx, paths, target, size)
+		return verifyEncodedMovie(ctx, paths, target, size)
 	}
 	if encoder == "auto" {
 		size, _, copyErr := recoverSavedTS(ctx, paths, target, container, "copy")
 		if copyErr == nil {
 			return size, false, nil
 		}
-		if ctx.Err() != nil {
-			return 0, false, ctx.Err()
-		}
-		if singleTS {
-			if !errors.Is(copyErr, errJoinNeedsEncoding) {
-				return 0, false, copyErr
-			}
-			opts := encodingOptions(ctx)
-			settings := Settings{EncodeProfile: opts.Profile, HardwareDecode: opts.HardwareDecode}
-			size, err = encodeJoinedMP4(ctx, paths, target, settings, nil, func(stage string) {
-				mediadiag.Emit(ctx, mediadiag.Event{Tool: "ffmpeg", Stage: "decision", Message: stage})
-			})
-			if err != nil {
-				return 0, false, errors.Join(copyErr, err)
-			}
-			return verifyEncodedTS(ctx, paths, target, size)
-		}
-		gpu, err := automaticRepairGPU(ctx)
-		if err != nil {
-			return 0, false, fmt.Errorf("быстрая сборка: %v; %w", copyErr, err)
-		}
-		reportAutomaticRepairChoice(ctx, gpu)
-		size, err = mediaprocess.MergePartsWithFFmpeg(ctx, paths, target, gpu)
-		if err != nil {
-			return 0, false, fmt.Errorf("быстрая сборка: %v; GPU %s: %w", copyErr, gpu, err)
-		}
-		if err = mediaverify.VerifyRepairedMovie(ctx, target, paths); err != nil {
-			_, _, _ = quarantineUnverifiedOnce(target, paths)
-			return 0, false, fmt.Errorf("GPU результат не прошёл проверку: %w", err)
-		}
-		return size, true, nil
+		return retryEncoding(ctx, paths, target, copyErr)
 	}
 
 	// Cross-platform safe copy: use the standard FFmpeg MP4 muxer for a
@@ -87,10 +56,6 @@ func recoverSavedTS(ctx context.Context, paths []string, target, container, enco
 		if err := mediaverify.VerifyRepairedMovie(ctx, target, paths); err != nil {
 			_, _, _ = quarantineUnverifiedOnce(target, paths)
 			return 0, false, fmt.Errorf("результат copy не прошёл декодирование/контроль длительности: %w", err)
-		}
-		if err := mediaverify.VerifyAppleCodecEnvelope(ctx, target); err != nil {
-			_, _, _ = quarantineUnverifiedOnce(target, paths)
-			return 0, false, fmt.Errorf("MP4 не соответствует совместимому профилю QuickTime: %w", err)
 		}
 		return size, false, nil
 	}
@@ -162,10 +127,10 @@ func recoverSavedTS(ctx context.Context, paths []string, target, container, enco
 	if err != nil {
 		return 0, false, fmt.Errorf("без перекодирования: %v; перекодирование %s: %w", losslessErr, encoder, err)
 	}
-	return verifyEncodedTS(ctx, paths, target, size)
+	return verifyEncodedMovie(ctx, paths, target, size)
 }
 
-func verifyEncodedTS(ctx context.Context, paths []string, target string, size int64) (int64, bool, error) {
+func verifyEncodedMovie(ctx context.Context, paths []string, target string, size int64) (int64, bool, error) {
 	if verifyErr := mediaverify.VerifyRepairedMovie(ctx, target, paths); verifyErr != nil {
 		if _, _, moveErr := quarantineUnverifiedOnce(target, paths); moveErr != nil {
 			return 0, false, fmt.Errorf("перекодированный MP4 не прошёл проверку: %v; не удалось изолировать: %w", verifyErr, moveErr)

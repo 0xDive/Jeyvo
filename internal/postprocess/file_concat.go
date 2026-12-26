@@ -5,6 +5,9 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
+
+	"github.com/0xDive/jeyvo/internal/ffmpeg"
 )
 
 // Concatenate joins already encoded parts without transcoding. The resulting
@@ -45,6 +48,7 @@ func Concatenate(ctx context.Context, paths []string, target string) (int64, err
 
 	buf := make([]byte, 1<<20)
 	var size int64
+	dst := &cancelableWriter{ctx: ctx, writer: f, dir: filepath.Dir(target), check: ffmpeg.ResourceLimits(ctx).CheckSpace}
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return 0, err
@@ -53,7 +57,7 @@ func Concatenate(ctx context.Context, paths []string, target string) (int64, err
 		if openErr != nil {
 			return 0, openErr
 		}
-		n, copyErr := io.CopyBuffer(cancelableWriter{ctx: ctx, writer: f}, input, buf)
+		n, copyErr := io.CopyBuffer(dst, input, buf)
 		closeErr := input.Close()
 		size += n
 		if copyErr != nil {
@@ -85,13 +89,23 @@ func Concatenate(ctx context.Context, paths []string, target string) (int64, err
 }
 
 type cancelableWriter struct {
-	ctx    context.Context
-	writer io.Writer
+	ctx        context.Context
+	writer     io.Writer
+	dir        string
+	check      func(string) error
+	untilCheck int
 }
 
-func (w cancelableWriter) Write(p []byte) (int, error) {
+func (w *cancelableWriter) Write(p []byte) (int, error) {
 	if err := w.ctx.Err(); err != nil {
 		return 0, err
 	}
+	if w.check != nil && w.untilCheck <= 0 {
+		if err := w.check(w.dir); err != nil {
+			return 0, err
+		}
+		w.untilCheck = 8 << 20
+	}
+	w.untilCheck -= len(p)
 	return w.writer.Write(p)
 }

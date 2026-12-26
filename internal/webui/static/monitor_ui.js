@@ -40,6 +40,11 @@
       setText('monRate',bytes(systemStats.recording_bps)+'/с');
       setText('monCPU',systemStats.cpu_sampled ? (Number(systemStats.cpu_percent)||0).toFixed(1)+'%' : 'Измерение…');
       setText('monDisk',systemStats.disk_available?bytes(systemStats.disk_free_bytes):'Нет данных');
+      const available = systemStats.disk_free_bytes - (systemStats.disk_reserve_bytes || 0);
+      const remaining = available <= 0 ? 'Достигнут резерв диска'
+        : systemStats.recording_bps > 0 ? 'До резерва ≈ ' + ageLabel(available / systemStats.recording_bps)
+        : 'Резерв ' + bytes(systemStats.disk_reserve_bytes || 0);
+      setText('monDiskEstimate', systemStats.disk_available ? remaining : '');
     }
   }
   function renderSnapshot() {

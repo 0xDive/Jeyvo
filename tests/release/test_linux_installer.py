@@ -21,7 +21,9 @@ class LinuxInstallerTests(unittest.TestCase):
         self.sysbin = self.root / 'bin'
         self.sysbin.mkdir()
         systemctl = self.sysbin / 'systemctl'
-        systemctl.write_text('''#!/bin/bash
+        # Match the LF-only scripts and checksums shipped in the Linux ZIP
+        # even when this test runs under Git Bash on Windows.
+        systemctl.write_bytes(b'''#!/bin/bash
 printf '%s\\n' "$*" >> "$HOME/commands.log"
 if [[ "$*" == *"restart jeyvo.service"* && -f "$HOME/fail-next-restart" ]]; then
   rm -f "$HOME/fail-next-restart"; exit 1
@@ -50,7 +52,7 @@ exit 0
             elif path.exists():
                 path.unlink()
         hashes = [f'{hashlib.sha256((self.release/name).read_bytes()).hexdigest()}  {name}' for name in paths]
-        (self.release / 'SHA256SUMS').write_text('\n'.join(hashes)+'\n')
+        (self.release / 'SHA256SUMS').write_bytes(('\n'.join(hashes)+'\n').encode('ascii'))
 
     def run_script(self, name, success=True):
         result = subprocess.run(['bash',str(self.release/name)], env=self.env, text=True, capture_output=True)

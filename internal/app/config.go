@@ -41,9 +41,10 @@ type Settings struct {
 	OutputContainer       string            `json:"output_container"` // mp4 (default), mov, ts
 	KeepSourceTS          bool              `json:"keep_source_ts"`
 	DisableJoinEncode     bool              `json:"disable_join_encode,omitempty"`
+	AutoFillVOD           bool              `json:"auto_fill_vod"`
 	TwitchSkipAds         bool              `json:"twitch_skip_ads"` // skip flagged Twitch preroll/midroll segments
 	VideoMode             string            `json:"video_mode"`
-	VerifyMode            string            `json:"verify_mode"`     // fast (default), full
+	VerifyMode            string            `json:"verify_mode"`     // smart (default), fast, full
 	GPUBackend            string            `json:"gpu_backend"`     // auto, nvenc, videotoolbox
 	EncodeProfile         string            `json:"encode_profile"`  // fast, balanced, quality
 	HardwareDecode        bool              `json:"hardware_decode"` // opt-in: decoder acceleration does not imply zero-copy pipeline
@@ -70,6 +71,7 @@ type PublicSettings struct {
 	OutputContainer       string            `json:"output_container"`
 	KeepSourceTS          bool              `json:"keep_source_ts"`
 	DisableJoinEncode     bool              `json:"disable_join_encode,omitempty"`
+	AutoFillVOD           bool              `json:"auto_fill_vod"`
 	TwitchSkipAds         bool              `json:"twitch_skip_ads"`
 	VideoMode             string            `json:"video_mode"`
 	VerifyMode            string            `json:"verify_mode"`
@@ -93,7 +95,7 @@ type PublicSettings struct {
 func publicSettings(s Settings) PublicSettings {
 	return PublicSettings{
 		RemoteAccessMode: remoteMode(s), RemoteAccessOrigin: s.RemoteAccessOrigin, RemoteAccessPort: remotePort(s), RemoteTailscaleIP: s.RemoteTailscaleIP,
-		RecordingsDir: s.RecordingsDir, OutputContainer: s.OutputContainer, KeepSourceTS: s.KeepSourceTS, DisableJoinEncode: s.DisableJoinEncode, TwitchSkipAds: s.TwitchSkipAds, VideoMode: s.VideoMode, VerifyMode: s.VerifyMode, GPUBackend: s.GPUBackend, EncodeProfile: normalizedEncodeProfile(s.EncodeProfile), HardwareDecode: s.HardwareDecode,
+		RecordingsDir: s.RecordingsDir, OutputContainer: s.OutputContainer, KeepSourceTS: s.KeepSourceTS, DisableJoinEncode: s.DisableJoinEncode, AutoFillVOD: s.AutoFillVOD, TwitchSkipAds: s.TwitchSkipAds, VideoMode: s.VideoMode, VerifyMode: s.VerifyMode, GPUBackend: s.GPUBackend, EncodeProfile: normalizedEncodeProfile(s.EncodeProfile), HardwareDecode: s.HardwareDecode,
 		PollInterval: s.PollInterval, MaxConcurrentCaptures: s.MaxConcurrentCaptures, EndGrace: s.EndGrace, StallTimeout: s.StallTimeout,
 		MaxUncertain: s.MaxUncertain, MinFreeGB: s.MinFreeGB, TrashRetentionDays: s.TrashRetentionDays, ScratchRetentionDays: s.ScratchRetentionDays, TelegramChatID: s.TelegramChatID,
 		TelegramTokenSaved: s.TelegramToken != "", TelegramConnected: s.TelegramToken != "" && s.TelegramChatID != "", NotificationRules: s.NotificationRules,
@@ -182,7 +184,7 @@ func defaultSettings(dataDir string) Settings {
 	if err != nil {
 		home = dataDir
 	}
-	return Settings{RemoteAccessMode: "local", RemoteAccessPort: 8766, RecordingsDir: filepath.Join(home, "Jeyvo_Recordings"), OutputContainer: "mp4", TwitchSkipAds: true, VideoMode: "copy", VerifyMode: "fast", GPUBackend: "auto", EncodeProfile: EncodeBalanced, PollInterval: 15, EndGrace: 40, StallTimeout: 60, MaxUncertain: 600, MinFreeGB: 2, NotificationRules: defaultNotificationRules()}
+	return Settings{RemoteAccessMode: "local", RemoteAccessPort: 8766, RecordingsDir: filepath.Join(home, "Jeyvo_Recordings"), OutputContainer: "mp4", TwitchSkipAds: true, VideoMode: "copy", VerifyMode: "smart", GPUBackend: "auto", EncodeProfile: EncodeBalanced, PollInterval: 15, EndGrace: 40, StallTimeout: 60, MaxUncertain: 600, MinFreeGB: 2, NotificationRules: defaultNotificationRules()}
 }
 
 func newStore(dataDir string) (*Store, error) {
@@ -679,6 +681,8 @@ func (s *Store) patchSettings(patch map[string]json.RawMessage) (PublicSettings,
 				e = json.Unmarshal(v, &next.DisableJoinEncode)
 			case "keep_source_ts":
 				e = json.Unmarshal(v, &next.KeepSourceTS)
+			case "auto_fill_vod":
+				e = json.Unmarshal(v, &next.AutoFillVOD)
 			case "twitch_skip_ads":
 				e = json.Unmarshal(v, &next.TwitchSkipAds)
 			case "video_mode":
@@ -737,7 +741,7 @@ func (s *Store) patchSettings(patch map[string]json.RawMessage) (PublicSettings,
 		if next.OutputContainer != "mp4" && next.OutputContainer != "mov" && next.OutputContainer != "ts" {
 			return errors.New("формат после записи должен быть mp4, mov или ts")
 		}
-		if next.VerifyMode != "fast" && next.VerifyMode != "full" {
+		if next.VerifyMode != "fast" && next.VerifyMode != "full" && next.VerifyMode != "smart" {
 			return errors.New("проверка видео: fast или full")
 		}
 		if next.VideoMode != "copy" && next.VideoMode != "h264" && next.VideoMode != "hevc" {
