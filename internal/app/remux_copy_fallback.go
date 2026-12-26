@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/0xDive/jeyvo/internal/ffmpeg"
+	"github.com/0xDive/jeyvo/internal/media"
 	"github.com/0xDive/jeyvo/internal/mediaverify"
 	"github.com/0xDive/jeyvo/internal/postprocess"
 )
@@ -29,7 +31,7 @@ func remuxWithFFmpegCopy(ctx context.Context, sources []string, target, containe
 	} else if !os.IsNotExist(err) {
 		return 0, err
 	}
-	ffmpeg, err := locateFFmpeg()
+	binary, err := locateFFmpeg()
 	if err != nil {
 		return 0, fmt.Errorf("резервное объединение требует установленного FFmpeg: %w", err)
 	}
@@ -38,7 +40,8 @@ func remuxWithFFmpegCopy(ctx context.Context, sources []string, target, containe
 	if sink, ok := progressReporter(ctx); ok {
 		sink.Report(Progress{Variant: "Проверка копирования", Stage: "Сравнение кодеков и SPS/PPS", UpdatedAt: time.Now().UTC()})
 	}
-	if err := mediaverify.CheckCopyCompatibility(ctx, ffmpeg, sources); err != nil {
+	var gaps media.TSGapScan
+	if err := mediaverify.CheckCopyWithGaps(ctx, binary, sources, &gaps); err != nil {
 		if len(sources) > 1 && errors.Is(err, mediaverify.ErrStreamMismatch) {
 			return 0, fmt.Errorf("%w: %w", errJoinNeedsEncoding, err)
 		}
@@ -69,6 +72,16 @@ func remuxWithFFmpegCopy(ctx context.Context, sources []string, target, containe
 			return 0, fmt.Errorf("часть %s отсутствует или слишком мала", filepath.Base(abs))
 		}
 		quoted := strings.ReplaceAll(filepath.ToSlash(abs), "'", "'\\''")
+		if len(gaps.Cuts) > 0 && container == "mp4" {
+			// Give each continuous interval its own demuxer without duplicating
+			// a multi-GB source. Concat rebases both tracks at the same cuts.
+			var start int64
+			for _, end := range append(gaps.Cuts, st.Size()) {
+				fmt.Fprintf(&list, "file 'subfile,,start,%d,end,%d,,:file:%s'\n", start, end, quoted)
+				start = end
+			}
+			continue
+		}
 		fmt.Fprintf(&list, "file '%s'\n", quoted)
 	}
 	if err := os.MkdirAll(filepath.Dir(target), 0750); err != nil {
@@ -101,14 +114,25 @@ func remuxWithFFmpegCopy(ctx context.Context, sources []string, target, containe
 	defer os.Remove(tempPath)
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Hour)
 	defer cancel()
-	cmd := backgroundCommandContext(ctx, ffmpeg,
+	cmd := backgroundCommandContext(ctx, binary,
 		"-hide_banner", "-nostdin", "-loglevel", "warning", "-progress", "pipe:1", "-nostats",
-		"-fflags", "+genpts", "-f", "concat", "-safe", "0", "-i", manifest.Name(),
+		"-fflags", "+genpts", "-protocol_whitelist", "file,subfile", "-f", "concat", "-safe", "0", "-i", manifest.Name(),
 		"-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-sn", "-dn",
 		"-copytb", "1", "-avoid_negative_ts", "make_zero",
 		"-movflags", "+faststart", "-f", container, "-y", tempPath)
 	cmd.WaitDelay = 5 * time.Second
 	stderr, err := runFFmpeg(ctx, cmd)
+	if err == nil {
+		if reason := fatalCopyMuxWarning(stderr); reason != "" {
+			err = ffmpeg.CopyWarningError(reason)
+			if len(sources) > 1 {
+				return 0, fmt.Errorf("%w: %w", errJoinNeedsEncoding, err)
+			}
+		}
+	}
+	if errors.Is(err, ffmpeg.ErrCorruptPacket) && (len(sources) > 1 || strings.EqualFold(filepath.Ext(sources[0]), ".ts")) {
+		return 0, fmt.Errorf("%w: %w", errJoinNeedsEncoding, err)
+	}
 	if err != nil {
 		stderr = strings.Join(strings.Fields(stderr), " ")
 		runes := []rune(stderr)
@@ -119,14 +143,6 @@ func remuxWithFFmpegCopy(ctx context.Context, sources []string, target, containe
 			stderr = "FFmpeg не предоставил текст ошибки; проверьте исходные части через FFprobe и журнал процессов/диска"
 		}
 		return 0, fmt.Errorf("FFmpeg (без перекодирования): %w: %s", err, stderr)
-	}
-	// FFmpeg can return exit code 0 after silently correcting out-of-order DTS;
-	// those files may decode in VLC/Windows but fail QuickTime seeking.
-	if reason := fatalCopyMuxWarning(stderr); reason != "" {
-		if len(sources) > 1 {
-			return 0, fmt.Errorf("%w: %s", errJoinNeedsEncoding, reason)
-		}
-		return 0, fmt.Errorf("FFmpeg обнаружил повреждение временной шкалы/потока (%s); исходные TS сохранены", reason)
 	}
 	st, err := os.Stat(tempPath)
 	if err != nil || st.Size() < 1024 {

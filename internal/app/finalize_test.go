@@ -132,3 +132,34 @@ func TestFinalizeBrokenPartKeepsRecoverableChunks(t *testing.T) {
 		t.Fatal("history lost recovery chunks")
 	}
 }
+
+func TestFinalizeSingleInterruptedTS(t *testing.T) {
+	root := t.TempDir()
+	settings := defaultSettings(root)
+	settings.RecordingsDir = root
+	settings.OutputContainer = "mp4"
+	settings.DisableJoinEncode = true
+	stem := filepath.Join(root, "interrupted")
+	dir := workDirFor(stem)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(dir, "part-0001.ts")
+	size := interruptedTS(t, src)
+	store, err := newStore(filepath.Join(root, "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	manager := newManager(ctx, store, &http.Client{})
+	defer func() { cancel(); manager.wait() }()
+	rec := Record{ID: newID(), Name: "channel", Title: "Test", Status: "finalizing", outputStem: stem, MissingSegments: 26, CaptureEndState: "incomplete", Bytes: size, Files: []Part{{Path: src, Bytes: size, Duration: 8}}}
+	if err := store.addRecord(rec); err != nil {
+		t.Fatal(err)
+	}
+	manager.finalizeRecording(&rec, settings)
+	saved := store.read().Recordings[0]
+	if len(saved.Files) != 1 || saved.Files[0].Path != stem+".mp4" || saved.MissingSegments != 26 || saved.Verification.DurationSeconds < 7.9 || saved.Verification.DurationSeconds > 8.3 {
+		t.Fatalf("unexpected result: %+v", saved)
+	}
+}

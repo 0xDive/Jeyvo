@@ -1,6 +1,22 @@
 package ffmpeg
 
-import "strings"
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+var ErrCorruptPacket = errors.New("повреждён пакет исходного потока")
+
+func CopyWarningError(reason string) error {
+	kind := ErrTimelineExceeded
+	switch reason {
+	case "packet corrupt", "corrupt input packet", "pes packet size mismatch",
+		"invalid nal unit size", "error splitting the input into nal units":
+		kind = ErrCorruptPacket
+	}
+	return fmt.Errorf("%w: FFmpeg сообщил %s", kind, reason)
+}
 
 // Do not silently accept a successful FFmpeg exit with broken DTS/PES.
 // Some muxers auto-correct these warnings; the resulting file is not

@@ -214,7 +214,7 @@ func Run(ctx context.Context, cmd *exec.Cmd) (string, error) {
 		// FFmpeg frequently returns exit 0 after writing an invalid MP4.
 		// Mark the *process* diagnostic as failed, not just the enclosing job.
 		if reason := FatalCopyMuxWarning(stderr.String()); reason != "" {
-			waitErr = fmt.Errorf("%w: FFmpeg сообщил %s", ErrTimelineExceeded, reason)
+			waitErr = CopyWarningError(reason)
 		}
 	}
 	if scanErr != nil && waitErr == nil {

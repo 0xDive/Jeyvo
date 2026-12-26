@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"testing"
 	"time"
+
+	"github.com/0xDive/jeyvo/internal/ffmpeg"
 )
 
 // Real event log, 2026-10-24: a 28,850-second HLS recording yielded
@@ -40,6 +42,9 @@ func TestFFmpegProgressHelperProcess(t *testing.T) {
 		return
 	}
 	fmt.Fprint(os.Stdout, "frame=100\nout_time_us=36000000000\nprogress=continue\n")
+	if os.Getenv("JEYVO_FFMPEG_TEST_HELPER") == "packet" {
+		fmt.Fprintln(os.Stderr, "[mpegts] Packet corrupt (stream = 1, dts = 268558470)")
+	}
 	if os.Getenv("JEYVO_FFMPEG_TEST_HELPER") == "warning" {
 		fmt.Fprint(os.Stderr, "[mp4] pts has no value\n")
 	}
@@ -80,5 +85,15 @@ func TestWarningWithExitZeroIsFailedForGuardedCopy(t *testing.T) {
 	_, err := runFFmpeg(ctx, cmd)
 	if !errors.Is(err, errFFmpegTimelineExceeded) {
 		t.Fatalf("exit code 0 with broken MP4 timeline must not count as success: %v", err)
+	}
+}
+
+func TestCorruptPacketIsNotTimelineOverrun(t *testing.T) {
+	ctx := withFFmpegTimelineGuard(context.Background(), 36000)
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestFFmpegProgressHelperProcess$")
+	cmd.Env = append(os.Environ(), "JEYVO_FFMPEG_TEST_HELPER=packet")
+	_, err := runFFmpeg(ctx, cmd)
+	if !errors.Is(err, ffmpeg.ErrCorruptPacket) || errors.Is(err, errFFmpegTimelineExceeded) {
+		t.Fatalf("incorrect copy warning: %v", err)
 	}
 }

@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
+	"github.com/0xDive/jeyvo/internal/mediadiag"
 	"github.com/0xDive/jeyvo/internal/mediaprocess"
 	"github.com/0xDive/jeyvo/internal/mediaverify"
 	"github.com/0xDive/jeyvo/internal/postprocess"
@@ -27,6 +29,14 @@ func recoverSavedTS(ctx context.Context, paths []string, target, container, enco
 	default:
 		return 0, false, fmt.Errorf("неизвестный энкодер %q", encoder)
 	}
+	singleTS := len(paths) == 1 && strings.EqualFold(filepath.Ext(paths[0]), ".ts") && container == "mp4"
+	if singleTS && encoder != "copy" && encoder != "auto" {
+		size, err = mediaprocess.MergePartsWithFFmpeg(ctx, paths, target, encoder)
+		if err != nil {
+			return 0, false, err
+		}
+		return verifyEncodedTS(ctx, paths, target, size)
+	}
 	if encoder == "auto" {
 		size, _, copyErr := recoverSavedTS(ctx, paths, target, container, "copy")
 		if copyErr == nil {
@@ -34,6 +44,20 @@ func recoverSavedTS(ctx context.Context, paths []string, target, container, enco
 		}
 		if ctx.Err() != nil {
 			return 0, false, ctx.Err()
+		}
+		if singleTS {
+			if !errors.Is(copyErr, errJoinNeedsEncoding) {
+				return 0, false, copyErr
+			}
+			opts := encodingOptions(ctx)
+			settings := Settings{EncodeProfile: opts.Profile, HardwareDecode: opts.HardwareDecode}
+			size, err = encodeJoinedMP4(ctx, paths, target, settings, nil, func(stage string) {
+				mediadiag.Emit(ctx, mediadiag.Event{Tool: "ffmpeg", Stage: "decision", Message: stage})
+			})
+			if err != nil {
+				return 0, false, errors.Join(copyErr, err)
+			}
+			return verifyEncodedTS(ctx, paths, target, size)
 		}
 		gpu, err := automaticRepairGPU(ctx)
 		if err != nil {
@@ -138,6 +162,10 @@ func recoverSavedTS(ctx context.Context, paths []string, target, container, enco
 	if err != nil {
 		return 0, false, fmt.Errorf("без перекодирования: %v; перекодирование %s: %w", losslessErr, encoder, err)
 	}
+	return verifyEncodedTS(ctx, paths, target, size)
+}
+
+func verifyEncodedTS(ctx context.Context, paths []string, target string, size int64) (int64, bool, error) {
 	if verifyErr := mediaverify.VerifyRepairedMovie(ctx, target, paths); verifyErr != nil {
 		if _, _, moveErr := quarantineUnverifiedOnce(target, paths); moveErr != nil {
 			return 0, false, fmt.Errorf("перекодированный MP4 не прошёл проверку: %v; не удалось изолировать: %w", verifyErr, moveErr)

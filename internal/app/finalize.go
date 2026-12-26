@@ -83,7 +83,7 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 	)
 	gpuMode := settings.VideoMode != "" && settings.VideoMode != VideoCopy && output != "ts"
 	joinParts := func() (int64, error) {
-		if output == "mp4" && len(paths) > 1 && !settings.DisableJoinEncode && settings.VideoMode != VideoHEVC {
+		if output == "mp4" && (len(paths) > 1 || allTS) && !settings.DisableJoinEncode && settings.VideoMode != VideoHEVC {
 			return encodeJoinedMP4(ctx, paths, target, settings, m.hardware, func(stage string) {
 				m.logEvent("info", "%s: %s", rec.Name, stage)
 				if sink, ok := progressReporter(ctx); ok {

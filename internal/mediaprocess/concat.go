@@ -29,8 +29,8 @@ var ErrJoinEncoder = errors.New("ошибка кодирования при об
 // The caller chooses the encoder according to the recording or repair policy.
 // Sources are always preserved; the caller owns their lifecycle after commit.
 func MergePartsWithFFmpeg(ctx context.Context, sources []string, target, encoder string) (int64, error) {
-	if len(sources) < 2 {
-		return 0, errors.New("для объединения нужно не меньше двух частей")
+	if len(sources) == 0 || len(sources) == 1 && !strings.EqualFold(filepath.Ext(sources[0]), ".ts") {
+		return 0, errors.New("для объединения нужно не меньше двух частей или один TS")
 	}
 	switch encoder {
 	case "h264_nvenc", "hevc_nvenc", "h264_videotoolbox", "hevc_videotoolbox", "libx264":
@@ -162,11 +162,16 @@ func MergePartsWithFFmpeg(ctx context.Context, sources []string, target, encoder
 		} else if options.HardwareDecode && strings.HasSuffix(encoder, "_videotoolbox") {
 			args = append(args, "-hwaccel", "videotoolbox")
 		}
-		args = append(args, "-an", "-sn", "-dn", "-i", source)
+		if len(sourcesAbs) == 1 {
+			// Share the TS demuxer's discontinuity correction across tracks.
+			args = append(args, "-dts_delta_threshold", "1", "-sn", "-dn", "-i", source)
+		} else {
+			args = append(args, "-an", "-sn", "-dn", "-i", source)
+		}
 	}
 	// Sparse HLS video may stall for seconds while audio continues. Let
 	// concat pull audio independently instead of sharing the video demuxer.
-	if hasAudio {
+	if hasAudio && len(sourcesAbs) > 1 {
 		for _, source := range sourcesAbs {
 			args = append(args, "-vn", "-sn", "-dn", "-i", source)
 		}
@@ -251,7 +256,11 @@ func concatFilterGraph(dimensions [][2]int, width, height int, hasAudio bool) st
 		if hasAudio {
 			// The audio segments also need their own zero-based PTS. All
 			// output audio is normalized to a single AAC/stereo track.
-			fmt.Fprintf(&graph, "[%d:a:0]asetpts=PTS-STARTPTS,aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo[a%d];", len(dimensions)+i, i)
+			audioInput := len(dimensions) + i
+			if len(dimensions) == 1 {
+				audioInput = 0
+			}
+			fmt.Fprintf(&graph, "[%d:a:0]asetpts=PTS-STARTPTS,aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo[a%d];", audioInput, i)
 		}
 		fmt.Fprintf(&labels, "[v%d]", i)
 		if hasAudio {
