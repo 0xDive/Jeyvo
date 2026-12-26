@@ -19,6 +19,7 @@ var (
 )
 
 type tsBoundaryScan struct {
+	gaps     *TSGapScan
 	pat, cut int64
 	pes      map[uint16]int64
 }
@@ -84,10 +85,17 @@ func TSSegmentSignature(data []byte) string {
 //
 // No video is transcoded or written, and TS source files are never modified.
 func CheckTSCodecStability(ctx context.Context, paths []string) error {
+	return CheckTSWithGaps(ctx, paths, nil)
+}
+
+func CheckTSWithGaps(ctx context.Context, paths []string, gaps *TSGapScan) error {
 	if len(paths) == 0 {
 		return errors.New("нет исходных TS частей")
 	}
 	parser := &nativeRemuxer{checkOnly: true, streams: make(map[uint16]byte), pending: make(map[uint16][]byte), psi: make(map[uint16][]byte)}
+	if gaps != nil && len(paths) == 1 {
+		parser.scan = &tsBoundaryScan{pes: make(map[uint16]int64), gaps: gaps}
+	}
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return err

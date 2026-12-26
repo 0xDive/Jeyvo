@@ -12,6 +12,7 @@ import (
 
 	"github.com/0xDive/jeyvo/internal/ffmpeg"
 	"github.com/0xDive/jeyvo/internal/mediaprocess"
+	"github.com/0xDive/jeyvo/internal/mediaverify"
 )
 
 func TestJoinEncoderPriority(t *testing.T) {
@@ -130,5 +131,88 @@ func TestMixedH264ProfilesReencodedIntoSingleMP4(t *testing.T) {
 	}
 	if _, err := mediaprocess.MergePartsWithFFmpeg(context.Background(), parts, filepath.Join(dir, "wrong.mp4"), "who-knows"); err == nil {
 		t.Fatal("accepted unknown encoder")
+	}
+}
+
+func interruptedTS(t *testing.T, src string) int64 {
+	t.Helper()
+	binary, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("requires FFmpeg")
+	}
+	var data []byte
+	for _, offset := range []string{"0", "26", "34", "58"} {
+		part, err := exec.Command(binary, "-v", "error", "-i", "../media/testdata/high_bframes.ts", "-c", "copy", "-output_ts_offset", offset, "-pat_period", "10", "-pes_payload_size", "0", "-f", "mpegts", "pipe:1").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data = append(data, part...)
+	}
+	if err := os.WriteFile(src, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return int64(len(data))
+}
+
+func TestSingleTSRecoveryAcrossMissingSegments(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "stream's эфир.ts")
+	size := interruptedTS(t, src)
+	for _, mode := range []string{"copy", "auto", "libx264"} {
+		t.Run(mode, func(t *testing.T) {
+			target := filepath.Join(dir, mode+".mp4")
+			ctx := context.Background()
+			if mode == "copy" {
+				ctx = withFFmpegTimelineGuard(ctx, 8)
+			}
+			_, encoded, err := recoverSavedTS(ctx, []string{src}, target, "mp4", mode)
+			if err != nil || encoded != (mode == "libx264") {
+				t.Fatalf("encoded=%v: %v", encoded, err)
+			}
+			result, err := mediaverify.Verify(ctx, target, 8)
+			if err != nil || result.DurationSeconds < 7.9 || result.DurationSeconds > 8.3 {
+				t.Fatalf("duration %f: %v", result.DurationSeconds, err)
+			}
+			if st, err := os.Stat(src); err != nil || st.Size() != size {
+				t.Fatal("source lost")
+			}
+		})
+	}
+}
+
+func TestSingleTSCorruptPacketRequiresEncoding(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("requires FFmpeg")
+	}
+	dir := t.TempDir()
+	data, err := os.ReadFile("../media/testdata/high_bframes.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a continuity counter jump on the fixture's H.264 PID.
+	// Keep the payload intact so the decoder can recover every frame.
+	for off := len(data) / 188 / 2 * 188; off < len(data); off += 188 {
+		p := data[off : off+188]
+		if p[1]&31 == 1 && p[2] == 0 {
+			p[3] ^= 1
+			break
+		}
+	}
+	src := filepath.Join(dir, "one.ts")
+	if err := os.WriteFile(src, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(dir, "out.mp4")
+	ctx := context.Background()
+	_, _, err = recoverSavedTS(withFFmpegTimelineGuard(ctx, 2), []string{src}, target, "mp4", "copy")
+	if !errors.Is(err, errJoinNeedsEncoding) || !errors.Is(err, ffmpeg.ErrCorruptPacket) {
+		t.Fatalf("expected packet rejection, got %v", err)
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatal("unsafe copy published")
+	}
+	_, encoded, err := recoverSavedTS(ctx, []string{src}, target, "mp4", "auto")
+	if err != nil || !encoded {
+		t.Fatalf("encoded=%v: %v", encoded, err)
 	}
 }

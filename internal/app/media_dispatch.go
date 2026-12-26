@@ -101,7 +101,7 @@ func (m *Manager) reportMediaJobFailure(job jobs.Job, err error) {
 	case jobs.PrepareSources:
 		m.logJobDiagnostic("warning", "processing", job.RecordID, job.ID, "source_prepare_failed", "Подготовка исходников %s: %v", job.RecordID, shortError(err))
 	case jobs.Repair:
-		m.logJobDiagnostic("warning", "processing", job.RecordID, job.ID, "repair_failed", "Восстановление %s: %v", job.RecordID, shortError(err))
+		m.logJobDiagnostic("warning", "processing", job.RecordID, job.ID, "repair_failed", "Восстановление %s: %v", job.RecordID, redactDiagnostics(err.Error()))
 	case jobs.Verify:
 		m.logJobDiagnostic("warning", "processing", job.RecordID, job.ID, "verify_failed", "Проверка видео: %s", shortError(err))
 	}

@@ -50,6 +50,10 @@ var ErrStreamMismatch = errors.New("кодеки, параметры или SPS/
 // CheckCopyCompatibility fails closed when H.264/H.265 parameters,
 // audio tracks or stream signatures differ between recorded parts.
 func CheckCopyCompatibility(ctx context.Context, ffmpegPath string, sources []string) error {
+	return CheckCopyWithGaps(ctx, ffmpegPath, sources, nil)
+}
+
+func CheckCopyWithGaps(ctx context.Context, ffmpegPath string, sources []string, gaps *media.TSGapScan) error {
 	if len(sources) == 0 {
 		return errors.New("нет частей для копирования")
 	}
@@ -128,7 +132,7 @@ func CheckCopyCompatibility(ctx context.Context, ffmpegPath string, sources []st
 		}
 	}
 	if allTS {
-		if err := media.CheckTSCodecStability(ctx, sources); err != nil {
+		if err := media.CheckTSWithGaps(ctx, sources, gaps); err != nil {
 			return fmt.Errorf("H.264/AAC изменились или повреждены внутри TS: %w", err)
 		}
 	}

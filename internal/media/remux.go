@@ -482,6 +482,9 @@ func (r *nativeRemuxer) processPES(pid uint16, pes []byte) error {
 		}
 		dts = pesTime(pes[14:19])
 	}
+	if r.scan != nil && r.scan.gaps != nil {
+		r.scan.gaps.observe(pid, r.video != nil && pid == r.video.pid, r.scan.pes[pid], dts)
+	}
 	payload := pes[hLen:]
 	if r.video != nil && pid == r.video.pid {
 		return r.writeAVC(payload, pts, dts)
