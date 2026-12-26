@@ -39,7 +39,7 @@ func remuxWithFFmpegCopy(ctx context.Context, sources []string, target, containe
 		sink.Report(Progress{Variant: "Проверка копирования", Stage: "Сравнение кодеков и SPS/PPS", UpdatedAt: time.Now().UTC()})
 	}
 	if err := mediaverify.CheckCopyCompatibility(ctx, ffmpeg, sources); err != nil {
-		if len(sources) > 1 {
+		if len(sources) > 1 && errors.Is(err, mediaverify.ErrStreamMismatch) {
 			return 0, fmt.Errorf("%w: %w", errJoinNeedsEncoding, err)
 		}
 		return 0, fmt.Errorf("проверка совместимости перед copy: %w", err)

@@ -43,6 +43,10 @@ type copyStreamSignature struct {
 	Extradata      string `json:"extradata_hash"`
 }
 
+// ErrStreamMismatch requires successful probes of both parts. A failed
+// probe must never trigger automatic transcoding.
+var ErrStreamMismatch = errors.New("кодеки, параметры или SPS/PPS не совпадают")
+
 // CheckCopyCompatibility fails closed when H.264/H.265 parameters,
 // audio tracks or stream signatures differ between recorded parts.
 func CheckCopyCompatibility(ctx context.Context, ffmpegPath string, sources []string) error {
@@ -111,7 +115,7 @@ func CheckCopyCompatibility(ctx context.Context, ffmpegPath string, sources []st
 			continue
 		}
 		if !reflect.DeepEqual(baseline, streams) {
-			return fmt.Errorf("часть %d: кодеки, параметры или SPS/PPS не совпадают; безопасное копирование невозможно, требуется отдельное перекодирование", i+1)
+			return fmt.Errorf("часть %d: %w; безопасное копирование невозможно, требуется отдельное перекодирование", i+1, ErrStreamMismatch)
 		}
 	}
 	// Probe stream headers alone cannot identify a parameter change *inside*
