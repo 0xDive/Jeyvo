@@ -5,11 +5,8 @@ on:
     tags: ['v*']
     # Feature branches run on pull_request, once per revision.
     branches: [main]
-    paths-ignore: &docs
-      - 'README*'
-      - 'docs/**'
+  # Documentation PRs still need a successful required check.
   pull_request:
-    paths-ignore: *docs
   workflow_dispatch:
 
 # Pull requests never receive write access. Only the final, tag-only release
@@ -29,7 +26,27 @@ env:
   GO_RACE_GROUP: '^Test([A-DF-HNS]|EncryptedBackupOffline|EncryptedAutomation)'
 
 jobs:
+  plan:
+    name: Select checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.select.outputs.jobs }}
+      browsers: ${{ steps.select.outputs.browsers }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/ci_plan.py
+
   source-checks:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'source-checks')
     name: Static analysis, frontend and packaging
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -51,12 +68,16 @@ jobs:
           if [[ -n "$unformatted" ]]; then printf 'Unformatted Go files:\n%s\n' "$unformatted"; exit 1; fi
       - name: Go vet
         run: go vet ./...
-      - name: Check JavaScript syntax
-        shell: bash
+      - name: Cross-compile for macOS on Go PRs without native macOS checks
+        if: contains(fromJSON(needs.plan.outputs.jobs), 'go-native') && !contains(fromJSON(needs.plan.outputs.jobs), 'macos-tests') && !contains(fromJSON(needs.plan.outputs.jobs), 'release-macos')
         run: |
+          GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/...
+          GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build ./cmd/...
+      - name: Check JavaScript syntax and run frontend tests
+        shell: bash
+        run: &frontend |
           git ls-files '*.js' '*.mjs' | while IFS= read -r file; do node --check "$file"; done
-      - name: Frontend tests
-        run: node --test tests/frontend/*.test.mjs
+          node --test tests/frontend/*.test.mjs
       - name: Check shell scripts
         shell: bash
         run: |
@@ -67,6 +88,8 @@ jobs:
         run: python -m unittest discover -v -s tests/release -p 'test_*.py'
 
   go-native:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'go-native')
     name: Go integration / ${{ matrix.os }} / ${{ matrix.suite }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
@@ -92,6 +115,8 @@ jobs:
         run: go test -count=1 -timeout 20m ${FILTER:+"$FILTER=$GO_TEST_GROUP"} ./...
 
   go-race:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'go-race')
     name: Race detector / Linux / ${{ matrix.suite }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -115,15 +140,25 @@ jobs:
         run: go test -race -count=1 -timeout 25m "${{ matrix.filter }}=$GO_RACE_GROUP" ./...
 
   browser-e2e:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'browser-e2e')
     name: Real browser E2E / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        os: ${{ fromJSON(needs.plan.outputs.browsers) }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        if: runner.os == 'Linux' && !contains(fromJSON(needs.plan.outputs.jobs), 'source-checks')
+        with:
+          node-version: '22'
+      - name: Check frontend-only changes
+        if: runner.os == 'Linux' && !contains(fromJSON(needs.plan.outputs.jobs), 'source-checks')
+        shell: bash
+        run: *frontend
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -173,6 +208,8 @@ jobs:
           python tests/e2e/player_playwright.py
 
   release-linux:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'release-linux')
     name: Native Linux / ${{ matrix.arch }} (ZIP + AppImage, both editions)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 65
@@ -254,6 +291,8 @@ jobs:
           retention-days: 7
 
   release-windows:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'release-windows')
     name: Native Windows installers (system + bundled)
     runs-on: windows-2025
     timeout-minutes: 55
@@ -348,7 +387,45 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  macos-tests:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'macos-tests')
+    name: macOS / native tests and browser smoke
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tests/e2e/requirements.txt
+      - name: Prepare native media tools
+        run: |
+          arch="$(uname -m)"
+          [[ "$arch" == arm64 ]] || arch=amd64
+          python3 scripts/fetch_ffmpeg.py --target "darwin/$arch"
+          echo "$PWD/dist/vendor/darwin-$arch" >> "$GITHUB_PATH"
+      - name: Run Go tests and browser smoke in parallel
+        shell: bash
+        run: |
+          go test -count=1 -timeout 20m ./... &
+          native=$!
+          python -m pip install --disable-pip-version-check -r tests/e2e/requirements.txt
+          python -m playwright install --only-shell chromium
+          export JEYVO_BINARY="$RUNNER_TEMP/jeyvo"
+          go build -trimpath -buildvcs=false -o "$JEYVO_BINARY" ./cmd/jeyvo
+          python tests/e2e/native_smoke.py
+          python tests/e2e/history_playwright.py
+          python tests/e2e/oneshot_playwright.py
+          wait "$native"
+
   release-macos:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.jobs), 'release-macos')
     name: macOS / Go integration, browser E2E and both native editions
     runs-on: macos-15
     timeout-minutes: 55
@@ -459,11 +536,43 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  ci-passed:
+    name: CI Passed
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [plan, source-checks, go-native, go-race, browser-e2e, macos-tests, release-linux, release-windows, release-macos]
+    steps:
+      - name: Require every selected check to succeed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          results = json.loads(os.environ["RESULTS"])
+          plan = results.pop("plan")
+          if plan["result"] != "success":
+              raise SystemExit("Selection failed")
+          required = set(json.loads(plan["outputs"]["jobs"]))
+          passed = {job for job, info in results.items() if info["result"] == "success"}
+          failed = {job for job, info in results.items() if info["result"] not in ("success", "skipped")}
+          if required - passed or failed:
+              raise SystemExit(f"Checks not passed: {sorted((required - passed) | failed)}")
+          PY
+
   publish:
     name: Publish GitHub Release (tags only)
-    if: startsWith(github.ref, 'refs/tags/v')
+    # macos-tests is deliberately skipped when release-macos runs. Check
+    # the direct dependencies explicitly instead of inheriting that skip.
+    if: >-
+      !cancelled() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+      needs.ci-passed.result == 'success' && needs.source-checks.result == 'success' &&
+      needs.go-native.result == 'success' && needs.go-race.result == 'success' &&
+      needs.browser-e2e.result == 'success' && needs.release-linux.result == 'success' &&
+      needs.release-windows.result == 'success' && needs.release-macos.result == 'success'
     runs-on: ubuntu-24.04
     needs:
+      - ci-passed
       - source-checks
       - go-native
       - go-race
