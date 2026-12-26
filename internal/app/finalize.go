@@ -82,6 +82,17 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 		temporary string
 	)
 	gpuMode := settings.VideoMode != "" && settings.VideoMode != VideoCopy && output != "ts"
+	joinParts := func() (int64, error) {
+		if output == "mp4" && len(paths) > 1 && !settings.DisableJoinEncode && settings.VideoMode != VideoHEVC {
+			return encodeJoinedMP4(ctx, paths, target, settings, m.hardware, func(stage string) {
+				m.logEvent("info", "%s: %s", rec.Name, stage)
+				if sink, ok := progressReporter(ctx); ok {
+					sink.Report(Progress{Variant: "Сборка MP4", Stage: stage, UpdatedAt: time.Now().UTC()})
+				}
+			})
+		}
+		return mergePartsWithConfiguredGPUCached(ctx, paths, target, settings, m.hardware)
+	}
 	// EXTINF durations are independent of MPEG-TS PTS/DTS. Use them as a
 	// safety bound for COPY only, so damaged producer clocks cannot grow a
 	// many-hour, multi-gigabyte MP4 out of a shorter recording.
@@ -112,12 +123,6 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 		if err = ensureRemuxFreeSpace(paths, target, settings.MinFreeGB); err == nil {
 			size, err = remuxWithFFmpegCopy(copyCtx, paths, target, output)
 		}
-		if err != nil {
-			// Fail closed. The own Go muxer is useful for diagnostics, but its
-			// MP4 may be software-decodable yet not QuickTime compatible.
-			// Never quietly substitute it for the standard FFmpeg MP4 muxer.
-			m.logEvent("warning", "%s: FFmpeg MP4 не удалось безопасно собрать (%s); исходные TS будут сохранены", rec.Name, shortError(err))
-		}
 	case allTS && gpuMode:
 		// Even when GPU encoding is requested, create the intermediate
 		// with the same standards-based FFmpeg copy path as regular MP4s.
@@ -133,17 +138,11 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 			size, _, err = transcodeGPUCached(ctx, temporary, target, gpuSettings, m.hardware)
 			cancel()
 		} else {
-			m.logEvent("info", "%s: параметры H.264 изменились, объединяем исходные части через GPU", rec.Name)
-			ctx, cancel := context.WithTimeout(ctx, 18*time.Hour)
-			size, err = mergePartsWithConfiguredGPUCached(ctx, paths, target, settings, m.hardware)
-			cancel()
+			size, err = joinParts()
 		}
 	case allFMP4 && !gpuMode:
 		if err = ensureRemuxFreeSpace(paths, target, settings.MinFreeGB); err == nil {
 			size, err = remuxWithFFmpegCopy(copyCtx, paths, target, output)
-		}
-		if err != nil {
-			m.logEvent("warning", "%s: fMP4 не удалось безопасно собрать FFmpeg (%s); исходные части будут сохранены", rec.Name, shortError(err))
 		}
 	case allFMP4 && gpuMode:
 		temporary = filepath.Join(filepath.Dir(paths[0]), "source-joined.mp4")
@@ -157,21 +156,23 @@ func (m *Manager) finalizeRecordingContext(ctx context.Context, rec *Record, set
 			size, _, err = transcodeGPUCached(ctx, temporary, target, gpuSettings, m.hardware)
 			cancel()
 		} else {
-			m.logEvent("info", "%s: параметры fMP4 изменились, объединяем части через GPU", rec.Name)
-			ctx, cancel := context.WithTimeout(ctx, 18*time.Hour)
-			size, err = mergePartsWithConfiguredGPUCached(ctx, paths, target, settings, m.hardware)
-			cancel()
+			size, err = joinParts()
 		}
 	case gpuMode:
 		// Mixed TS/fMP4 sessions can occur when Twitch switches stream
 		// delivery format. They cannot be byte-concatenated, but can be
 		// merged as separately decoded inputs with explicit GPU processing.
-		ctx, cancel := context.WithTimeout(ctx, 18*time.Hour)
-		size, err = mergePartsWithConfiguredGPUCached(ctx, paths, target, settings, m.hardware)
-		cancel()
+		size, err = joinParts()
 
+	case output == "mp4" && len(paths) > 1:
+		if err = ensureRemuxFreeSpace(paths, target, settings.MinFreeGB); err == nil {
+			err = fmt.Errorf("%w: TS и fMP4", errJoinNeedsEncoding)
+		}
 	default:
 		err = errors.New("нельзя объединить TS и fMP4 в один файл без перекодирования")
+	}
+	if !gpuMode && output == "mp4" && !settings.DisableJoinEncode && errors.Is(err, errJoinNeedsEncoding) && ctx.Err() == nil {
+		size, err = joinParts()
 	}
 	if err != nil {
 		if ctx.Err() != nil {

@@ -40,6 +40,7 @@ type Settings struct {
 	RecordingsDir         string            `json:"recordings_dir"`
 	OutputContainer       string            `json:"output_container"` // mp4 (default), mov, ts
 	KeepSourceTS          bool              `json:"keep_source_ts"`
+	DisableJoinEncode     bool              `json:"disable_join_encode,omitempty"`
 	TwitchSkipAds         bool              `json:"twitch_skip_ads"` // skip flagged Twitch preroll/midroll segments
 	VideoMode             string            `json:"video_mode"`
 	VerifyMode            string            `json:"verify_mode"`     // fast (default), full
@@ -68,6 +69,7 @@ type PublicSettings struct {
 	RecordingsDir         string            `json:"recordings_dir"`
 	OutputContainer       string            `json:"output_container"`
 	KeepSourceTS          bool              `json:"keep_source_ts"`
+	DisableJoinEncode     bool              `json:"disable_join_encode,omitempty"`
 	TwitchSkipAds         bool              `json:"twitch_skip_ads"`
 	VideoMode             string            `json:"video_mode"`
 	VerifyMode            string            `json:"verify_mode"`
@@ -91,7 +93,7 @@ type PublicSettings struct {
 func publicSettings(s Settings) PublicSettings {
 	return PublicSettings{
 		RemoteAccessMode: remoteMode(s), RemoteAccessOrigin: s.RemoteAccessOrigin, RemoteAccessPort: remotePort(s), RemoteTailscaleIP: s.RemoteTailscaleIP,
-		RecordingsDir: s.RecordingsDir, OutputContainer: s.OutputContainer, KeepSourceTS: s.KeepSourceTS, TwitchSkipAds: s.TwitchSkipAds, VideoMode: s.VideoMode, VerifyMode: s.VerifyMode, GPUBackend: s.GPUBackend, EncodeProfile: normalizedEncodeProfile(s.EncodeProfile), HardwareDecode: s.HardwareDecode,
+		RecordingsDir: s.RecordingsDir, OutputContainer: s.OutputContainer, KeepSourceTS: s.KeepSourceTS, DisableJoinEncode: s.DisableJoinEncode, TwitchSkipAds: s.TwitchSkipAds, VideoMode: s.VideoMode, VerifyMode: s.VerifyMode, GPUBackend: s.GPUBackend, EncodeProfile: normalizedEncodeProfile(s.EncodeProfile), HardwareDecode: s.HardwareDecode,
 		PollInterval: s.PollInterval, MaxConcurrentCaptures: s.MaxConcurrentCaptures, EndGrace: s.EndGrace, StallTimeout: s.StallTimeout,
 		MaxUncertain: s.MaxUncertain, MinFreeGB: s.MinFreeGB, TrashRetentionDays: s.TrashRetentionDays, ScratchRetentionDays: s.ScratchRetentionDays, TelegramChatID: s.TelegramChatID,
 		TelegramTokenSaved: s.TelegramToken != "", TelegramConnected: s.TelegramToken != "" && s.TelegramChatID != "", NotificationRules: s.NotificationRules,
@@ -673,6 +675,8 @@ func (s *Store) patchSettings(patch map[string]json.RawMessage) (PublicSettings,
 				e = json.Unmarshal(v, &next.RecordingsDir)
 			case "output_container":
 				e = json.Unmarshal(v, &next.OutputContainer)
+			case "disable_join_encode":
+				e = json.Unmarshal(v, &next.DisableJoinEncode)
 			case "keep_source_ts":
 				e = json.Unmarshal(v, &next.KeepSourceTS)
 			case "twitch_skip_ads":

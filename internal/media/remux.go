@@ -63,6 +63,8 @@ type nativeRemuxer struct {
 	// Check-only mode reuses the same TS/PES/Annex B parser as the muxer,
 	// but never creates video or collects per-frame indexes.
 	checkOnly bool
+	// Optional for archives downloaded before segment boundaries were saved.
+	scan *tsBoundaryScan
 }
 
 // remuxTS performs a lossless container change. The output is written to a
@@ -307,6 +309,9 @@ func (r *nativeRemuxer) decodeTS(input io.Reader) error {
 		}
 		payload := packet[pos:]
 		start := packet[1]&0x40 != 0
+		if r.scan != nil && pid == 0 && start {
+			r.scan.pat = int64(packets-1) * 188
+		}
 		if pid == 0 || (r.pmtPID != 0 && pid == r.pmtPID) {
 			if err := r.consumePSI(pid, start, payload); err != nil {
 				return err
@@ -318,9 +323,12 @@ func (r *nativeRemuxer) decodeTS(input io.Reader) error {
 		}
 		if start {
 			if buf := r.pending[pid]; len(buf) > 0 {
-				if err := r.processPES(pid, buf); err != nil {
+				if err := r.processScannedPES(pid, buf); err != nil {
 					return err
 				}
+			}
+			if r.scan != nil {
+				r.scan.pes[pid] = r.scan.pat
 			}
 			r.pending[pid] = r.pending[pid][:0]
 		}
@@ -336,7 +344,7 @@ func (r *nativeRemuxer) decodeTS(input io.Reader) error {
 		return errors.New("пустой TS")
 	}
 	for pid, payload := range r.pending {
-		if err := r.processPES(pid, payload); err != nil {
+		if err := r.processScannedPES(pid, payload); err != nil {
 			return err
 		}
 	}
@@ -598,13 +606,13 @@ func (r *nativeRemuxer) writeAVC(payload []byte, rawPTS, rawDTS int64) error {
 		switch kind {
 		case 7:
 			if len(t.sps) > 0 && !bytes.Equal(t.sps, nal) {
-				return errors.New("SPS H.264 изменился в пределах части TS")
+				return errSPSChange
 			}
 			t.sps = append([]byte(nil), nal...)
 			continue
 		case 8:
 			if len(t.pps) > 0 && !bytes.Equal(t.pps, nal) {
-				return errors.New("PPS H.264 изменился в пределах части TS")
+				return errPPSChange
 			}
 			t.pps = append([]byte(nil), nal...)
 			continue
@@ -708,7 +716,7 @@ func (r *nativeRemuxer) writeAAC(payload []byte, rawPTS int64) error {
 			t.asc[0] = profile<<3 | freqIndex>>1
 			t.asc[1] = freqIndex<<7 | channels<<3
 		} else if t.timescale != sr || t.channel != channels || t.objectType != profile {
-			return errors.New("изменение параметров AAC в TS")
+			return errAACChange
 		}
 		frameLen := int(payload[3]&3)<<11 | int(payload[4])<<3 | int(payload[5]>>5)
 		head := 7

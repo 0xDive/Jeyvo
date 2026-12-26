@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/0xDive/jeyvo/internal/capturestore"
+	"github.com/0xDive/jeyvo/internal/media"
 )
 
 var errStalled = errors.New("в HLS не появлялись новые сегменты")
@@ -125,6 +126,7 @@ func capturePart(ctx context.Context, client *http.Client, info StreamInfo, ch C
 		return captureSeparatedPart(ctx, client, info, ch, settings, stem, partIndex, seen, onProgress, onAd, tracking...)
 	}
 	var file *os.File
+	var tsSignature string
 	var pendingPath, finalPath string
 	var currentMap *MapInfo
 	var currentInitHash [sha256.Size]byte
@@ -555,6 +557,15 @@ func capturePart(ctx context.Context, client *http.Client, info StreamInfo, ch C
 					counter.recovered++
 				}
 				rescue = nil
+			}
+			if seg.Map == nil && len(data) > 0 && data[0] == 0x47 {
+				if sig := media.TSSegmentSignature(data); sig != "" {
+					if file != nil && tsSignature != "" && sig != tsSignature {
+						result.BoundaryReason = "ts_codec_change"
+						return result, errDiscontinuity
+					}
+					tsSignature = sig
+				}
 			}
 			// A previously repaired timestamp epoch must use the SAME offset
 			// for every subsequent segment, including after a process restart.

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/0xDive/jeyvo/internal/jobs"
+	"github.com/0xDive/jeyvo/internal/media"
 	"github.com/0xDive/jeyvo/internal/mediaverify"
 )
 
@@ -284,14 +286,18 @@ func nativeResolveVODPlaylist(ctx context.Context, client *http.Client, source n
 }
 
 type vodSegmentCheckpoint struct {
-	Platform string     `json:"platform"`
-	VOD      string     `json:"vod"`
-	Quality  string     `json:"quality"`
-	Count    int        `json:"count"`
-	Bytes    int64      `json:"bytes"`
-	Format   string     `json:"format"`
-	Map      string     `json:"map,omitempty"`
-	MapRange *ByteRange `json:"map_range,omitempty"`
+	Signature      string     `json:"signature,omitempty"`
+	Cuts           []int64    `json:"cuts,omitempty"`
+	Missing        []int      `json:"missing,omitempty"`
+	MissingSeconds float64    `json:"missing_seconds,omitempty"`
+	Platform       string     `json:"platform"`
+	VOD            string     `json:"vod"`
+	Quality        string     `json:"quality"`
+	Count          int        `json:"count"`
+	Bytes          int64      `json:"bytes"`
+	Format         string     `json:"format"`
+	Map            string     `json:"map,omitempty"`
+	MapRange       *ByteRange `json:"map_range,omitempty"`
 	// A digest lets an expired CDN init URL be renewed without treating
 	// identical fMP4 initialization bytes as a codec discontinuity.
 	MapHash string `json:"map_sha256,omitempty"`
@@ -315,7 +321,7 @@ func nativeCheckpointRead(path string) (vodSegmentCheckpoint, error) {
 	if e != nil {
 		return saved, e
 	}
-	if len(b) > 4096 {
+	if len(b) > 8<<20 {
 		return saved, errors.New("Повреждён контрольный файл")
 	}
 	e = json.Unmarshal(b, &saved)
@@ -354,6 +360,11 @@ func nativeFetchHLS(ctx context.Context, client *http.Client, job jobs.Job, id v
 			return "", duration, errors.New("Контрольный файл другого VOD — повторная загрузка отменена")
 		}
 		saved = old
+		if saved.Bytes == 0 && len(saved.Missing) > 0 {
+			saved.Count = 0
+			saved.Missing = nil
+			saved.MissingSeconds = 0
+		}
 	}
 	// A prior run may already have moved the complete stream into a stable
 	// .ts/.mp4 source before crashing during remux/verification.
@@ -460,13 +471,16 @@ func nativeFetchHLS(ctx context.Context, client *http.Client, job jobs.Job, id v
 			saved.MapRange = copyHLSMap(seg.Map).Range
 		}
 		var data []byte
-		for attempt := 0; attempt < 4; attempt++ {
+		var unavailable bool
+		for attempt := range 4 {
 			data, e = getSegmentWithRetry(ctx, client, seg, id.URL, nil)
+			var status *hlsHTTPError
+			unavailable = errors.Is(e, io.ErrUnexpectedEOF) || (errors.As(e, &status) && (status.Code == http.StatusNotFound || status.Code == http.StatusGone))
 			if e == nil {
 				data, e = decryptSegment(ctx, client, seg, id.URL, data)
 			}
 			if e == nil && len(data) == 0 {
-				e = errors.New("Пустой видеосегмент")
+				e = fmt.Errorf("%w: пустой видеосегмент", errCorruptSegment)
 			}
 			if e == nil && format == "ts" {
 				e = validateTransportSegment(data)
@@ -475,14 +489,48 @@ func nativeFetchHLS(ctx context.Context, client *http.Client, job jobs.Job, id v
 				break
 			}
 			if attempt == 3 || ctx.Err() != nil {
+				if ctx.Err() == nil && id.Platform == "twitch" && format == "ts" && (unavailable || errors.Is(e, errCorruptSegment)) {
+					break
+				}
 				return "", duration, fmt.Errorf("Сегмент %d/%d: %w", i+1, len(p.Segments), e)
 			}
 			if !sleepContext(ctx, time.Duration(attempt+1)*time.Second) {
 				return "", duration, ctx.Err()
 			}
 		}
+		if e != nil {
+			// Never commit a completely empty archive. Keep the final segment
+			// retryable on resume if none of its predecessors were readable.
+			if saved.Bytes == 0 && i == len(p.Segments)-1 {
+				return "", duration, fmt.Errorf("нет доступных сегментов VOD: %w", e)
+			}
+			saved.Missing = append(saved.Missing, i+1)
+			if seg.Duration > 0 && seg.Duration < 1000 {
+				saved.MissingSeconds += seg.Duration
+			}
+			saved.Count = i + 1
+			if err := checkpoint(); err != nil {
+				return "", duration, err
+			}
+			continue
+		}
+		var signature string
+		if format == "ts" {
+			signature = media.TSSegmentSignature(data)
+		}
 		if n, e := f.Write(data); e != nil || n != len(data) {
 			return "", duration, fmt.Errorf("Запись HLS: %w", firstWriteError(e, n, len(data)))
+		}
+		if format == "ts" {
+			gap := len(saved.Missing) > 0 && saved.Missing[len(saved.Missing)-1] == i
+			changed := signature != "" && saved.Signature != "" && signature != saved.Signature
+			if saved.Bytes > 0 && (gap || seg.Discontinuity || changed) {
+				saved.Cuts = append(saved.Cuts, saved.Bytes)
+				saved.Signature = ""
+			}
+			if signature != "" {
+				saved.Signature = signature
+			}
 		}
 		saved.Count = i + 1
 		saved.Bytes += int64(len(data))
@@ -695,6 +743,42 @@ func (m *Manager) nativeImportVODVideo(ctx context.Context, job jobs.Job, reques
 		}
 		stage = src
 	}
+	cp, cpErr := nativeCheckpointRead(stage + ".partial.checkpoint.json")
+	if cpErr != nil && !errors.Is(cpErr, os.ErrNotExist) {
+		return Record{}, cpErr
+	}
+	if cp.Format == "ts" && cp.Signature == "" && len(cp.Cuts) == 0 && cp.Bytes > 0 {
+		cuts, scanErr := media.FindTSCodecCuts(ctx, stage)
+		if scanErr == nil && len(cuts) > 0 {
+			cp.Cuts = cuts
+			if err := nativeCheckpointWrite(stage+".partial.checkpoint.json", cp); err != nil {
+				return Record{}, err
+			}
+		}
+		if ctx.Err() != nil {
+			return Record{}, ctx.Err()
+		}
+	}
+	if _, destErr := os.Lstat(dest); len(cp.Cuts) > 0 && os.IsNotExist(destErr) {
+		m.logJobDiagnostic("info", "processing", job.RecordID, job.ID, "vod_join", "Сборка %d частей в один MP4", len(cp.Cuts)+1)
+		m.setJobProgress(job.ID, Progress{Variant: "Импорт VOD", Stage: "Сборка частей в один MP4", Percent: 85, UpdatedAt: time.Now().UTC()})
+		part, verified, joinErr := joinVODRanges(ctx, stage, dest, cp, m.store.read().Settings, m.hardware, func(stage string) {
+			m.logJobDiagnostic("info", "processing", job.RecordID, job.ID, "vod_join_encode", "%s", stage)
+			m.setJobProgress(job.ID, Progress{Variant: "Импорт VOD", Stage: stage, Percent: 88, UpdatedAt: time.Now().UTC()})
+		})
+		if joinErr == nil {
+			return m.registerNativeVOD(job, request, id, source, stage, dest, manifestDuration, []Part{part}, verified, cp)
+		}
+		if ctx.Err() != nil {
+			return Record{}, ctx.Err()
+		}
+		m.logJobDiagnostic("warning", "processing", job.RecordID, job.ID, "vod_split", "Единый MP4 не собран, сохраняем части отдельно. %s", redactDiagnostics(joinErr.Error()))
+		files, vr, err := assembleVODParts(ctx, stage, dest, cp)
+		if err != nil {
+			return Record{}, err
+		}
+		return m.registerNativeVOD(job, request, id, source, stage, dest, manifestDuration, files, vr, cp)
+	}
 	// A previous run might have crashed between publishing the finished MP4
 	// and adding it to the library. Adopt only this job's existing regular file;
 	// NEVER overwrite it or force users to download the entire VOD again.
@@ -735,7 +819,7 @@ func (m *Manager) nativeImportVODVideo(ctx context.Context, job jobs.Job, reques
 			m.setJobProgress(job.ID, Progress{Variant: "Импорт VOD", Stage: "Совместимый MP4 через FFmpeg", Percent: 85, DurationSeconds: manifestDuration, UpdatedAt: time.Now().UTC()})
 			_, err = remuxWithFFmpegCopy(ctx, []string{stage}, stageDest, "mp4")
 			if err != nil {
-				return Record{}, fmt.Errorf("FFmpeg отказался публиковать VOD как совместимый MP4: %w; исходный HLS сохранён", err)
+				return Record{}, fmt.Errorf("Сборка VOD остановлена, исходный HLS сохранён: %w", err)
 			}
 		} else {
 			// Keep the existing no-FFmpeg download capability. Such files
@@ -775,6 +859,10 @@ func (m *Manager) nativeImportVODVideo(ctx context.Context, job jobs.Job, reques
 	if err != nil {
 		return Record{}, err
 	}
+	return m.registerNativeVOD(job, request, id, source, stage, dest, manifestDuration, []Part{{Path: dest, Bytes: st.Size(), Duration: vr.DurationSeconds}}, vr, cp)
+}
+
+func (m *Manager) registerNativeVOD(job jobs.Job, request vodImportRequest, id vodIdentity, source nativeVODSource, stage, dest string, manifestDuration float64, files []Part, vr mediaverify.Result, cp vodSegmentCheckpoint) (Record, error) {
 	broadcastKnown := !source.Started.IsZero()
 	started := source.Started
 	if started.IsZero() {
@@ -782,7 +870,7 @@ func (m *Manager) nativeImportVODVideo(ctx context.Context, job jobs.Job, reques
 	}
 	dur := vr.DurationSeconds
 	if dur <= 0 {
-		dur = manifestDuration
+		dur = max(0, manifestDuration-cp.MissingSeconds)
 	}
 	ended := started.Add(time.Duration(dur * float64(time.Second)))
 	stem := strings.TrimSuffix(dest, ".mp4")
@@ -791,8 +879,26 @@ func (m *Manager) nativeImportVODVideo(ctx context.Context, job jobs.Job, reques
 	if stageInfo != nil {
 		originalBytes = stageInfo.Size()
 	}
-	rec := Record{ID: job.RecordID, RecordingsRoot: request.Root, Name: safeName(source.Channel, 56), Title: source.Title, Platform: id.Platform, Status: "done", Reason: "Импортирован из HLS VOD", StartedAt: started, EndedAt: &ended, DurationSeconds: dur, Bytes: st.Size(), Files: []Part{{Path: dest, Bytes: st.Size(), Duration: dur}}, SourceFiles: []Part{{Path: stage, Bytes: originalBytes, Duration: manifestDuration}}, OutputStem: stem, ChatFile: stem + ".chat.jsonl", Verification: vr, ImportSourceURL: id.URL, ImportVODID: id.ID, ImportChannelLogin: source.Login, ImportBroadcastKnown: &broadcastKnown, ImportChatStatus: "not_requested"}
-	if err = m.store.addRecord(rec); err != nil {
+	rec := Record{ID: job.RecordID, RecordingsRoot: request.Root, Name: safeName(source.Channel, 56), Title: source.Title, Platform: id.Platform, Status: "done", Reason: "Импортирован из HLS VOD", StartedAt: started, EndedAt: &ended, DurationSeconds: dur, Files: files, SourceFiles: []Part{{Path: stage, Bytes: originalBytes, Duration: manifestDuration}}, OutputStem: stem, ChatFile: stem + ".chat.jsonl", Verification: vr, ImportSourceURL: id.URL, ImportVODID: id.ID, ImportChannelLogin: source.Login, ImportBroadcastKnown: &broadcastKnown, ImportChatStatus: "not_requested"}
+	for _, part := range files {
+		rec.Bytes += part.Bytes
+	}
+	if len(files) > 1 {
+		rec.Reason = fmt.Sprintf("Импорт VOD разделён на %d частей из-за разрывов или смены кодека", len(files))
+	} else {
+		rec.Files[0].Duration = dur
+	}
+	if len(cp.Missing) > 0 {
+		rec.MissingSegments = uint64(len(cp.Missing))
+		rec.RecoveryPartial = true
+		rec.CaptureEndState = "incomplete"
+		rec.Reason += fmt.Sprintf(". Пропущено сегментов: %d", len(cp.Missing))
+		if cp.MissingSeconds > 0 {
+			rec.Reason += fmt.Sprintf(" (%.1f с по плейлисту)", cp.MissingSeconds)
+		}
+		m.logJobDiagnostic("warning", "processing", job.RecordID, job.ID, "vod_segments_missing", "%s. Первые номера: %v", rec.Reason, cp.Missing[:min(20, len(cp.Missing))])
+	}
+	if err := m.store.addRecord(rec); err != nil {
 		return Record{}, err
 	}
 	// Only delete checkpoint; keep original downloaded stream in SourceFiles so

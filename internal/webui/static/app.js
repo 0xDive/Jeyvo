@@ -604,6 +604,7 @@ function fillSettings(s) {
   $('minFreeGB').value=Number.isInteger(s.min_free_gb) ? s.min_free_gb : 2;
   $('outputContainer').value = s.output_container || 'mp4';
   $('keepSourceTS').checked = !!s.keep_source_ts;
+  $('joinEncode').checked = !s.disable_join_encode;
   $('twitchSkipAds').checked = !!s.twitch_skip_ads;
   $('videoMode').value = s.video_mode || 'copy';
   $('verifyMode').value = s.verify_mode || 'fast';
@@ -750,6 +751,7 @@ async function saveSettings(event) {
       remote_tailscale_ip: $('remoteTailscaleIP').value.trim(),
       recordings_dir: $('recordingsDir').value.trim(), output_container: $('outputContainer').value,
       keep_source_ts: $('keepSourceTS').checked, twitch_skip_ads: $('twitchSkipAds').checked, video_mode: $('videoMode').value,
+      disable_join_encode: !$('joinEncode').checked,
       gpu_backend: $('gpuBackend').value, encode_profile: $('encodeProfile').value, hardware_decode: $('hardwareDecode').checked, verify_mode:$('verifyMode').value, poll_interval: Number($('pollInterval').value),
       max_concurrent_captures: Number($('maxConcurrentCaptures').value), end_grace: Number($('endGrace').value), stall_timeout: Number($('stallTimeout').value),
       max_uncertain: Number($('maxUncertain').value), min_free_gb:Number($('minFreeGB').value), trash_retention_days:Number($('trashRetention').value), scratch_retention_days:Number($('scratchRetention').value), telegram_chat_id: $('telegramChat').value.trim(),
@@ -938,6 +940,7 @@ $('twitchCopyPair').addEventListener('click',async()=>{
  catch(e){toast('Не удалось скопировать код',true);}
 });
 $('videoMode').addEventListener('change', syncVideoControls);
+$('joinEncode').addEventListener('change', syncVideoControls);
 $('outputContainer').addEventListener('change', syncVideoControls);
 $('closeDialog').addEventListener('click', closeChannel);
 $('cancelDialog').addEventListener('click', closeChannel);
@@ -947,7 +950,7 @@ $('settingsForm').addEventListener('input', markServerSettingsDirty);
 $('settingsForm').addEventListener('change', markServerSettingsDirty);
 const trackedServerSettings = new Set([
   'remoteAccessMode','remoteAccessPort','remoteAccessOrigin','remoteTailscaleIP',
-  'recordingsDir','outputContainer','keepSourceTS','twitchSkipAds','videoMode',
+  'recordingsDir','outputContainer','keepSourceTS','joinEncode','twitchSkipAds','videoMode',
   'gpuBackend','encodeProfile','hardwareDecode','verifyMode','pollInterval',
   'maxConcurrentCaptures','endGrace','stallTimeout','maxUncertain','minFreeGB',
   'trashRetention','scratchRetention','telegramChat','telegramToken','notifyStart',
@@ -2071,7 +2074,7 @@ function syncVideoControls() {
     $('outputContainer').value = 'mp4';
     toast('Для перекодирования выбран MP4');
   }
-  $('gpuBackend').disabled = $('videoMode').value === 'copy';
+  $('gpuBackend').disabled = $('videoMode').value === 'copy' && !$('joinEncode').checked;
 }
 const originalFillSettings = fillSettings;
 fillSettings = function(s) { originalFillSettings(s); syncVideoControls(); };

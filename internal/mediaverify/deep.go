@@ -33,7 +33,11 @@ func verifyDeep(ctx context.Context, path string, onTime func(float64)) error {
 	if onTime != nil {
 		args = append(args, "-progress", "pipe:1", "-nostats")
 	}
-	args = append(args, "-i", path, "-map", "0:v:0", "-map", "0:a?", "-f", "null", "-")
+	// A VFR recording can switch between 30 and 60 fps. The null muxer's
+	// default encoder clock can round distinct frames to the same DTS.
+	// Keep every decoded frame and use a fine clock for the verification sink.
+	args = append(args, "-i", path, "-map", "0:v:0", "-map", "0:a?",
+		"-fps_mode:v", "passthrough", "-enc_time_base:v", "1:1000000", "-f", "null", "-")
 	cmd := exec.CommandContext(ctx, binary, args...)
 	hideCommandWindow(cmd)
 	var output string

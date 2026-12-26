@@ -94,7 +94,7 @@ func (m *Manager) reportMediaJobFailure(job jobs.Job, err error) {
 			m.alertProcessing(job.RecordID, false, shortError(err))
 		}
 	case jobs.ImportVOD:
-		m.logJobDiagnostic("warning", "processing", job.RecordID, job.ID, "vod_import_failed", "Импорт VOD не завершён: %s", shortError(err))
+		m.logJobDiagnostic("warning", "processing", job.RecordID, job.ID, "vod_import_failed", "Импорт VOD не завершён: %s", redactDiagnostics(err.Error()))
 	case jobs.Transcode:
 		m.logJobDiagnostic("warning", "processing", job.RecordID, job.ID, "transcode_failed", "H.265: ошибка перекодирования: %v", shortError(err))
 		m.alertProcessing(job.RecordID, false, "H.265: "+shortError(err))

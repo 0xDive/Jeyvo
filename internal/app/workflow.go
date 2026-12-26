@@ -16,12 +16,12 @@ import (
 type processingSettings = postprocess.Options
 
 func snapshotProcessing(s Settings) processingSettings {
-	return processingSettings{OutputContainer: s.OutputContainer, KeepSourceTS: s.KeepSourceTS, VideoMode: s.VideoMode, GPUBackend: s.GPUBackend, VerifyMode: s.VerifyMode, EncodeProfile: s.EncodeProfile, HardwareDecode: s.HardwareDecode}
+	return processingSettings{OutputContainer: s.OutputContainer, KeepSourceTS: s.KeepSourceTS, DisableJoinEncode: s.DisableJoinEncode, VideoMode: s.VideoMode, GPUBackend: s.GPUBackend, VerifyMode: s.VerifyMode, EncodeProfile: s.EncodeProfile, HardwareDecode: s.HardwareDecode}
 }
 
 func processingRuntime(o processingSettings) Settings {
 	o = o.WithDefaults()
-	return Settings{OutputContainer: o.OutputContainer, KeepSourceTS: o.KeepSourceTS, VideoMode: o.VideoMode, GPUBackend: o.GPUBackend, VerifyMode: o.VerifyMode, EncodeProfile: o.EncodeProfile, HardwareDecode: o.HardwareDecode}
+	return Settings{OutputContainer: o.OutputContainer, KeepSourceTS: o.KeepSourceTS, DisableJoinEncode: o.DisableJoinEncode, VideoMode: o.VideoMode, GPUBackend: o.GPUBackend, VerifyMode: o.VerifyMode, EncodeProfile: o.EncodeProfile, HardwareDecode: o.HardwareDecode}
 }
 
 func finalizeID(id string) string { return "finalize_" + id }

@@ -14,6 +14,8 @@ import (
 	"github.com/0xDive/jeyvo/internal/postprocess"
 )
 
+var errJoinNeedsEncoding = errors.New("требуется перекодирование частей")
+
 // remuxWithFFmpegCopy is a second, lossless muxing implementation for TS/fMP4
 // sources when the native muxer emitted a file which FFprobe could not read.
 // It NEVER re-encodes, overwrites an existing output, or removes source parts.
@@ -37,6 +39,9 @@ func remuxWithFFmpegCopy(ctx context.Context, sources []string, target, containe
 		sink.Report(Progress{Variant: "Проверка копирования", Stage: "Сравнение кодеков и SPS/PPS", UpdatedAt: time.Now().UTC()})
 	}
 	if err := mediaverify.CheckCopyCompatibility(ctx, ffmpeg, sources); err != nil {
+		if len(sources) > 1 {
+			return 0, fmt.Errorf("%w: %w", errJoinNeedsEncoding, err)
+		}
 		return 0, fmt.Errorf("проверка совместимости перед copy: %w", err)
 	}
 	var list bytes.Buffer
@@ -118,6 +123,9 @@ func remuxWithFFmpegCopy(ctx context.Context, sources []string, target, containe
 	// FFmpeg can return exit code 0 after silently correcting out-of-order DTS;
 	// those files may decode in VLC/Windows but fail QuickTime seeking.
 	if reason := fatalCopyMuxWarning(stderr); reason != "" {
+		if len(sources) > 1 {
+			return 0, fmt.Errorf("%w: %s", errJoinNeedsEncoding, reason)
+		}
 		return 0, fmt.Errorf("FFmpeg обнаружил повреждение временной шкалы/потока (%s); исходные TS сохранены", reason)
 	}
 	st, err := os.Stat(tempPath)

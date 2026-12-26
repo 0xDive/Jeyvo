@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,8 +10,50 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/0xDive/jeyvo/internal/ffmpeg"
 	"github.com/0xDive/jeyvo/internal/mediaprocess"
 )
+
+func TestJoinEncoderPriority(t *testing.T) {
+	badInput := errors.New("bad source")
+	for _, tc := range []struct {
+		name            string
+		noGPU, cancel   bool
+		gpuErr, wantErr error
+		want            string
+	}{
+		{name: "gpu", want: "h264_nvenc"},
+		{name: "unavailable", noGPU: true, want: "libx264"},
+		{name: "driver failure", gpuErr: mediaprocess.ErrJoinEncoder, want: "h264_nvenc,libx264"},
+		{name: "cancel", cancel: true, gpuErr: mediaprocess.ErrJoinEncoder, wantErr: context.Canceled, want: "h264_nvenc"},
+		{name: "source failure", gpuErr: badInput, wantErr: badInput, want: "h264_nvenc"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			settings := Settings{VideoMode: VideoCopy, GPUBackend: "auto", HardwareDecode: true, EncodeProfile: "quality"}
+			caps := VideoCapabilities{FFmpegPresent: true, NVENCH264: !tc.noGPU}
+			var attempts []string
+			size, err := tryJoinEncoders(ctx, settings, caps, func(string) {}, func(ctx context.Context, encoder string) (int64, error) {
+				attempts = append(attempts, encoder)
+				opts := ffmpeg.EncodingOptions(ctx)
+				if opts.Profile != "quality" || opts.HardwareDecode != (encoder != "libx264") {
+					t.Fatalf("options for %s: %+v", encoder, opts)
+				}
+				if tc.cancel {
+					cancel()
+				}
+				if encoder != "libx264" && tc.gpuErr != nil {
+					return 0, tc.gpuErr
+				}
+				return 123, nil
+			})
+			if !errors.Is(err, tc.wantErr) || strings.Join(attempts, ",") != tc.want || err == nil && size != 123 {
+				t.Fatalf("attempts %v size %d err %v", attempts, size, err)
+			}
+		})
+	}
+}
 
 func TestMixedH264ProfilesReencodedIntoSingleMP4(t *testing.T) {
 	ffmpeg, err := exec.LookPath("ffmpeg")
