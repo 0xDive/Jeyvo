@@ -33,6 +33,11 @@ func TestScanOriginalTSPreventsChangedSPSInsideOnePart(t *testing.T) {
 		t.Fatalf("codec-change in the middle of an otherwise probeable TS must be rejected: %v", err)
 	}
 	// Neither payload is changed by the scanner.
+	cuts, err := FindTSCodecCuts(context.Background(), merged)
+	// The second fixture starts with a single SDT packet before its PAT.
+	if err != nil || len(cuts) != 1 || cuts[0] != int64(len(a)+188) {
+		t.Fatalf("legacy cuts %v want PAT at %d, err=%v", cuts, len(a)+188, err)
+	}
 	content, err := os.ReadFile(merged)
 	if err != nil || len(content) != len(a)+len(b) {
 		t.Fatalf("source corrupted: %v", err)

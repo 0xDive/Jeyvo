@@ -12,13 +12,14 @@ import (
 // account credentials and live application settings. Field names and JSON tags
 // are part of the existing on-disk queue format.
 type Options struct {
-	OutputContainer string `json:"output_container"`
-	KeepSourceTS    bool   `json:"keep_source_ts"`
-	VideoMode       string `json:"video_mode"`
-	GPUBackend      string `json:"gpu_backend"`
-	EncodeProfile   string `json:"encode_profile,omitempty"`
-	HardwareDecode  bool   `json:"hardware_decode,omitempty"`
-	VerifyMode      string `json:"verify_mode"`
+	OutputContainer   string `json:"output_container"`
+	KeepSourceTS      bool   `json:"keep_source_ts"`
+	DisableJoinEncode bool   `json:"disable_join_encode,omitempty"`
+	VideoMode         string `json:"video_mode"`
+	GPUBackend        string `json:"gpu_backend"`
+	EncodeProfile     string `json:"encode_profile,omitempty"`
+	HardwareDecode    bool   `json:"hardware_decode,omitempty"`
+	VerifyMode        string `json:"verify_mode"`
 }
 
 // WithDefaults applies the historical decoding defaults, including when

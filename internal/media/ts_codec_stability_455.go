@@ -1,13 +1,79 @@
 package media
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 )
+
+var (
+	errSPSChange = errors.New("SPS H.264 изменился в пределах части TS")
+	errPPSChange = errors.New("PPS H.264 изменился в пределах части TS")
+	errAACChange = errors.New("изменение параметров AAC в TS")
+)
+
+type tsBoundaryScan struct {
+	pat, cut int64
+	pes      map[uint16]int64
+}
+
+func (r *nativeRemuxer) processScannedPES(pid uint16, buf []byte) error {
+	err := r.processPES(pid, buf)
+	if r.scan != nil && (errors.Is(err, errSPSChange) || errors.Is(err, errPPSChange) || errors.Is(err, errAACChange)) {
+		// PES is flushed on the NEXT payload start, possibly after a newer PAT.
+		r.scan.cut = r.scan.pes[pid]
+	}
+	return err
+}
+
+// FindTSCodecCuts proposes restart points for legacy archives. Each range
+// must still pass independent muxing and verification before publication.
+func FindTSCodecCuts(ctx context.Context, path string) ([]int64, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var cuts []int64
+	var start int64
+	for {
+		scan := tsBoundaryScan{pes: make(map[uint16]int64)}
+		r := nativeRemuxer{checkOnly: true, scan: &scan, streams: make(map[uint16]byte), pending: make(map[uint16][]byte), psi: make(map[uint16][]byte)}
+		err = r.decodeTS(contextReader{ctx, f})
+		if err == nil {
+			return cuts, nil
+		}
+		if scan.cut <= 0 {
+			return nil, err
+		}
+		start += scan.cut
+		if _, err = f.Seek(start, io.SeekStart); err != nil {
+			return nil, err
+		}
+		cuts = append(cuts, start)
+	}
+}
+
+// TSSegmentSignature compares independently readable HLS segments. A segment
+// may depend on the preceding PES, so an inconclusive scan is not evidence
+// of damage. The full preflight remains authoritative.
+func TSSegmentSignature(data []byte) string {
+	r := nativeRemuxer{checkOnly: true, streams: make(map[uint16]byte), pending: make(map[uint16][]byte), psi: make(map[uint16][]byte)}
+	if r.decodeTS(bytes.NewReader(data)) != nil || r.video == nil || len(r.video.sps) == 0 || len(r.video.pps) == 0 {
+		return ""
+	}
+	var asc [2]byte
+	if r.audio != nil {
+		asc = r.audio.asc
+	}
+	return fmt.Sprintf("%x:%x:%x", sha256.Sum256(r.video.sps), sha256.Sum256(r.video.pps), asc)
+}
 
 // CheckTSCodecStability parses the full original MPEG-TS payloads, rather than
 // just FFprobe's first stream header. FFmpeg's concat demuxer can accept

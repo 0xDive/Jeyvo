@@ -17,13 +17,16 @@ import (
 	"github.com/0xDive/jeyvo/internal/postprocess"
 )
 
+// ErrJoinEncoder distinguishes a failed encoding pass from probe, file
+// validation and publication errors that another encoder cannot fix.
+var ErrJoinEncoder = errors.New("ошибка кодирования при объединении")
+
 // MergePartsWithFFmpeg builds a single continuous presentation timeline from
 // independently demuxed and decoded recording parts. This is deliberately NOT
 // concat demuxer + stream copy: MP4 tracks cannot safely switch H.264 SPS/PPS
 // or Main/High profile in the middle of one track. Re-encoding is explicit.
 //
-// Used to recover legacy files when the user selects an encoder, and as a
-// fallback for new recordings ONLY when GPU video processing is configured.
+// The caller chooses the encoder according to the recording or repair policy.
 // Sources are always preserved; the caller owns their lifecycle after commit.
 func MergePartsWithFFmpeg(ctx context.Context, sources []string, target, encoder string) (int64, error) {
 	if len(sources) < 2 {
@@ -159,7 +162,14 @@ func MergePartsWithFFmpeg(ctx context.Context, sources []string, target, encoder
 		} else if options.HardwareDecode && strings.HasSuffix(encoder, "_videotoolbox") {
 			args = append(args, "-hwaccel", "videotoolbox")
 		}
-		args = append(args, "-i", source)
+		args = append(args, "-an", "-sn", "-dn", "-i", source)
+	}
+	// Sparse HLS video may stall for seconds while audio continues. Let
+	// concat pull audio independently instead of sharing the video demuxer.
+	if hasAudio {
+		for _, source := range sourcesAbs {
+			args = append(args, "-vn", "-sn", "-dn", "-i", source)
+		}
 	}
 	args = append(args, "-filter_complex", graph, "-map", "[v]", "-max_muxing_queue_size", "4096")
 	if hasAudio {
@@ -188,7 +198,7 @@ func MergePartsWithFFmpeg(ctx context.Context, sources []string, target, encoder
 		if len(message) > 1800 {
 			message = message[len(message)-1800:]
 		}
-		return 0, fmt.Errorf("не удалось объединить и перекодировать %s: %w: %s", encoder, err, message)
+		return 0, fmt.Errorf("%w (%s): %w: %s", ErrJoinEncoder, encoder, err, message)
 	}
 	info, err := os.Stat(tmp)
 	if err != nil {
@@ -234,14 +244,14 @@ func concatFilterGraph(dimensions [][2]int, width, height int, hasAudio bool) st
 		// differ from the chosen output dimensions.
 		filters := "settb=AVTB,setpts=PTS-STARTPTS"
 		if dimensions[i][0] != width || dimensions[i][1] != height {
-			filters += fmt.Sprintf(",scale=%d:%d:flags=bicubic", width, height)
+			filters += fmt.Sprintf(",scale=%d:%d:flags=bicubic:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=%d:%d:(ow-iw)/2:(oh-ih)/2", width, height, width, height)
 		}
 		filters += ",setsar=1,format=yuv420p"
 		fmt.Fprintf(&graph, "[%d:v:0]%s[v%d];", i, filters, i)
 		if hasAudio {
 			// The audio segments also need their own zero-based PTS. All
 			// output audio is normalized to a single AAC/stereo track.
-			fmt.Fprintf(&graph, "[%d:a:0]asetpts=PTS-STARTPTS,aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo[a%d];", i, i)
+			fmt.Fprintf(&graph, "[%d:a:0]asetpts=PTS-STARTPTS,aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo[a%d];", len(dimensions)+i, i)
 		}
 		fmt.Fprintf(&labels, "[v%d]", i)
 		if hasAudio {
